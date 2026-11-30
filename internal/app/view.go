@@ -14,12 +14,38 @@ import (
 )
 
 const (
-	gap       = 8  // between panes, and around them, in comfortable style
-	titleH    = 44 // the title bar and the sidebar's top chrome
-	cardR     = 12 // the panes' corners in comfortable style
-	headerH   = 33 // the panes' headers
-	activeFor = 1500 * time.Millisecond
+	gap     = 8  // between panes, and around them, in comfortable style
+	titleH  = 44 // title bar, sidebar top chrome, and top pane header
+	cardR   = 12 // the panes' corners in comfortable style
+	headerH = 33 // nested pane headers (not on the window's top edge)
+	// macOS close/min/zoom diameter. TrafficLightPosition is the top-left
+	// of the close button; Y = (titleH - trafficLightSize) / 2 centers
+	// them on the same line as AlignItems(Center) chrome of height titleH.
+	trafficLightSize = 12
+	trafficLightX    = 16
+	chromeBtn        = 26 // hit box of sidebar, footer, and pane-header icons
+	chromeIcon       = 15 // lucide glyph inside chromeBtn
+	activeFor        = 1500 * time.Millisecond
 )
+
+// paneChromeH is the height of a pane header. Top panes in left/right
+// mode share titleH with the sidebar header and the traffic lights so
+// every icon on that row sits on one vertical centerline.
+func paneChromeH(atTop bool) float32 {
+	if atTop && config.Prefs.VerticalTabs() {
+		return titleH
+	}
+	return headerH
+}
+
+// workspaceTopPad is 0 in left/right mode so the inset card does not
+// drop the pane header below the sidebar and the traffic lights.
+func workspaceTopPad() float32 {
+	if config.Prefs.VerticalTabs() {
+		return 0
+	}
+	return paneInset()
+}
 
 func (a *App) view(c *ui.Context) {
 	a.services = c.Services()
@@ -137,7 +163,7 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 	inset := paneInset()
 	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label("Terminal")
 	if inset > 0 {
-		col.Padding(inset)
+		col.Padding(workspaceTopPad(), inset, inset, inset)
 	}
 	col.Children(func() {
 		if t := a.tab(); t != nil {
@@ -178,8 +204,8 @@ func (a *App) titleBar(c *ui.Context, k *theme.Colors, includeTabs bool) {
 			// window, and a double click on which zooms it.
 			ui.Spacer(c).MinWidth(titleFree - 14)
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-				a.paletteButton(c, k, 30, 17)
-				if iconButton(c, k, "plus", "New Tab", 30, 19).Tooltip(tip("New Tab", &cmdNewTab)).Clicked() {
+				a.paletteButton(c, k)
+				if chromeButton(c, k, "plus", "New Tab").Tooltip(tip("New Tab", &cmdNewTab)).Clicked() {
 					a.newTab(a.currentDir())
 				}
 			})
@@ -250,6 +276,11 @@ func tip(label string, cmd *command) string {
 	return label + "  " + cmd.Keys
 }
 
+// chromeButton is an iconButton at the shared chrome hit-box and glyph size.
+func chromeButton(c *ui.Context, k *theme.Colors, name, label string) ui.Element {
+	return iconButton(c, k, name, label, chromeBtn, chromeIcon)
+}
+
 // iconButton is a borderless button of an icon, with a face on hover;
 // label names it for screen readers and its tooltip.
 func iconButton(c *ui.Context, k *theme.Colors, name, label string, size, iconSize float32) ui.Element {
@@ -276,8 +307,8 @@ func iconButton(c *ui.Context, k *theme.Colors, name, label string, size, iconSi
 	return b
 }
 
-func (a *App) paletteButton(c *ui.Context, k *theme.Colors, size, iconSize float32) {
-	if iconButton(c, k, "command", "Command Palette", size, iconSize).
+func (a *App) paletteButton(c *ui.Context, k *theme.Colors) {
+	if chromeButton(c, k, "command", "Command Palette").
 		Tooltip(tip("Command Palette", &cmdPalette)).
 		Clicked() {
 		a.openPalette()
@@ -437,12 +468,13 @@ func (a *App) paneHeader(
 		prog = programs.Of(p.info.Shell)
 	}
 	pad, showToggle := a.paneLead(c, lead)
+	rowH := paneChromeH(atTop)
 	// DragWindow belongs on this row, as on titleBar and the sidebar
-	// header: empty space then hits a handle of Height(headerH). A
+	// header: empty space then hits a handle of Height(rowH). A
 	// zero-height spacer would miss the press, and card.Pressed() would
 	// take it as a click.
 	dragChrome := atTop && config.Prefs.VerticalTabs()
-	h := ui.Row(c).Height(headerH).Padding(0, 8, 0, pad).Gap(7).AlignItems(ui.Center).MinWidth(0)
+	h := ui.Row(c).Height(rowH).Padding(0, 8, 0, pad).Gap(7).AlignItems(ui.Center).MinWidth(0)
 	if dragChrome {
 		h.DragWindow()
 	}
@@ -460,7 +492,7 @@ func (a *App) paneHeader(
 			a.focusReq = p
 		}
 		title.Children(func() {
-			ui.Icon(c, programs.Icon(prog.Glyph)).Size(14.5, 14.5).TextColor(k.Text)
+			ui.Icon(c, programs.Icon(prog.Glyph)).Size(chromeIcon, chromeIcon).TextColor(k.Text)
 			ui.Row(c).Gap(5).AlignItems(ui.Center).ClipX().Shrink(1).MinWidth(0).Children(func() {
 				ui.Text(c, name).
 					FontSize(12.5).
@@ -482,7 +514,7 @@ func (a *App) paneHeader(
 				a.activityBadge(c, k, p)
 			})
 		})
-		fill := ui.Spacer(c).MinWidth(24).Height(headerH)
+		fill := ui.Spacer(c).MinWidth(24).Height(rowH)
 		if dragChrome {
 			// Same handle as the row: a press on this strip must not fall
 			// through to the pane card's Pressed() click.
@@ -502,19 +534,13 @@ func (a *App) paneHeader(
 			if !show {
 				return
 			}
-			if iconButton(
-				c,
-				k,
-				"columns-2",
-				"Split Right",
-				26,
-				16,
-			).Tooltip(tip("Split Right", &cmdSplitRight)).
+			if chromeButton(c, k, "columns-2", "Split Right").
+				Tooltip(tip("Split Right", &cmdSplitRight)).
 				Clicked() {
 				t.setFocus(p)
 				a.split(false)
 			}
-			if iconButton(c, k, "rows-2", "Split Down", 26, 16).Tooltip(tip("Split Down", &cmdSplitDown)).Clicked() {
+			if chromeButton(c, k, "rows-2", "Split Down").Tooltip(tip("Split Down", &cmdSplitDown)).Clicked() {
 				t.setFocus(p)
 				a.split(true)
 			}
@@ -522,11 +548,11 @@ func (a *App) paneHeader(
 			if t.Zoom == p {
 				zoom, label = "minimize-2", "Unzoom"
 			}
-			if iconButton(c, k, zoom, "Zoom", 26, 16).Tooltip(tip(label, &cmdZoom)).Clicked() {
+			if chromeButton(c, k, zoom, "Zoom").Tooltip(tip(label, &cmdZoom)).Clicked() {
 				t.setFocus(p)
 				a.toggleZoom()
 			}
-			if iconButton(c, k, "x", "Close Pane", 26, 17).Tooltip(tip("Close Pane", &cmdClosePane)).Clicked() {
+			if chromeButton(c, k, "x", "Close Pane").Tooltip(tip("Close Pane", &cmdClosePane)).Clicked() {
 				a.later(c, func() { a.closePane(p) })
 			}
 		})

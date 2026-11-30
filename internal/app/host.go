@@ -39,7 +39,7 @@ func (a *App) hostInfo() (name, model, glyph string) {
 // button, for the sidebar's bottom-left corner.
 func (a *App) hostButton(c *ui.Context, k *theme.Colors, above bool) {
 	name, _, glyph := a.hostInfo()
-	b := iconButton(c, k, glyph, "Host "+name, 26, 16).Tooltip("Session server")
+	b := chromeButton(c, k, glyph, "Host "+name).Tooltip("Session server")
 	if b.Clicked() {
 		a.hostOpen = !a.hostOpen
 	}
