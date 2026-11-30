@@ -93,7 +93,7 @@ var (
 		"vim":    {Name: "Vim", Glyph: "brand:vim", TileBg: ui.Hex("#019733"), TileFg: ui.Hex("#ffffff")},
 		"nvim":   {Name: "Neovim", Glyph: "brand:neovim", TileBg: ui.Hex("#2b7a3d"), TileFg: ui.Hex("#ffffff")},
 		"hx":     {Name: "Helix", Glyph: "brand:helix", TileBg: ui.Hex("#281733"), TileFg: ui.Hex("#c7a3f5")},
-		"emacs":  {Name: "Emacs", Glyph: "brand:gnuemacs", TileBg: ui.Hex("#7f5ab6"), TileFg: ui.Hex("#ffffff")},
+		"emacs":  {Name: "Emacs", Glyph: "file-code", TileBg: ui.Hex("#7f5ab6"), TileFg: ui.Hex("#ffffff")},
 		"htop":   {Name: "Activity", Glyph: "activity", TileBg: ui.Hex("#1f6f43"), TileFg: ui.Hex("#a7f3c4")},
 		"btop":   {Name: "Activity", Glyph: "activity", TileBg: ui.Hex("#1f6f43"), TileFg: ui.Hex("#a7f3c4")},
 		"top":    {Name: "Activity", Glyph: "activity", TileBg: ui.Hex("#1f6f43"), TileFg: ui.Hex("#a7f3c4")},
