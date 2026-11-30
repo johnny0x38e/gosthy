@@ -1,5 +1,9 @@
 version: "3"
 
+# Root commands stay at the module root: thin main.go plus
+# internal/{app,config,theme,programs,session} and assets/.
+# go run ., go tool mygo dev, and go tool mygo build all use mygo.json here.
+
 tasks:
     default:
         desc: List available tasks

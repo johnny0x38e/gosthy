@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"encoding/json"
@@ -17,7 +17,9 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/session"
+	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
 // Tab is a tab of the window: panes in a tree of splits.
@@ -203,9 +205,9 @@ func (a *App) attach(p *Pane, cols, rows int) {
 			Conn:          nopConn{},
 			Transparent:   true,
 			NoExitMessage: true,
-			Font:          termFont,
-			Theme:         lightTerm,
-			DarkTheme:     darkTerm,
+			Font:          theme.TermFont,
+			Theme:         theme.LightTerm,
+			DarkTheme:     theme.DarkTerm,
 		})
 		if err == nil {
 			term.Feed([]byte("\x1b[31mCould not start a session: " + a.err + "\x1b[0m\r\n"))
@@ -227,9 +229,9 @@ func (a *App) attach(p *Pane, cols, rows int) {
 	}
 	term, err := terminal.New(terminal.Options{
 		Conn:          p.stream,
-		Font:          termFont,
-		Theme:         lightTerm,
-		DarkTheme:     darkTerm,
+		Font:          theme.TermFont,
+		Theme:         theme.LightTerm,
+		DarkTheme:     theme.DarkTerm,
 		Transparent:   true,
 		NoExitMessage: true, // pane closes in OnExit; skip "[Disconnected]"
 		OnTitle: func(title string) {
@@ -558,7 +560,7 @@ func (a *App) toggleZoom() {
 // program set, and the directory it works in.
 func (p *Pane) label() (name, detail string) {
 	in := p.info
-	prog := programOf(in.Program)
+	prog := programs.Of(in.Program)
 	dir := shortDir(in.Dir)
 	if in.Program == "" {
 		return in.Shell, shortDir(p.startDir)
@@ -862,7 +864,7 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 					p.attention = true
 				}
 				if !a.focusedWin && time.Since(was.LastInput) > 8*time.Second {
-					prog := programOf(was.Program)
+					prog := programs.Of(was.Program)
 					n := mygo.NewNotification(mygo.NotificationOptions{
 						Title: prog.Name + " finished",
 						Body:  "in " + shortDir(in.Dir),

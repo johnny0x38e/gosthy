@@ -1,18 +1,19 @@
-package main
+package app
 
 import (
 	"runtime"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/programs"
+	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
 const (
-	sidebarDefaultW = 232
-	sidebarMinW     = 176
-	sidebarMaxW     = 420
-	sidebarRowH     = 28
-	sidebarSessH    = 40
+	sidebarRowH  = 28
+	sidebarSessH = 40
 )
 
 // paneBranch is a pane as it appears in the sidebar tree, with its depth
@@ -90,24 +91,24 @@ func (a *App) toggleSessionFold(t *Tab) {
 }
 
 func (a *App) toggleSidebar() {
-	prefs.SidebarCollapsed = !prefs.SidebarCollapsed
-	saveSettings()
+	config.Prefs.SidebarCollapsed = !config.Prefs.SidebarCollapsed
+	config.Save()
 }
 
 func (a *App) setSidebarWidth(w float32) {
-	w = min(max(w, sidebarMinW), sidebarMaxW)
-	if prefs.SidebarWidth == w {
+	w = min(max(w, config.SidebarMinW), config.SidebarMaxW)
+	if config.Prefs.SidebarWidth == w {
 		return
 	}
-	prefs.SidebarWidth = w
+	config.Prefs.SidebarWidth = w
 }
 
 func sidebarWidth() float32 {
-	w := prefs.SidebarWidth
+	w := config.Prefs.SidebarWidth
 	if w == 0 {
-		return sidebarDefaultW
+		return config.SidebarDefaultW
 	}
-	return min(max(w, sidebarMinW), sidebarMaxW)
+	return min(max(w, config.SidebarMinW), config.SidebarMaxW)
 }
 
 // focusPane shows a session and gives a pane the keyboard focus.
@@ -149,7 +150,7 @@ func (p *Pane) running() (prog, cwd string) {
 	if in.Program == "" {
 		return in.Shell, cwd
 	}
-	pr := programOf(in.Program)
+	pr := programs.Of(in.Program)
 	if in.Idle || pr.Shell {
 		name := in.Program
 		if name == "" {
@@ -183,8 +184,8 @@ func (p *Pane) sidebarLabel() string {
 }
 
 // sidebar draws the list of local sessions and their split panes.
-func (a *App) sidebar(c *ui.Context, k *colors) {
-	if prefs.SidebarCollapsed {
+func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
+	if config.Prefs.SidebarCollapsed {
 		return
 	}
 	w := sidebarWidth()
@@ -208,24 +209,24 @@ func (a *App) sidebar(c *ui.Context, k *colors) {
 		a.sidebarDrag = true
 	} else if a.sidebarDrag {
 		a.sidebarDrag = false
-		saveSettings()
+		config.Save()
 	}
 	if div.DoubleClicked() {
-		prefs.SidebarWidth = sidebarDefaultW
-		saveSettings()
+		config.Prefs.SidebarWidth = config.SidebarDefaultW
+		config.Save()
 	}
 }
 
-func (a *App) sidebarHeader(c *ui.Context, k *colors) {
+func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 	ui.Row(c).Height(32).Padding(0, 6, 0, 8).Gap(4).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "Sessions").FontSize(12).FontWeight(600).TextColor(k.textMuted).Grow(1).MinWidth(0)
+		ui.Text(c, "Sessions").FontSize(12).FontWeight(600).TextColor(k.TextMuted).Grow(1).MinWidth(0)
 		if iconButton(c, k, "plus", "New Session", 26, 15).Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
 			a.newTab(a.currentDir())
 		}
 	})
 }
 
-func (a *App) sidebarSession(c *ui.Context, k *colors, i int, t *Tab) {
+func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 	active := i == a.active
 	expanded := a.sessionExpanded(t)
 	name, _ := t.label()
@@ -235,9 +236,9 @@ func (a *App) sidebarSession(c *ui.Context, k *colors, i int, t *Tab) {
 	}
 	box := ui.Column(c.Key(t.ID)).Radius(10).Padding(2, 2, 4, 2).Margin(0, 0, 2, 0)
 	if active {
-		box.Background(k.tabActive).Border(1, k.cardBorderFocused)
+		box.Background(k.TabActive).Border(1, k.CardBorderFocused)
 	} else if box.Hovered() {
-		box.Background(k.hover)
+		box.Background(k.Hover)
 	}
 	hovered := box.Hovered()
 	box.Children(func() {
@@ -266,8 +267,8 @@ func (a *App) sidebarSession(c *ui.Context, k *colors, i int, t *Tab) {
 			if t.Focus != nil {
 				glyph = paneProgram(t.Focus).Glyph
 			}
-			ui.Icon(c, icon(glyph)).Size(14, 14).TextColor(k.text)
-			if a.renaming == t && !prefs.SidebarCollapsed {
+			ui.Icon(c, programs.Icon(glyph)).Size(14, 14).TextColor(k.Text)
+			if a.renaming == t && !config.Prefs.SidebarCollapsed {
 				a.renameField(c, t, name)
 				return
 			}
@@ -276,7 +277,7 @@ func (a *App) sidebarSession(c *ui.Context, k *colors, i int, t *Tab) {
 				if title == "" {
 					title = prog
 				}
-				ui.Text(c, title).FontSize(12.5).FontWeight(600).TextColor(k.text).SingleLine().Ellipsis("…")
+				ui.Text(c, title).FontSize(12.5).FontWeight(600).TextColor(k.Text).SingleLine().Ellipsis("…")
 				sub := dir
 				if prog != "" && prog != title {
 					if dir != "" {
@@ -286,13 +287,13 @@ func (a *App) sidebarSession(c *ui.Context, k *colors, i int, t *Tab) {
 					}
 				}
 				if sub != "" {
-					ui.Text(c, sub).FontSize(11).TextColor(k.textFaint).SingleLine().Ellipsis("…")
+					ui.Text(c, sub).FontSize(11).TextColor(k.TextFaint).SingleLine().Ellipsis("…")
 				}
 			})
 			if t.Focus != nil {
 				a.activityBadge(c, k, t.Focus)
 			} else if t.attention() {
-				ui.Box(c).Size(7, 7).Radius(4).Background(k.attention)
+				ui.Box(c).Size(7, 7).Radius(4).Background(k.Attention)
 			}
 			if hovered && a.renaming != t {
 				if iconButton(
@@ -330,7 +331,7 @@ func (a *App) sidebarSession(c *ui.Context, k *colors, i int, t *Tab) {
 	})
 }
 
-func (a *App) sidebarPane(c *ui.Context, k *colors, t *Tab, ti int, b paneBranch) {
+func (a *App) sidebarPane(c *ui.Context, k *theme.Colors, t *Tab, ti int, b paneBranch) {
 	p := b.Pane
 	if p == nil {
 		return
@@ -341,9 +342,9 @@ func (a *App) sidebarPane(c *ui.Context, k *colors, t *Tab, ti int, b paneBranch
 	row := ui.Row(c.Key(p.ID)).Height(sidebarRowH).Padding(0, 6, 0, pad).Gap(6).AlignItems(ui.Center).
 		Radius(7).Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(p.sidebarLabel())
 	if focused {
-		row.Background(k.panelSel)
+		row.Background(k.PanelSel)
 	} else if row.Hovered() {
-		row.Background(k.hover)
+		row.Background(k.Hover)
 	}
 	if row.Clicked() {
 		a.focusPane(t, p)
@@ -353,19 +354,19 @@ func (a *App) sidebarPane(c *ui.Context, k *colors, t *Tab, ti int, b paneBranch
 		if b.Vertical {
 			split = "rows-2"
 		}
-		ui.Icon(c, icon(split)).Size(11, 11).TextColor(k.iconMuted)
-		ui.Icon(c, icon(paneProgram(p).Glyph)).Size(13, 13).TextColor(k.text)
+		ui.Icon(c, programs.Icon(split)).Size(11, 11).TextColor(k.IconMuted)
+		ui.Icon(c, programs.Icon(paneProgram(p).Glyph)).Size(13, 13).TextColor(k.Text)
 		weight := 500
 		if focused {
 			weight = 600
 		}
 		ui.Text(c, name).FontSize(12).FontWeight(weight).
-			TextColor(k.text).SingleLine().Ellipsis("…").Shrink(0)
+			TextColor(k.Text).SingleLine().Ellipsis("…").Shrink(0)
 		if dir != "" {
-			ui.Text(c, dir).FontSize(11.5).TextColor(k.textFaint).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+			ui.Text(c, dir).FontSize(11.5).TextColor(k.TextFaint).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 		}
 		if focused {
-			ui.Box(c).Size(6, 6).Radius(3).Background(k.busy).Shrink(0)
+			ui.Box(c).Size(6, 6).Radius(3).Background(k.Busy).Shrink(0)
 		} else {
 			a.activityBadge(c, k, p)
 		}

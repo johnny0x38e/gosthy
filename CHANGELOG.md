@@ -32,6 +32,10 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
 
 - Rebranded the app to Gosthy (local persistent terminal).
 - Upgraded MyGo to v0.10.0 (Go 1.27.3).
+- Split the flat root `package main` into `internal/app`, `internal/config`,
+  `internal/theme`, `internal/programs`, and `internal/session`, with a thin
+  root `main.go` so `go run .` / `go tool mygo dev` / `go tool mygo build`
+  still run at the repo root. `assets/` is its own embed package.
 - Renamed the session daemon package to `internal/session` and removed leftover
   fork branding from packages, errors, logs, env filters, tests, and unused
   screenshot assets.
@@ -64,6 +68,10 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
 
 - 产品更名为 Gosthy（本地持久终端）。
 - 升级 MyGo 至 v0.10.0（Go 1.27.3）。
+- 将根目录扁平的 `package main` 拆为 `internal/app`、`internal/config`、
+  `internal/theme`、`internal/programs`、`internal/session`，根目录只留薄
+  `main.go`，`go run .` / `go tool mygo dev` / `go tool mygo build` 仍在仓库根运行。
+  `assets/` 作为独立 embed 包。
 - 将会话守护进程包重命名为 `internal/session`，并清理旧 fork 的遗留命名
   （包、错误信息、日志、环境变量过滤、测试与无用截图）。
 - 标题栏机器信息改为仅本地表述（去掉远程主机用词）。

@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"encoding/json"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/johnny0x38e/gosthy/internal/config"
 	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
@@ -161,45 +162,45 @@ func TestFocusPaneAndRenameClose(t *testing.T) {
 func TestSidebarTogglePersists(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GOSTHY_DIR", dir)
-	old := prefs
-	t.Cleanup(func() { prefs = old })
-	prefs = settings{FontSize: defaultFontSize}
+	old := config.Prefs
+	t.Cleanup(func() { config.Prefs = old })
+	config.Prefs = config.Settings{FontSize: config.DefaultFontSize}
 
 	a := &App{}
-	if prefs.SidebarCollapsed {
+	if config.Prefs.SidebarCollapsed {
 		t.Fatal("sidebar starts collapsed")
 	}
 	a.toggleSidebar()
-	if !prefs.SidebarCollapsed {
+	if !config.Prefs.SidebarCollapsed {
 		t.Fatal("toggle did not collapse")
 	}
-	raw, err := os.ReadFile(settingsPath())
+	raw, err := os.ReadFile(config.Path())
 	if err != nil {
 		t.Fatal(err)
 	}
-	var saved settings
+	var saved config.Settings
 	if json.Unmarshal(raw, &saved) != nil || !saved.SidebarCollapsed {
 		t.Fatalf("settings.json %s", raw)
 	}
 
 	a.setSidebarWidth(300)
-	saveSettings()
-	raw, err = os.ReadFile(settingsPath())
+	config.Save()
+	raw, err = os.ReadFile(config.Path())
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved = settings{}
+	saved = config.Settings{}
 	if json.Unmarshal(raw, &saved) != nil || !saved.SidebarCollapsed || saved.SidebarWidth != 300 {
 		t.Fatalf("restored settings %s", raw)
 	}
-	prefs.SidebarCollapsed = saved.SidebarCollapsed
-	prefs.SidebarWidth = saved.SidebarWidth
+	config.Prefs.SidebarCollapsed = saved.SidebarCollapsed
+	config.Prefs.SidebarWidth = saved.SidebarWidth
 	if sidebarWidth() != 300 {
 		t.Fatalf("width %v", sidebarWidth())
 	}
 
 	a.toggleSidebar()
-	if prefs.SidebarCollapsed {
+	if config.Prefs.SidebarCollapsed {
 		t.Fatal("toggle did not expand")
 	}
 }
@@ -219,9 +220,9 @@ func TestRunningShortDir(t *testing.T) {
 }
 
 func TestSidebarUI(t *testing.T) {
-	old := prefs
-	t.Cleanup(func() { prefs = old })
-	prefs.SidebarCollapsed = false
+	old := config.Prefs
+	t.Cleanup(func() { config.Prefs = old })
+	config.Prefs.SidebarCollapsed = false
 
 	a, tt := newTestApp(t)
 	tt.Frame()
@@ -261,13 +262,13 @@ func TestSidebarUI(t *testing.T) {
 	}
 	tt.Key(mods, ui.KeyB)
 	tt.Frame()
-	if !prefs.SidebarCollapsed {
+	if !config.Prefs.SidebarCollapsed {
 		if err := tt.Click("Toggle Sidebar"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
 	}
-	if !prefs.SidebarCollapsed {
+	if !config.Prefs.SidebarCollapsed {
 		t.Fatal("sidebar still open")
 	}
 	if _, ok := tt.Find("Sessions"); ok {
@@ -276,13 +277,13 @@ func TestSidebarUI(t *testing.T) {
 
 	tt.Key(mods, ui.KeyB)
 	tt.Frame()
-	if prefs.SidebarCollapsed {
+	if config.Prefs.SidebarCollapsed {
 		if err := tt.Click("Toggle Sidebar"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
 	}
-	if prefs.SidebarCollapsed {
+	if config.Prefs.SidebarCollapsed {
 		t.Fatal("sidebar stayed collapsed")
 	}
 	if _, ok := tt.Find("Sessions"); !ok {

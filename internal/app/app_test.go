@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -12,7 +12,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/johnny0x38e/gosthy/internal/config"
 	"github.com/johnny0x38e/gosthy/internal/session"
+	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
 // testShell is the shell of the tests: its prompt ends with prompt, and
@@ -48,10 +50,10 @@ func newTestApp(t *testing.T) (*App, *ui.Tester) {
 	dir := testDir(t)
 	t.Setenv("GOSTHY_DIR", dir)
 	t.Setenv("SHELL", testShell.path)
-	prevPrefs := prefs
-	t.Cleanup(func() { prefs = prevPrefs })
-	prefs.SidebarCollapsed = false
-	prefs.SidebarWidth = 0
+	prevPrefs := config.Prefs
+	t.Cleanup(func() { config.Prefs = prevPrefs })
+	config.Prefs.SidebarCollapsed = false
+	config.Prefs.SidebarWidth = 0
 	go session.Serve()
 	var client *session.Client
 	for range 100 {
@@ -69,7 +71,7 @@ func newTestApp(t *testing.T) (*App, *ui.Tester) {
 		time.Sleep(100 * time.Millisecond)
 		os.RemoveAll(dir)
 	})
-	registerFonts()
+	theme.RegisterFonts()
 	a := &App{client: client}
 	a.newTab(os.TempDir())
 	tt := ui.NewTester(a.view, 1000, 620)
@@ -318,7 +320,7 @@ func TestCloseButtons(t *testing.T) {
 // TestPaletteScrolls checks that the wheel scrolls a palette longer than
 // it shows, and that the keys bring the selection back into view.
 func TestPaletteScrolls(t *testing.T) {
-	registerFonts()
+	theme.RegisterFonts()
 	a := &App{}
 	tab := &Tab{ID: 1}
 	for i := range 20 {
@@ -331,7 +333,7 @@ func TestPaletteScrolls(t *testing.T) {
 		}
 	}
 	a.tabs = []*Tab{tab}
-	tt := ui.NewTester(func(c *ui.Context) { a.palette(c, colorsOf(c)) }, 1000, 620)
+	tt := ui.NewTester(func(c *ui.Context) { a.palette(c, theme.ColorsOf(c)) }, 1000, 620)
 	a.openPalette()
 	tt.Frame()
 	// A row out of sight finds an empty box.

@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -8,11 +8,14 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/johnny0x38e/gosthy/internal/programs"
+	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
 // hostChip shows this machine; a click shows more of it, and of the
 // session server. Gosthy is local-only, so this is never a remote host.
-func (a *App) hostChip(c *ui.Context, k *colors) {
+func (a *App) hostChip(c *ui.Context, k *theme.Colors) {
 	h := a.hello.Host
 	name, model := h.Name, h.Model
 	if name == "" {
@@ -32,36 +35,36 @@ func (a *App) hostChip(c *ui.Context, k *colors) {
 	chip := ui.Row(c).Gap(9).Padding(3, 8, 3, 6).Radius(9).AlignItems(ui.Center).Cursor(ui.CursorPointer).
 		Role(ui.RoleButton).Label("Host " + name).MaxWidth(190).Shrink(0)
 	if chip.Hovered() || a.hostOpen {
-		chip.Background(k.hover)
+		chip.Background(k.Hover)
 	}
 	if chip.Clicked() {
 		a.hostOpen = !a.hostOpen
 	}
 	chip.Children(func() {
-		ui.Icon(c, icon(glyph)).Size(19, 19).TextColor(k.textMuted)
+		ui.Icon(c, programs.Icon(glyph)).Size(19, 19).TextColor(k.TextMuted)
 		ui.Column(c).MinWidth(0).Children(func() {
-			ui.Text(c, name).FontSize(13.5).FontWeight(700).TextColor(k.text.Alpha(0.85)).SingleLine().Ellipsis("…")
-			ui.Text(c, model).FontSize(11.5).TextColor(k.textFaint).SingleLine().Ellipsis("…")
+			ui.Text(c, name).FontSize(13.5).FontWeight(700).TextColor(k.Text.Alpha(0.85)).SingleLine().Ellipsis("…")
+			ui.Text(c, model).FontSize(11.5).TextColor(k.TextFaint).SingleLine().Ellipsis("…")
 		})
 	})
 	ui.PopoverBase(c, chip, &a.hostOpen, func(panel ui.Element) {
-		panel.Margin(8, 0, 0, 0).Width(300).Padding(14).Radius(14).Background(k.panel).Border(1, k.panelBorder).
-			Shadow(0, 12, 32, 0, k.shadowFocused).Gap(12)
+		panel.Margin(8, 0, 0, 0).Width(300).Padding(14).Radius(14).Background(k.Panel).Border(1, k.PanelBorder).
+			Shadow(0, 12, 32, 0, k.ShadowFocused).Gap(12)
 		a.hostPanel(c, k, name, glyph)
 	})
 }
 
-func (a *App) hostPanel(c *ui.Context, k *colors, name, glyph string) {
+func (a *App) hostPanel(c *ui.Context, k *theme.Colors, name, glyph string) {
 	h := a.hello.Host
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(38, 38).Radius(10).Background(k.hover).Center().Children(func() {
-			ui.Icon(c, icon(glyph)).Size(24, 24).TextColor(k.text)
+		ui.Box(c).Size(38, 38).Radius(10).Background(k.Hover).Center().Children(func() {
+			ui.Icon(c, programs.Icon(glyph)).Size(24, 24).TextColor(k.Text)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Text(c, name).FontSize(14).FontWeight(700).TextColor(k.text).SingleLine().Ellipsis("…")
+			ui.Text(c, name).FontSize(14).FontWeight(700).TextColor(k.Text).SingleLine().Ellipsis("…")
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Size(7, 7).Radius(4).Background(k.busy)
-				ui.Text(c, thisMachine()).FontSize(12).TextColor(k.textFaint)
+				ui.Box(c).Size(7, 7).Radius(4).Background(k.Busy)
+				ui.Text(c, thisMachine()).FontSize(12).TextColor(k.TextFaint)
 			})
 		})
 	})
@@ -71,8 +74,8 @@ func (a *App) hostPanel(c *ui.Context, k *colors, name, glyph string) {
 			return
 		}
 		ui.Row(c).Gap(12).Children(func() {
-			ui.Text(c, label).FontSize(12.5).TextColor(k.textFaint).Width(78)
-			ui.Text(c, value).FontSize(12.5).TextColor(k.text).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+			ui.Text(c, label).FontSize(12.5).TextColor(k.TextFaint).Width(78)
+			ui.Text(c, value).FontSize(12.5).TextColor(k.Text).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
 		})
 	}
 	ui.Column(c).Gap(7).Children(func() {
@@ -100,7 +103,7 @@ func (a *App) hostPanel(c *ui.Context, k *colors, name, glyph string) {
 	})
 	ui.Text(c, "Sessions live in the server: quit Gosthy and they keep running, and come back as they were when it opens again.").
 		FontSize(11.5).
-		TextColor(k.textFaint).
+		TextColor(k.TextFaint).
 		LineHeight(1.35)
 }
 

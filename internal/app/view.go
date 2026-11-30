@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"runtime"
@@ -7,6 +7,9 @@ import (
 
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/johnny0x38e/gosthy/internal/programs"
+	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
 const (
@@ -20,10 +23,10 @@ const (
 func (a *App) view(c *ui.Context) {
 	a.services = c.Services()
 	a.runPosted()
-	k := colorsOf(c)
+	k := theme.ColorsOf(c)
 	a.focusedWin = a.win == nil || a.win.IsFocused()
-	c.Root().Background(k.bgBottom)
-	ui.Column(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { paintBackground(p, r, k) }).Children(func() {
+	c.Root().Background(k.BgBottom)
+	ui.Column(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { theme.PaintBackground(p, r, k) }).Children(func() {
 		a.titleBar(c, k)
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			a.sidebar(c, k)
@@ -60,7 +63,7 @@ var ownControls = runtime.GOOS == "windows"
 // titleBar draws the title bar under the window's controls: the sidebar
 // toggle, this machine, the tabs, and the command palette and new-tab
 // buttons.
-func (a *App) titleBar(c *ui.Context, k *colors) {
+func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 	bar := c.TitleBar()
 	left := bar.Left
 	if left == 0 {
@@ -114,14 +117,14 @@ func (a *App) titleBar(c *ui.Context, k *colors) {
 // windowControls draws the buttons that minimize, maximize and close the
 // window, when it has none of its own: they are the title bar's other
 // buttons, and close's face turns red, as Windows has it.
-func (a *App) windowControls(c *ui.Context, k *colors) {
+func (a *App) windowControls(c *ui.Context, k *theme.Colors) {
 	win := a.win
 	if !ownControls || win == nil || win.IsFullScreen() {
 		return
 	}
 	maximized := win.IsMaximized()
 	ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-		ui.Box(c).Size(1, 16).Margin(0, 6).Background(k.tabSep)
+		ui.Box(c).Size(1, 16).Margin(0, 6).Background(k.TabSep)
 		if iconButton(c, k, "minus", "Minimize", 30, 16).Tooltip("Minimize").Clicked() {
 			win.Minimize()
 		}
@@ -144,7 +147,7 @@ func (a *App) windowControls(c *ui.Context, k *colors) {
 			Role(ui.RoleButton).
 			Label("Close").
 			Tooltip("Close")
-		col := k.iconMuted
+		col := k.IconMuted
 		if b.Pressed() {
 			b.Background(closeRed.Alpha(0.8))
 			col = ui.Hex("#ffffff")
@@ -154,7 +157,7 @@ func (a *App) windowControls(c *ui.Context, k *colors) {
 		}
 		b.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
 		b.Children(func() {
-			ui.Icon(c, icon("x")).Size(17, 17).TextColor(col)
+			ui.Icon(c, programs.Icon("x")).Size(17, 17).TextColor(col)
 		})
 		if b.Clicked() {
 			win.Close()
@@ -176,7 +179,7 @@ func tip(label string, cmd *command) string {
 
 // iconButton is a borderless button of an icon, with a face on hover;
 // label names it for screen readers and its tooltip.
-func iconButton(c *ui.Context, k *colors, name, label string, size, iconSize float32) ui.Element {
+func iconButton(c *ui.Context, k *theme.Colors, name, label string, size, iconSize float32) ui.Element {
 	b := ui.Box(c).
 		Size(size, size).
 		Center().
@@ -185,23 +188,23 @@ func iconButton(c *ui.Context, k *colors, name, label string, size, iconSize flo
 		Role(ui.RoleButton).
 		Label(label)
 	if b.Pressed() {
-		b.Background(k.pressed)
+		b.Background(k.Pressed)
 	} else if b.Hovered() {
-		b.Background(k.hover)
+		b.Background(k.Hover)
 	}
 	b.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
-	col := k.iconMuted
+	col := k.IconMuted
 	if b.Hovered() {
-		col = k.text
+		col = k.Text
 	}
 	b.Children(func() {
-		ui.Icon(c, icon(name)).Size(iconSize, iconSize).TextColor(col)
+		ui.Icon(c, programs.Icon(name)).Size(iconSize, iconSize).TextColor(col)
 	})
 	return b
 }
 
 // tabContent lays out the panes of a tab, or the one zoomed.
-func (a *App) tabContent(c *ui.Context, k *colors, t *Tab) {
+func (a *App) tabContent(c *ui.Context, k *theme.Colors, t *Tab) {
 	if t.Zoom != nil {
 		a.paneCard(c, k, t, t.Zoom).Grow(1)
 		return
@@ -210,7 +213,7 @@ func (a *App) tabContent(c *ui.Context, k *colors, t *Tab) {
 }
 
 // node lays out a node of the tree of splits.
-func (a *App) node(c *ui.Context, k *colors, t *Tab, n *Node) ui.Element {
+func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node) ui.Element {
 	if n.Pane != nil {
 		return a.paneCard(c, k, t, n.Pane)
 	}
@@ -251,9 +254,9 @@ func (a *App) node(c *ui.Context, k *colors, t *Tab, n *Node) ui.Element {
 		if div.Hovered() || div.Dragging() || div.Pressed() {
 			div.Draw(func(p *ui.Painter, r ui.Rect) {
 				if n.Vertical {
-					p.Fill(ui.Rect{X: r.X + r.W/2 - 18, Y: r.Y + r.H/2 - 1.5, W: 36, H: 3}, k.iconMuted.Alpha(0.6), 1.5)
+					p.Fill(ui.Rect{X: r.X + r.W/2 - 18, Y: r.Y + r.H/2 - 1.5, W: 36, H: 3}, k.IconMuted.Alpha(0.6), 1.5)
 				} else {
-					p.Fill(ui.Rect{X: r.X + r.W/2 - 1.5, Y: r.Y + r.H/2 - 18, W: 3, H: 36}, k.iconMuted.Alpha(0.6), 1.5)
+					p.Fill(ui.Rect{X: r.X + r.W/2 - 1.5, Y: r.Y + r.H/2 - 18, W: 3, H: 36}, k.IconMuted.Alpha(0.6), 1.5)
 				}
 			})
 		}
@@ -263,12 +266,12 @@ func (a *App) node(c *ui.Context, k *colors, t *Tab, n *Node) ui.Element {
 }
 
 // paneCard draws a pane: a card with a header over its terminal.
-func (a *App) paneCard(c *ui.Context, k *colors, t *Tab, p *Pane) ui.Element {
+func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane) ui.Element {
 	focused := t.Focus == p
 	card := ui.Column(c.Key(p.ID)).Radius(cardR).Clip().MinWidth(0).MinHeight(0)
-	bg, border, shadow := k.card, k.cardBorder, k.shadow
+	bg, border, shadow := k.Card, k.CardBorder, k.Shadow
 	if focused {
-		bg, border, shadow = k.cardFocused, k.cardBorderFocused, k.shadowFocused
+		bg, border, shadow = k.CardFocused, k.CardBorderFocused, k.ShadowFocused
 	}
 	card.Background(bg).Border(1, border).
 		Shadow(0, 1, 2, 0, shadow).
@@ -306,11 +309,11 @@ func (a *App) paneCard(c *ui.Context, k *colors, t *Tab, p *Pane) ui.Element {
 
 // paneHeader draws a pane's program, title and directory, its activity,
 // and its buttons.
-func (a *App) paneHeader(c *ui.Context, k *colors, t *Tab, p *Pane, focused, hovered bool) {
+func (a *App) paneHeader(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, focused, hovered bool) {
 	name, detail := p.label()
-	prog := programOf(p.info.Program)
+	prog := programs.Of(p.info.Program)
 	if p.info.Idle || p.info.Program == "" {
-		prog = programOf(p.info.Shell)
+		prog = programs.Of(p.info.Shell)
 	}
 	h := ui.Row(c).Height(headerH).Padding(0, 8, 0, 12).Gap(7).AlignItems(ui.Center).MinWidth(0)
 	if h.DoubleClicked() {
@@ -322,12 +325,12 @@ func (a *App) paneHeader(c *ui.Context, k *colors, t *Tab, p *Pane, focused, hov
 		a.focusReq = p
 	}
 	h.Children(func() {
-		ui.Icon(c, icon(prog.Glyph)).Size(14.5, 14.5).TextColor(k.text)
+		ui.Icon(c, programs.Icon(prog.Glyph)).Size(14.5, 14.5).TextColor(k.Text)
 		ui.Row(c).Grow(1).MinWidth(0).Gap(5).AlignItems(ui.Center).ClipX().Children(func() {
 			ui.Text(c, name).
 				FontSize(12.5).
 				FontWeight(600).
-				TextColor(k.text).
+				TextColor(k.Text).
 				SingleLine().
 				Ellipsis("…").
 				Shrink(0).
@@ -336,7 +339,7 @@ func (a *App) paneHeader(c *ui.Context, k *colors, t *Tab, p *Pane, focused, hov
 				ui.Text(c, detail).
 					FontSize(12.5).
 					FontWeight(500).
-					TextColor(k.text.Alpha(0.86)).
+					TextColor(k.Text.Alpha(0.86)).
 					SingleLine().
 					Ellipsis("…").
 					Shrink(1).
@@ -394,7 +397,7 @@ func (a *App) statusOf(c *ui.Context, p *Pane) status {
 	if p.attention {
 		return statusAttention
 	}
-	if p.info.Idle || p.info.Program == "" || programOf(p.info.Program).Shell {
+	if p.info.Idle || p.info.Program == "" || programs.Of(p.info.Program).Shell {
 		return statusIdle
 	}
 	last := time.Unix(0, p.lastData.Load())
@@ -407,12 +410,12 @@ func (a *App) statusOf(c *ui.Context, p *Pane) status {
 
 // activityBadge shows what a pane does: a pulse while its program
 // prints, a dot when it asks for attention.
-func (a *App) activityBadge(c *ui.Context, k *colors, p *Pane) {
+func (a *App) activityBadge(c *ui.Context, k *theme.Colors, p *Pane) {
 	switch a.statusOf(c, p) {
 	case statusRunning:
-		activityDot(c, k.busy, 6)
+		activityDot(c, k.Busy, 6)
 	case statusAttention:
-		ui.Box(c).Size(7, 7).Radius(4).Background(k.attention).Margin(0, 0, 0, 2).Tooltip("Needs attention")
+		ui.Box(c).Size(7, 7).Radius(4).Background(k.Attention).Margin(0, 0, 0, 2).Tooltip("Needs attention")
 	case statusIdle, statusQuiet:
 	}
 }
@@ -431,13 +434,13 @@ func activityDot(c *ui.Context, col ui.Color, size float32) {
 }
 
 // errorBanner shows what went wrong with the server.
-func (a *App) errorBanner(c *ui.Context, k *colors) {
+func (a *App) errorBanner(c *ui.Context, k *theme.Colors) {
 	ui.Overlay(c, func() {
 		ui.Row(c).Absolute().Bottom(18).Left(0).Right(0).Justify(ui.Center).PassThrough().Children(func() {
-			ui.Row(c).Gap(10).Padding(8, 10, 8, 14).Radius(12).Background(k.panel).Border(1, k.panelBorder).
-				Shadow(0, 8, 24, 0, k.shadowFocused).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Gap(10).Padding(8, 10, 8, 14).Radius(12).Background(k.Panel).Border(1, k.PanelBorder).
+				Shadow(0, 8, 24, 0, k.ShadowFocused).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Size(8, 8).Radius(4).Background(ui.Hex("#ef4444"))
-				ui.Text(c, a.err).FontSize(12.5).TextColor(k.text).MaxWidth(520)
+				ui.Text(c, a.err).FontSize(12.5).TextColor(k.Text).MaxWidth(520)
 				if iconButton(c, k, "x", "Dismiss", 22, 14).Clicked() {
 					a.err = ""
 				}
