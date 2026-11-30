@@ -300,11 +300,18 @@ func TestSidebarUI(t *testing.T) {
 	if !config.Prefs.SidebarCollapsed {
 		t.Fatal("sidebar still open")
 	}
-	if _, ok := tt.Find("Sessions"); ok {
+	if _, hasSessions := tt.Find("Sessions"); hasSessions {
 		t.Fatal("collapsed sidebar still lists sessions")
 	}
 	if n := countTabs(tt); n != 0 {
 		t.Fatal("Cmd+B resurrected a top tab strip")
+	}
+	term, ok := tt.AccessByRole(ui.RoleMain, "Terminal")
+	if !ok {
+		t.Fatal("collapsed layout lost the terminal")
+	}
+	if term.Bounds.X > 1 {
+		t.Errorf("collapsed sidebar left a rail; terminal x=%v", term.Bounds.X)
 	}
 
 	tt.Key(mods, ui.KeyB)
@@ -411,7 +418,6 @@ func TestPaneStyleComfortableCompact(t *testing.T) {
 	}
 	tt.Frame()
 	comfort := a.tab().Focus.bounds
-	comfortSplit, _ := tt.AccessByRole(ui.RoleSplitter, "Sidebar Width")
 	if comfort.W == 0 || comfort.H == 0 {
 		t.Fatalf("comfortable pane has no bounds %+v", comfort)
 	}
@@ -421,12 +427,8 @@ func TestPaneStyleComfortableCompact(t *testing.T) {
 	}
 	tt.Frame()
 	compact := a.tab().Focus.bounds
-	compactSplit, _ := tt.AccessByRole(ui.RoleSplitter, "Sidebar Width")
 	if compact.W == 0 || compact.H == 0 {
 		t.Fatalf("compact pane has no bounds %+v", compact)
-	}
-	if compactSplit.Bounds.W >= comfortSplit.Bounds.W && compactSplit.Bounds.W > 2 {
-		t.Errorf("compact splitter %+v should be thinner than %+v", compactSplit.Bounds, comfortSplit.Bounds)
 	}
 	if compact.W < comfort.W && compact.H < comfort.H {
 		t.Errorf("compact %+v shrank from comfortable %+v", compact, comfort)
@@ -481,6 +483,10 @@ func TestCmdBDoesNotSpawnTopTabs(t *testing.T) {
 	}
 	if _, ok := tt.Find("Toggle Sidebar"); !ok {
 		t.Fatal("collapsed chrome lost the sidebar toggle")
+	}
+	term, ok := tt.AccessByRole(ui.RoleMain, "Terminal")
+	if !ok || term.Bounds.X > 1 || term.Bounds.W < 900 {
+		t.Fatalf("collapsed terminal should fill the window: %+v", term.Bounds)
 	}
 	tt.Key(mods, ui.KeyB)
 	tt.Frame()
@@ -636,5 +642,178 @@ func TestToggleSidebarCommand(t *testing.T) {
 	}
 	if cmdToggleSidebar.Other != ctrlShift(ui.KeyB) {
 		t.Fatalf("other shortcut %+v", cmdToggleSidebar.Other)
+	}
+}
+
+func sessionRow(tt *ui.Tester) (ui.AccessInfo, bool) {
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleButton && strings.HasPrefix(a.Name, "Session ") {
+			return a, true
+		}
+	}
+	return ui.AccessInfo{}, false
+}
+
+func TestPaneHeaderWindowDrag(t *testing.T) {
+	_, tt := newTestApp(t)
+	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
+		config.Prefs.TabBarPosition = pos
+		config.Prefs.SidebarCollapsed = false
+		tt.Frame()
+		drag, ok := tt.AccessByRole(ui.RoleGroup, "Move Window")
+		if !ok {
+			t.Fatalf("%s: missing window-drag spacer; texts %q", pos, tt.Texts())
+		}
+		term, ok := tt.AccessByRole(ui.RoleMain, "Terminal")
+		if !ok {
+			t.Fatalf("%s: no terminal", pos)
+		}
+		if drag.Bounds.Y+drag.Bounds.H < term.Bounds.Y || drag.Bounds.Y > term.Bounds.Y+headerH+paneInset()+8 {
+			t.Errorf("%s: drag spacer not in the top pane header: drag=%+v term=%+v", pos, drag.Bounds, term.Bounds)
+		}
+		if _, ok := tt.Find("Split Right"); !ok {
+			t.Errorf("%s: pane actions missing", pos)
+		}
+	}
+	config.Prefs.TabBarPosition = config.TabBarTop
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleGroup, "Move Window"); ok {
+		t.Fatal("top mode should drag from the title bar, not the pane header")
+	}
+}
+
+func TestSidebarSessionCardPadding(t *testing.T) {
+	_, tt := newTestApp(t)
+	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
+		config.Prefs.TabBarPosition = pos
+		config.Prefs.SidebarCollapsed = false
+		config.Prefs.PaneStyle = config.PaneComfortable
+		tt.Frame()
+		nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+		if !ok {
+			t.Fatalf("%s: no sidebar", pos)
+		}
+		card, ok := sessionRow(tt)
+		if !ok {
+			t.Fatalf("%s: no session card; texts %q", pos, tt.Texts())
+		}
+		left := card.Bounds.X - nav.Bounds.X
+		right := nav.Bounds.X + nav.Bounds.W - (card.Bounds.X + card.Bounds.W)
+		if left < 6 || right < 6 {
+			t.Errorf("%s: session card hugs an edge: left=%v right=%v card=%+v nav=%+v",
+				pos, left, right, card.Bounds, nav.Bounds)
+		}
+		if abs(left-right) > 4 {
+			t.Errorf("%s: session list padding is asymmetric: left=%v right=%v", pos, left, right)
+		}
+	}
+}
+
+func TestSidebarResizeHandleAlignment(t *testing.T) {
+	a, tt := newTestApp(t)
+	for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
+		for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
+			config.Prefs.PaneStyle = style
+			config.Prefs.TabBarPosition = pos
+			config.Prefs.SidebarCollapsed = false
+			tt.Frame()
+			card, ok := sessionRow(tt)
+			if !ok {
+				t.Fatalf("%s %s: no session card", pos, style)
+			}
+			pane := a.tab().Focus.bounds
+			split, ok := tt.AccessByRole(ui.RoleSplitter, "Sidebar Width")
+			if !ok {
+				t.Fatalf("%s %s: no sidebar splitter", pos, style)
+			}
+			mid := split.Bounds.X + split.Bounds.W/2
+			gapMid := (card.Bounds.X + card.Bounds.W + pane.X) / 2
+			if pos == config.TabBarRight {
+				gapMid = (pane.X + pane.W + card.Bounds.X) / 2
+			}
+			if abs(mid-gapMid) > 8 {
+				t.Errorf("%s %s: resize handle %+v is not on the card/pane gap (mid=%v gap=%v card=%+v pane=%+v)",
+					pos, style, split.Bounds, mid, gapMid, card.Bounds, pane)
+			}
+			if pos == config.TabBarLeft && mid < card.Bounds.X+card.Bounds.W-4 {
+				t.Errorf("%s %s: resize handle sits inside the session card: mid=%v card=%+v",
+					pos, style, mid, card.Bounds)
+			}
+			tt.Move(mid, split.Bounds.Y+20)
+			if tt.Cursor() != ui.CursorResizeColumn {
+				t.Errorf("%s %s: expected resize cursor on the boundary, got %v", pos, style, tt.Cursor())
+			}
+			inside := card.Bounds.X + card.Bounds.W - 16
+			if pos == config.TabBarRight {
+				inside = card.Bounds.X + 16
+			}
+			tt.Move(inside, card.Bounds.Y+card.Bounds.H/2)
+			if tt.Cursor() == ui.CursorResizeColumn {
+				t.Errorf("%s %s: resize cursor still active inside the session card at x=%v", pos, style, inside)
+			}
+		}
+	}
+}
+
+func TestCollapsedSidebarFillsWindow(t *testing.T) {
+	a, tt := newTestApp(t)
+	tt.SetTitleBar(ui.TitleBar{Height: 28, Left: 70, Bottom: 28})
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.PaneStyle = config.PaneComfortable
+	config.Prefs.SidebarCollapsed = true
+	tt.Frame()
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); ok {
+		t.Fatal("collapsed left mode still drew a sidebar")
+	}
+	term, ok := tt.AccessByRole(ui.RoleMain, "Terminal")
+	if !ok {
+		t.Fatal("no terminal")
+	}
+	if term.Bounds.X > 1 || term.Bounds.W < 900 {
+		t.Errorf("comfortable collapsed left a rail: term=%+v", term.Bounds)
+	}
+	pane := a.tab().Focus.bounds
+	if pane.X < 6 || pane.Y < 6 {
+		t.Errorf("comfortable collapsed should keep the pane inset: %+v", pane)
+	}
+	toggle, ok := tt.Find("Toggle Sidebar")
+	if !ok {
+		t.Fatal("collapsed header lost the sidebar toggle")
+	}
+	if toggle.Y < pane.Y-2 || toggle.Y > pane.Y+headerH {
+		t.Errorf("toggle should sit in the top pane header: toggle=%+v pane=%+v", toggle, pane)
+	}
+	if toggle.X < 60 {
+		t.Errorf("toggle should clear the traffic lights, x=%v", toggle.X)
+	}
+	drag, ok := tt.AccessByRole(ui.RoleGroup, "Move Window")
+	if !ok {
+		t.Fatal("collapsed header lost the window-drag spacer")
+	}
+	if drag.Bounds.X < toggle.X {
+		t.Errorf("drag spacer should sit after the toggle: drag=%+v toggle=%+v", drag.Bounds, toggle)
+	}
+
+	config.Prefs.PaneStyle = config.PaneCompact
+	tt.Frame()
+	tt.Frame()
+	pane = a.tab().Focus.bounds
+	if pane.X > 1 || pane.Y > 1 {
+		t.Errorf("compact collapsed should sit flush: %+v", pane)
+	}
+	if _, hasToggle := tt.Find("Toggle Sidebar"); !hasToggle {
+		t.Fatal("compact collapsed lost the sidebar toggle")
+	}
+
+	config.Prefs.TabBarPosition = config.TabBarRight
+	config.Prefs.PaneStyle = config.PaneComfortable
+	tt.Frame()
+	term, ok = tt.AccessByRole(ui.RoleMain, "Terminal")
+	if !ok || term.Bounds.X > 1 || term.Bounds.W < 900 {
+		t.Fatalf("collapsed right should fill the window: %+v", term.Bounds)
+	}
+	if _, ok := tt.Find("Toggle Sidebar"); !ok {
+		t.Fatal("collapsed right lost the sidebar toggle")
 	}
 }

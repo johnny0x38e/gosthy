@@ -196,15 +196,12 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	if !a.sidebarVisible() {
 		return
 	}
-	right := config.Prefs.TabBar() == config.TabBarRight
-	if right {
-		a.sidebarSplit(c, k)
-	}
 	w := sidebarWidth()
 	padBottom := paneInset()
 	if padBottom == 0 {
 		padBottom = 2
 	}
+	pad := sidebarPad()
 	col := ui.Column(c.Key("sidebar")).Width(w).MinWidth(0).MinHeight(0).
 		Padding(0, 0, padBottom, 0).
 		Role(ui.RoleNavigation).Label("Sessions")
@@ -212,63 +209,88 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	col.Children(func() {
 		a.sidebarHeader(c, k)
 		listH := max(h-titleH-36, 40)
-		ui.Scroll(c).Height(listH).Padding(0, 2).Children(func() {
+		ui.Scroll(c).Height(listH).Padding(0, pad).Children(func() {
 			for i, t := range slices.Clone(a.tabs) {
 				a.sidebarSession(c, k, i, t)
 			}
 		})
 		a.sidebarFooter(c, k)
 	})
-	if !right {
-		a.sidebarSplit(c, k)
-	}
+	a.sidebarSplit(c, k, col.Bounds())
 }
 
-func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors) {
+// sidebarSplit is an overlay handle centered on the visible gap between
+// the session list and the terminal, so the resize cursor sits on that
+// boundary rather than inside the session cards.
+func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, side ui.Rect) {
 	w := sidebarWidth()
-	g := splitGap()
-	div := ui.Box(c.Key("sidebar-split")).Width(g).Cursor(ui.CursorResizeColumn).
-		Role(ui.RoleSplitter).Label("Sidebar Width")
-	if compactPanes() {
-		div.Background(k.TabSep)
+	edge := side.X + side.W
+	if side.W <= 0 {
+		edge = side.X + w
 	}
-	if dx, _, ok := div.Dragged(); ok {
-		if config.Prefs.TabBar() == config.TabBarRight {
-			a.setSidebarWidth(w - dx)
-		} else {
-			a.setSidebarWidth(w + dx)
+	hit := float32(gap)
+	x := edge - hit/2
+	if config.Prefs.TabBar() == config.TabBarRight {
+		x = side.X - hit/2
+	}
+	ui.Overlay(c, func() {
+		div := ui.Box(c.Key("sidebar-split")).
+			Absolute().
+			Left(x).
+			Top(side.Y).
+			Width(hit).
+			Height(max(side.H, 1)).
+			Cursor(ui.CursorResizeColumn).
+			Role(ui.RoleSplitter).
+			Label("Sidebar Width")
+		if compactPanes() {
+			div.Draw(func(p *ui.Painter, r ui.Rect) {
+				p.Fill(ui.Rect{X: r.X + r.W/2 - 0.5, Y: r.Y, W: 1, H: r.H}, k.TabSep, 0)
+			})
 		}
-	}
-	if div.Dragging() {
-		a.sidebarDrag = true
-	} else if a.sidebarDrag {
-		a.sidebarDrag = false
-		config.Save()
-	}
-	if div.DoubleClicked() {
-		config.Prefs.SidebarWidth = config.SidebarDefaultW
-		config.Save()
+		if dx, _, ok := div.Dragged(); ok {
+			if config.Prefs.TabBar() == config.TabBarRight {
+				a.setSidebarWidth(w - dx)
+			} else {
+				a.setSidebarWidth(w + dx)
+			}
+		}
+		if div.Dragging() {
+			a.sidebarDrag = true
+		} else if a.sidebarDrag {
+			a.sidebarDrag = false
+			config.Save()
+		}
+		if div.DoubleClicked() {
+			config.Prefs.SidebarWidth = config.SidebarDefaultW
+			config.Save()
+		}
+	})
+}
+
+func (a *App) sidebarToggle(c *ui.Context, k *theme.Colors) {
+	if iconButton(
+		c,
+		k,
+		"panel-left",
+		"Toggle Sidebar",
+		26,
+		15,
+	).Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar)).
+		Clicked() {
+		a.toggleSidebar()
 	}
 }
 
 func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 	bar := c.TitleBar()
-	leftPad := float32(8)
+	leftPad := sidebarPad()
 	if config.Prefs.TabBar() == config.TabBarLeft {
 		leftPad = chromeLeft(bar)
 	}
-	ui.Row(c).Height(titleH).Padding(0, 6, 0, leftPad).Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
-		if iconButton(
-			c,
-			k,
-			"panel-left",
-			"Toggle Sidebar",
-			26,
-			15,
-		).Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar)).
-			Clicked() {
-			a.toggleSidebar()
-		}
+	ui.Row(c).Height(titleH).Padding(0, sidebarPad(), 0, leftPad).Gap(4).
+		AlignItems(ui.Center).DragWindow().Children(func() {
+		a.sidebarToggle(c, k)
 		ui.Text(c, "Sessions").FontSize(12).FontWeight(600).TextColor(k.TextMuted).Grow(1).MinWidth(0).
 			SingleLine().Ellipsis("…")
 		if iconButton(c, k, "plus", "New Session", 26, 15).Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
@@ -284,40 +306,11 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 // host/server icon beside the command palette. The + button stays in the
 // header next to Sessions.
 func (a *App) sidebarFooter(c *ui.Context, k *theme.Colors) {
-	ui.Row(c).Height(36).Padding(0, 8, 4, 8).Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
+	pad := sidebarPad()
+	ui.Row(c).Height(36).Padding(0, pad, 4, pad).Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
 		a.hostButton(c, k, true)
 		a.paletteButton(c, k, 26, 15)
 		ui.Spacer(c)
-	})
-}
-
-// collapsedRail is left/right mode with the session list hidden: a slim
-// strip for the traffic lights and toggle, so the terminal still meets
-// the top of the window and Cmd+B does not spawn a tab strip.
-func (a *App) collapsedRail(c *ui.Context, k *theme.Colors) {
-	bar := c.TitleBar()
-	left := config.Prefs.TabBar() == config.TabBarLeft
-	pad := float32(8)
-	if left {
-		pad = chromeLeft(bar)
-	}
-	w := max(pad+30+8, 72)
-	ui.Column(c.Key("sidebar-rail")).Width(w).MinWidth(0).MinHeight(0).Children(func() {
-		ui.Row(c).Height(titleH).Padding(0, 4, 0, pad).AlignItems(ui.Center).DragWindow().Children(func() {
-			if iconButton(
-				c,
-				k,
-				"panel-left",
-				"Toggle Sidebar",
-				26,
-				15,
-			).Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar)).
-				Clicked() {
-				a.toggleSidebar()
-			}
-		})
-		ui.Spacer(c)
-		a.sidebarFooter(c, k)
 	})
 }
 
