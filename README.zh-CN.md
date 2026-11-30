@@ -38,6 +38,13 @@ go tool mygo build    # 构建原生应用
 go test -race ./...   # 测试
 ```
 
+未签名或 ad-hoc 的 macOS 构建在首次启动时会被 Gatekeeper 隔离。先清除
+隔离属性，再打开应用：
+
+```sh
+xattr -cr /Applications/Gosthy.app
+```
+
 ## 致谢
 
 Gosthy 的窗口由 [MyGo](https://github.com/egoist/mygo) 原生 GPU UI 驱动，终端引擎为 Ghostty 的 `libghostty-vt`。

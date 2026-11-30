@@ -21,7 +21,24 @@ an already-live View preference.
 - [x] Split README: English in `README.md`, Simplified Chinese in
       `README.zh-CN.md`, with a header language switcher.
 
-## Next milestone: Settings
+## Next milestone: Platform Support Verification
+
+Confirm which OS versions Gosthy actually runs on, then document them
+in the README. Windows work is **Windows 11 only** (no older Windows).
+macOS needs an explicit minimum.
+
+### Windows 11
+
+- Verify whether Windows 11 is supported: CI build, tests, packaging,
+  and a runtime check. Older Windows is out of scope.
+
+### macOS
+
+- Determine and document which macOS versions are supported: minimum
+  deployment target, Liquid Glass icon compatibility, and MyGo
+  requirements.
+
+## Following milestone: Settings
 
 Gosthy already persists appearance, font size, line height, sidebar
 collapsed/width, tab-bar position, and pane style in `internal/config`
@@ -93,7 +110,20 @@ are out of scope for this milestone.
 - [x] 默认终端字号 13、行高 1。
 - [x] README 拆成英文 `README.md` 与简体中文 `README.zh-CN.md`。
 
-下一里程碑：**Settings** 模块。`internal/config` 已持久化外观、字号、行高、
+下一里程碑：**平台支持核验**。确认实际支持的系统版本并写入 README。Windows
+仅核验 **Windows 11**（不含更旧版本）；macOS 需明确最低版本。
+
+### Windows 11
+
+- 核验是否支持 Windows 11：CI 构建、测试、打包与运行时检查。更旧的
+  Windows 不在范围内。
+
+### macOS
+
+- 确定并记录支持的 macOS 版本：最低部署目标、Liquid Glass 图标兼容性、
+  MyGo 要求。
+
+再下一里程碑：**Settings** 模块。`internal/config` 已持久化外观、字号、行高、
 侧栏折叠与宽度、标签栏位置与窗格样式；下一步做成独立设置窗口，尽量即时生效。
 分区参考
 [Rex for Mac Settings](https://www.superlogical.com/rex/docs/reference/mac-settings)。

@@ -38,6 +38,13 @@ go tool mygo build    # native app
 go test -race ./...   # tests
 ```
 
+Unsigned or ad-hoc macOS builds are quarantined by Gatekeeper on first
+launch. Clear the quarantine attribute, then open the app:
+
+```sh
+xattr -cr /Applications/Gosthy.app
+```
+
 ## Credits
 
 Gosthy's window is a [MyGo](https://github.com/egoist/mygo) native GPU UI. The terminal engine is Ghostty's `libghostty-vt`.
