@@ -31,6 +31,10 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   `resources/AppIcon.icon` on `macos-latest` (Xcode 26+) and uploads `Assets.car`.
 - `TODO.md` for the next milestone: the Settings module (entry, persistence,
   Interface, Themes, Terminal / Typography).
+- `THIRD_PARTY_NOTICES.md` for JetBrains Mono (OFL 1.1), Lucide (ISC + Feather
+  MIT), Simple Icons brand marks (with per-icon upstream licenses), and a
+  trademark notice. Copies ship in `resources/licenses/` (MyGo installs them
+  as `Contents/Resources/licenses/` in `Gosthy.app`).
 
 #### Changed
 
@@ -39,6 +43,8 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   `resources/AppIcon.icon` (Icon Composer, compiled by MyGo via `xcrun actool`
   on Xcode 26+), with a 1024×1024 dark PNG fallback at `resources/icon.png`.
   `go run ./tools/icon` is the generator.
+- Dropped unused Simple Icons SVGs (`anthropic`, `gnubash`, `htop`, `zsh`)
+  and replaced the GPL-2.0-or-later Emacs mark with Lucide `file-code`.
 - Rebranded the app to Gosthy (local persistent terminal).
 - Upgraded MyGo to v0.10.0 (Go 1.27.3).
 - Split the flat root `package main` into `internal/app`, `internal/config`,
@@ -75,6 +81,10 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   图标生成校验，以及在 `macos-latest`（Xcode 26+）上用 `actool` 编译
   `resources/AppIcon.icon` 并上传 `Assets.car` 的作业。
 - `TODO.md`：下一里程碑 Settings 模块（入口、持久化、界面、主题、终端 / 字体）。
+- `THIRD_PARTY_NOTICES.md`：JetBrains Mono（OFL 1.1）、Lucide（ISC + Feather
+  MIT）、Simple Icons 品牌图标（含非 CC0 条目的上游许可证）与商标声明。副本
+  位于 `resources/licenses/`，MyGo 会装进 `Gosthy.app` 的
+  `Contents/Resources/licenses/`。
 
 #### 变更
 
@@ -82,6 +92,8 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   Clear/Tinted Liquid Glass 外观，位于 `resources/AppIcon.icon`（Icon Composer，
   MyGo 在 Xcode 26+ 上通过 `xcrun actool` 编译），`resources/icon.png` 为
   1024×1024 深色 PNG 回退。`go run ./tools/icon` 为生成器。
+- 删除未使用的 Simple Icons SVG（`anthropic`、`gnubash`、`htop`、`zsh`），
+  并将 GPL-2.0-or-later 的 Emacs 标志换成 Lucide `file-code`。
 - 产品更名为 Gosthy（本地持久终端）。
 - 升级 MyGo 至 v0.10.0（Go 1.27.3）。
 - 将根目录扁平的 `package main` 拆为 `internal/app`、`internal/config`、
