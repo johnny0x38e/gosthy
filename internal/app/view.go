@@ -19,30 +19,45 @@ const (
 	cardR   = 12 // the panes' corners in comfortable style
 	headerH = 33 // nested pane headers (not on the window's top edge)
 	// macOS close/min/zoom. TrafficLightPosition is the top-left of the
-	// close-button frame (mygo darwin layoutTrafficLights). A 12px visual
-	// dot whose top is at Y is centered at Y + trafficLightSize/2.
-	trafficLightSize = 12
-	trafficLightX    = 16
-	chromeBtn        = 24 // hover pill of sidebar, footer, and pane-header icons
-	chromeIcon       = 15 // lucide glyph inside chromeBtn
-	activeFor        = 1500 * time.Millisecond
+	// NSButton *frame* (mygo darwin layoutTrafficLights setFrameOrigin).
+	// AppKit's NSWindowCloseButton is 14×16pt; the 12pt colored disc is
+	// centered in that 16pt-tall frame, so the disc center is Y + 8.
+	trafficLightSize   = 12
+	trafficLightFrameH = 16
+	trafficLightX      = 16
+	chromeBtn          = 24 // hover pill of sidebar, footer, and pane-header icons
+	chromeIcon         = 15 // lucide glyph inside chromeBtn
+	activeFor          = 1500 * time.Millisecond
 )
 
 // chromeCenterY is the shared visual centerline of the traffic lights,
 // the sidebar top-row buttons, and every top pane header.
 func chromeCenterY() float32 { return float32(titleH) / 2 }
 
-// trafficLightY is TrafficLightPosition.Y: the top of the close button,
-// so the 12px dots sit on chromeCenterY.
-func trafficLightY() int { return int(chromeCenterY() - float32(trafficLightSize)/2) }
+// trafficLightY is TrafficLightPosition.Y: the top of the close-button
+// frame, so the 12pt disc (centered in the 16pt frame) sits on chromeCenterY.
+func trafficLightY() int {
+	return int(chromeCenterY() - float32(trafficLightFrameH)/2)
+}
+
+// chromeContentOrigin is the window-space origin of a top pane header's
+// content box: comfortable inset + the card's 1px layout border (mygo is
+// border-box, children start inside the border). Collapsed compact uses
+// the focused pane's 1px border the same way.
+func chromeContentOrigin() float32 {
+	o := workspaceTopPad()
+	if !compactPanes() || config.Prefs.SidebarCollapsed {
+		o++
+	}
+	return o
+}
 
 // paneChromeH is the height of a pane header. Top panes in left/right
-// mode satisfy topInset + height/2 == chromeCenterY, so Comfortable's
-// 8px card inset still shares the traffic-light line. A 24px hover pill
-// in the Comfortable 36px header has 6px clearance above and below.
+// mode satisfy contentOrigin + height/2 == chromeCenterY, so a 24px
+// hover pill shares the traffic-light line inside the inset card.
 func paneChromeH(atTop bool) float32 {
 	if atTop && config.Prefs.VerticalTabs() {
-		return titleH - 2*workspaceTopPad()
+		return titleH - 2*chromeContentOrigin()
 	}
 	return headerH
 }
@@ -459,6 +474,9 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 
 // paneLead is the left chrome of a top-left pane when traffic lights sit
 // over the terminal: collapsed left/right, or an expanded right sidebar.
+// When the toggle is in this header, pad is chosen so the button's window
+// X matches the expanded sidebar toggle (chromeLeft), cancelling the card
+// inset and border.
 func (a *App) paneLead(c *ui.Context, lead bool) (pad float32, toggle bool) {
 	pad = 12
 	if !lead || !config.Prefs.VerticalTabs() {
@@ -469,7 +487,11 @@ func (a *App) paneLead(c *ui.Context, lead bool) (pad float32, toggle bool) {
 	if !collapsed && !right {
 		return pad, false
 	}
-	return max(pad, chromeLeft(c.TitleBar())-paneInset()), collapsed
+	headerPad := chromeLeft(c.TitleBar()) - chromeContentOrigin()
+	if !collapsed {
+		return max(pad, headerPad), false
+	}
+	return max(headerPad, 0), true
 }
 
 // paneHeader draws a pane's program, title and directory, its activity,
