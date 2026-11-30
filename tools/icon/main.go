@@ -1,10 +1,10 @@
-// Mkicon generates Gosthy's app icon from one geometric source of truth:
+// Icon generates Gosthy's app icon from one geometric source of truth:
 //
 //	resources/icon.png          dark 1024×1024 PNG fallback (824×824 squircle)
 //	resources/AppIcon.icon/     Icon Composer document (Light, Dark, Tinted)
 //
-//	go run ./tools/mkicon
-//	go run ./tools/mkicon -check
+//	go run ./tools/icon
+//	go run ./tools/icon -check
 package main
 
 import (
@@ -22,7 +22,7 @@ func main() {
 		case "-check":
 			check = true
 		default:
-			fmt.Fprintf(os.Stderr, "usage: mkicon [-check]\n")
+			fmt.Fprintf(os.Stderr, "usage: icon [-check]\n")
 			os.Exit(2)
 		}
 	}
@@ -52,7 +52,7 @@ func generate(root string) error {
 }
 
 func checkResources(root string) error {
-	tmp, err := os.MkdirTemp("", "gosthy-mkicon-")
+	tmp, err := os.MkdirTemp("", "gosthy-icon-")
 	if err != nil {
 		return err
 	}
@@ -75,10 +75,10 @@ func checkResources(root string) error {
 		}
 		bGot, err := os.ReadFile(filepath.Join(got, path))
 		if err != nil {
-			return fmt.Errorf("%s: %w (run go run ./tools/mkicon)", path, err)
+			return fmt.Errorf("%s: %w (run go run ./tools/icon)", path, err)
 		}
 		if !bytes.Equal(bWant, bGot) {
-			return fmt.Errorf("%s is stale; run go run ./tools/mkicon", path)
+			return fmt.Errorf("%s is stale; run go run ./tools/icon", path)
 		}
 		return nil
 	})
@@ -94,7 +94,7 @@ func findRoot() (string, error) {
 			return d, nil
 		}
 		if d == filepath.Dir(d) {
-			return "", fmt.Errorf("mkicon: not inside the Gosthy repository")
+			return "", fmt.Errorf("icon: not inside the Gosthy repository")
 		}
 	}
 }
