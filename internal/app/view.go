@@ -22,9 +22,12 @@ const (
 	// NSButton *frame* (mygo darwin layoutTrafficLights setFrameOrigin).
 	// AppKit's NSWindowCloseButton is 14×16pt; the 12pt colored disc is
 	// centered in that 16pt-tall frame, so the disc center is Y + 8.
+	// trafficLightYNudge is a +1pt drop measured on a 2x Retina screenshot:
+	// discs sat at 24.75pt vs icons at 25.50pt; +1 puts discs at 25.75pt.
 	trafficLightSize   = 12
 	trafficLightFrameH = 16
 	trafficLightX      = 16
+	trafficLightYNudge = 1
 	chromeBtn          = 24 // hover pill of sidebar, footer, and pane-header icons
 	chromeIcon         = 15 // lucide glyph inside chromeBtn
 	activeFor          = 1500 * time.Millisecond
@@ -35,9 +38,10 @@ const (
 func chromeCenterY() float32 { return float32(titleH) / 2 }
 
 // trafficLightY is TrafficLightPosition.Y: the top of the close-button
-// frame, so the 12pt disc (centered in the 16pt frame) sits on chromeCenterY.
+// frame. Header and icon rows stay on chromeCenterY; this is only the
+// native lights, nudged down so the 12pt discs meet those icons.
 func trafficLightY() int {
-	return int(chromeCenterY() - float32(trafficLightFrameH)/2)
+	return int(chromeCenterY()-float32(trafficLightFrameH)/2) + trafficLightYNudge
 }
 
 // chromeContentOrigin is the window-space origin of a top pane header's
@@ -434,9 +438,12 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 			card.Border(1, border)
 		}
 	} else {
-		// One faint contact shadow. A second 22px lift plus a bright
-		// highlight rim made the card look recessed.
-		card.Border(1, border).Shadow(0, 1, 2, 0, shadow.Alpha(0.45))
+		// Midpoint depth: a contact shadow plus a short lift. The old
+		// 22px blur was heavy; a hairline-only card read as completely
+		// flat.
+		card.Border(1, border).
+			Shadow(0, 1, 2, 0, shadow).
+			Shadow(0, 3, 12, -1, shadow.Alpha(0.55))
 	}
 	card.Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond})
 	hovered := card.Hovered()

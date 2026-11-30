@@ -37,10 +37,9 @@ var lightColors = Colors{
 
 	Card:        ui.RGBA(255, 255, 255, 0.66),
 	CardFocused: ui.RGBA(255, 255, 255, 0.95),
-	// Hairline only: a bright white rim plus a 22px drop shadow read as a
-	// recessed 3D bevel. Keep just enough contrast to separate the card.
-	CardBorder:        ui.RGBA(255, 255, 255, 0.22),
-	CardBorderFocused: ui.RGBA(255, 255, 255, 0.34),
+	// Midpoint between the old 72%/100% bevel and the 22%/34% hairline.
+	CardBorder:        ui.RGBA(255, 255, 255, 0.47),
+	CardBorderFocused: ui.RGBA(255, 255, 255, 0.67),
 	Shadow:            ui.RGBA(60, 40, 50, 0.07),
 	ShadowFocused:     ui.RGBA(60, 40, 50, 0.12),
 
@@ -77,7 +76,7 @@ var darkColors = Colors{
 	Card:              ui.RGBA(20, 20, 24, 0.5),
 	CardFocused:       ui.RGBA(36, 36, 41, 0.94),
 	CardBorder:        ui.RGBA(255, 255, 255, 0.05),
-	CardBorderFocused: ui.RGBA(255, 255, 255, 0.08),
+	CardBorderFocused: ui.RGBA(255, 255, 255, 0.11),
 	Shadow:            ui.RGBA(0, 0, 0, 0.25),
 	ShadowFocused:     ui.RGBA(0, 0, 0, 0.4),
 
