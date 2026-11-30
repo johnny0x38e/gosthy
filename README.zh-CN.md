@@ -51,3 +51,5 @@ Gosthy 的窗口由 [MyGo](https://github.com/egoist/mygo) 原生 GPU UI 驱动�
 
 - [MyGo](https://github.com/egoist/mygo)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+最初分叉自 [egoist/gorex](https://github.com/egoist/gorex)。
