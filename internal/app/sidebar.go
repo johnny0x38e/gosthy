@@ -3,6 +3,7 @@ package app
 import (
 	"runtime"
 	"slices"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -16,6 +17,7 @@ const (
 	sidebarSessH    = 32 // Rex-style single-line session pill
 	sidebarHeadingH = 22 // "Sessions" section label under the traffic-light row
 	sidebarFooterH  = 36
+	sidebarSlide    = 200 * time.Millisecond
 )
 
 // paneBranch is a pane as it appears in the sidebar tree, with its depth
@@ -194,30 +196,51 @@ func (p *Pane) sidebarLabel() string {
 
 // sidebar draws the list of local sessions and their split panes. It is
 // only built for left/right tab-bar positions; top/bottom never call it.
+// Width animates to 0 when collapsed so the list clips away instead of
+// snapping, while inner content keeps its resting width (no reflow).
 func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
-	if !a.sidebarVisible() {
+	if !config.Prefs.VerticalTabs() {
+		a.sidebarSlotW = 0
 		return
 	}
-	w := sidebarWidth()
+	target := float32(0)
+	if !config.Prefs.SidebarCollapsed {
+		target = sidebarWidth()
+	}
+	col := ui.Column(c.Key("sidebar")).MinWidth(0).MinHeight(0)
+	w := col.AnimateWith("w", target, sidebarSlide, ui.EaseOut)
+	a.sidebarSlotW = w
+	col.Width(w).Clip()
+	if config.Prefs.TabBar() == config.TabBarRight {
+		col.AlignItems(ui.End)
+	} else {
+		col.AlignItems(ui.Start)
+	}
+	if w < 0.5 {
+		return
+	}
+	full := sidebarWidth()
 	padBottom := paneInset()
 	if padBottom == 0 {
 		padBottom = 2
 	}
-	col := ui.Column(c.Key("sidebar")).Width(w).MinWidth(0).MinHeight(0).
-		Padding(0, 0, padBottom, 0).
-		Role(ui.RoleNavigation).Label("Sessions")
 	h := col.Bounds().H
-	col.Children(func() {
-		a.sidebarHeader(c, k)
-		listH := max(h-titleH-sidebarHeadingH-sidebarFooterH, 40)
-		ui.Scroll(c).Height(listH).Padding(0, sidebarPadRight(), 0, sidebarPadLeft()).Children(func() {
-			for i, t := range slices.Clone(a.tabs) {
-				a.sidebarSession(c, k, i, t)
-			}
+	col.Role(ui.RoleNavigation).Label("Sessions").Children(func() {
+		ui.Column(c).Width(full).Shrink(0).MinHeight(0).
+			Padding(0, 0, padBottom, 0).Children(func() {
+			a.sidebarHeader(c, k)
+			listH := max(h-titleH-sidebarHeadingH-sidebarFooterH, 40)
+			ui.Scroll(c).Height(listH).Padding(0, sidebarPadRight(), 0, sidebarPadLeft()).Children(func() {
+				for i, t := range slices.Clone(a.tabs) {
+					a.sidebarSession(c, k, i, t)
+				}
+			})
+			a.sidebarFooter(c, k)
 		})
-		a.sidebarFooter(c, k)
 	})
-	a.sidebarSplit(c, k, col.Bounds())
+	if !config.Prefs.SidebarCollapsed && abs(w-full) < 1 {
+		a.sidebarSplit(c, k, col.Bounds())
+	}
 }
 
 // sidebarSplit is an overlay handle centered on the terminal pane's
@@ -292,7 +315,10 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 	// as a section heading above the list.
 	ui.Row(c).Height(titleH).Padding(0, sidebarPadRight(), 0, leftPad).Gap(4).
 		AlignItems(ui.Center).DragWindow().Children(func() {
-		a.sidebarToggle(c, k)
+		if config.Prefs.TabBar() != config.TabBarLeft ||
+			a.sidebarSlotW >= chromeLeft(bar)+chromeBtn-0.5 {
+			a.sidebarToggle(c, k)
+		}
 		if chromeButton(c, k, "plus", "New Session").Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
 			a.newTab(a.currentDir())
 		}

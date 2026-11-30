@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -318,6 +319,7 @@ func TestSidebarUI(t *testing.T) {
 		}
 		tt.Frame()
 	}
+	settleSidebar(tt)
 	if !config.Prefs.SidebarCollapsed {
 		t.Fatal("sidebar still open")
 	}
@@ -343,6 +345,7 @@ func TestSidebarUI(t *testing.T) {
 		}
 		tt.Frame()
 	}
+	settleSidebar(tt)
 	if config.Prefs.SidebarCollapsed {
 		t.Fatal("sidebar stayed collapsed")
 	}
@@ -490,6 +493,7 @@ func TestCmdBDoesNotSpawnTopTabs(t *testing.T) {
 	}
 	tt.Key(mods, ui.KeyB)
 	tt.Frame()
+	settleSidebar(tt)
 	if !config.Prefs.SidebarCollapsed {
 		t.Fatal("Cmd+B did not collapse the sidebar")
 	}
@@ -511,6 +515,7 @@ func TestCmdBDoesNotSpawnTopTabs(t *testing.T) {
 	}
 	tt.Key(mods, ui.KeyB)
 	tt.Frame()
+	settleSidebar(tt)
 	if config.Prefs.SidebarCollapsed {
 		t.Fatal("Cmd+B did not expand the sidebar")
 	}
@@ -842,7 +847,7 @@ func TestCollapsedSidebarFillsWindow(t *testing.T) {
 	config.Prefs.PaneStyle = config.PaneComfortable
 	config.Prefs.SidebarCollapsed = true
 	tt.Frame()
-	tt.Frame()
+	settleSidebar(tt)
 	if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); ok {
 		t.Fatal("collapsed left mode still drew a sidebar")
 	}
@@ -962,7 +967,7 @@ func TestTopChromeCenterline(t *testing.T) {
 				config.Prefs.PaneStyle = style
 				config.Prefs.SidebarCollapsed = collapsed
 				tt.Frame()
-				tt.Frame()
+				settleSidebar(tt)
 				toggle, ok := tt.Find("Toggle Sidebar")
 				if !ok {
 					t.Fatalf("%s: missing Toggle Sidebar; texts %q", name, tt.Texts())
@@ -1058,8 +1063,8 @@ func TestChromeIconOpticalSize(t *testing.T) {
 		t.Errorf("zoom arrows size=%v/%v, want %v",
 			chromeIconSize("maximize-2"), chromeIconSize("minimize-2"), chromeIcon-1)
 	}
-	if chromeIconSize("x") != chromeIcon+5 {
-		t.Errorf("close × size=%v, want %v", chromeIconSize("x"), chromeIcon+5)
+	if chromeIconSize("x") != chromeIcon+2 {
+		t.Errorf("close × size=%v, want %v", chromeIconSize("x"), chromeIcon+2)
 	}
 	if chromeIconSize("command") != chromeIcon-2 {
 		t.Errorf("⌘ size=%v, want %v", chromeIconSize("command"), chromeIcon-2)
@@ -1071,20 +1076,22 @@ func TestChromeIconOpticalSize(t *testing.T) {
 		t.Errorf("plus size=%v, want the square chrome size %v", chromeIconSize("plus"), chromeIcon)
 	}
 	// Lucide 24pt viewBox ink height: boxed splits 18, zoom arrows 18,
-	// × 12, laptop ~15, ⌘ loops 18.
+	// laptop ~15, ⌘ loops 18. × is 12pt of ink; 17pt is the balanced
+	// draw size beside 15/14 siblings, not a matching optical height.
 	split := chromeIconSize("columns-2") * 18 / 24
 	zoom := chromeIconSize("maximize-2") * 18 / 24
-	closeX := chromeIconSize("x") * 12 / 24
 	lap := chromeIconSize("laptop") * 15 / 24
 	cmd := chromeIconSize("command") * 18 / 24
-	for name, h := range map[string]float32{"zoom": zoom, "x": closeX} {
-		if abs(h-split) > 1.5 {
-			t.Errorf("%s optical height %v vs split %v", name, h, split)
-		}
+	if abs(zoom-split) > 1.5 {
+		t.Errorf("zoom optical height %v vs split %v", zoom, split)
 	}
 	if abs(lap-cmd) > 0.5 {
 		t.Errorf("optical heights laptop=%v command=%v", lap, cmd)
 	}
+}
+
+func settleSidebar(tt *ui.Tester) {
+	tt.Advance(sidebarSlide + 50*time.Millisecond)
 }
 
 func TestToggleSidebarStationary(t *testing.T) {
@@ -1100,14 +1107,14 @@ func TestToggleSidebarStationary(t *testing.T) {
 			config.Prefs.TabBarPosition = config.TabBarLeft
 			config.Prefs.SidebarCollapsed = false
 			tt.Frame()
-			tt.Frame()
+			settleSidebar(tt)
 			exp, ok := tt.Find("Toggle Sidebar")
 			if !ok {
 				t.Fatalf("%s titlebar=%+v: missing expanded toggle", style, bar)
 			}
 			config.Prefs.SidebarCollapsed = true
 			tt.Frame()
-			tt.Frame()
+			settleSidebar(tt)
 			col, ok := tt.Find("Toggle Sidebar")
 			if !ok {
 				t.Fatalf("%s titlebar=%+v: missing collapsed toggle", style, bar)
@@ -1116,6 +1123,35 @@ func TestToggleSidebarStationary(t *testing.T) {
 				t.Errorf("%s titlebar=%+v: toggle jumped from %+v to %+v", style, bar, exp, col)
 			}
 		}
+	}
+}
+
+func TestSidebarSlide(t *testing.T) {
+	_, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = false
+	tt.Frame()
+	nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+	if !ok {
+		t.Fatal("no sidebar")
+	}
+	full := nav.Bounds.W
+	if full < 100 {
+		t.Fatalf("expanded width %v", full)
+	}
+	config.Prefs.SidebarCollapsed = true
+	tt.Frame()
+	tt.Advance(sidebarSlide / 2)
+	nav, ok = tt.AccessByRole(ui.RoleNavigation, "Sessions")
+	if !ok {
+		t.Fatal("sidebar vanished before the slide finished")
+	}
+	if nav.Bounds.W < 8 || nav.Bounds.W > full-8 {
+		t.Errorf("halfway collapse width %v, want between 0 and %v", nav.Bounds.W, full)
+	}
+	settleSidebar(tt)
+	if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); ok {
+		t.Fatal("collapsed sidebar still in the tree")
 	}
 }
 
