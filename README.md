@@ -51,3 +51,7 @@ Gosthy's window is a [MyGo](https://github.com/egoist/mygo) native GPU UI. The t
 
 - [MyGo](https://github.com/egoist/mygo)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+## Acknowledgements
+
+Originally forked from [egoist/gorex](https://github.com/egoist/gorex).
