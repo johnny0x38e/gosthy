@@ -924,9 +924,10 @@ func TestPaneChromeCenterlineFormula(t *testing.T) {
 	if h < chromeBtn+8 {
 		t.Errorf("comfortable header %v is too tight for a %v hover pill", h, chromeBtn)
 	}
-	if trafficLightY() != int(line-float32(trafficLightFrameH)/2) {
-		t.Errorf("TrafficLightPosition.Y=%v, want %v (top of 16pt NSButton frame on center %v)",
-			trafficLightY(), int(line-float32(trafficLightFrameH)/2), line)
+	wantY := int(line-float32(trafficLightFrameH)/2) + trafficLightYNudge
+	if trafficLightY() != wantY {
+		t.Errorf("TrafficLightPosition.Y=%v, want %v (16pt frame + %vpt nudge; icons stay on %v)",
+			trafficLightY(), wantY, trafficLightYNudge, line)
 	}
 	config.Prefs.SidebarCollapsed = false
 	config.Prefs.PaneStyle = config.PaneCompact
@@ -941,8 +942,8 @@ func TestPaneChromeCenterlineFormula(t *testing.T) {
 func TestTopChromeCenterline(t *testing.T) {
 	a, tt := newTestApp(t)
 	// Hidden-title-bar geometry: 16pt NSButton frames whose top sits at
-	// trafficLightY, so the 12pt discs (centered in the frame) sit on
-	// chromeCenterY — the AlignItems(Center) line of every titleH row.
+	// trafficLightY (chromeCenterY − frame/2 + 1pt). Icon rows stay on
+	// chromeCenterY; the +1pt drop matches the 12pt discs to those icons.
 	tt.SetTitleBar(ui.TitleBar{
 		Height: titleH,
 		Left:   trafficLightX + 54,
