@@ -35,6 +35,8 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   MIT), Simple Icons brand marks (with per-icon upstream licenses), and a
   trademark notice. Copies ship in `resources/licenses/` (MyGo installs them
   as `Contents/Resources/licenses/` in `Gosthy.app`).
+- MyGo bundled agent skills via `go tool mygo install-skills`
+  (`.agents/skills/mygo-maintenance/`, plus `mygo-native-modules`).
 
 #### Changed
 
@@ -85,6 +87,8 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   MIT）、Simple Icons 品牌图标（含非 CC0 条目的上游许可证）与商标声明。副本
   位于 `resources/licenses/`，MyGo 会装进 `Gosthy.app` 的
   `Contents/Resources/licenses/`。
+- 通过 `go tool mygo install-skills` 安装 MyGo 自带的 agent skill
+  （`.agents/skills/mygo-maintenance/`，以及 `mygo-native-modules`）。
 
 #### 变更
 
