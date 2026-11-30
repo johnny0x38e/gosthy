@@ -49,7 +49,7 @@ jobs:
                   install-mode: goinstall
 
             - name: Icon assets match generator
-              run: go run ./tools/mkicon -check
+              run: go run ./tools/icon -check
 
     icon:
         name: Compile AppIcon.icon

@@ -66,12 +66,12 @@ tasks:
     icon:
         desc: Regenerate resources/icon.png and resources/AppIcon.icon
         cmds:
-            - go run ./tools/mkicon
+            - go run ./tools/icon
 
     icon:check:
         desc: Verify committed icon files match the generator
         cmds:
-            - go run ./tools/mkicon -check
+            - go run ./tools/icon -check
 
     clean:
         desc: Remove build output

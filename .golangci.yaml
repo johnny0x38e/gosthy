@@ -35,7 +35,7 @@ linters:
             - path: '_test\.go$'
               linters: [errcheck]
             # PTY/process code is full of best-effort Close/Kill/ioctl on
-            # unix and Windows; mkicon is a one-shot drawing tool.
+            # unix and Windows; the icon generator is a one-shot drawing tool.
             - path: '^internal/session/'
               linters: [errcheck]
             - path: '^tools/'
