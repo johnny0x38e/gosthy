@@ -37,6 +37,7 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   as `Contents/Resources/licenses/` in `Gosthy.app`).
 - MyGo bundled agent skills via `go tool mygo install-skills`
   (`.agents/skills/mygo-maintenance/`, plus `mygo-native-modules`).
+- Bilingual `README.md` (hero header, features, quick start).
 
 #### Changed
 
@@ -89,6 +90,7 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   `Contents/Resources/licenses/`。
 - 通过 `go tool mygo install-skills` 安装 MyGo 自带的 agent skill
   （`.agents/skills/mygo-maintenance/`，以及 `mygo-native-modules`）。
+- 双语 `README.md`（页首、特性、快速开始）。
 
 #### 变更
 
