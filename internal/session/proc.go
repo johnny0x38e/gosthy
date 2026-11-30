@@ -1,4 +1,4 @@
-package rex
+package session
 
 import (
 	"path/filepath"
@@ -38,7 +38,9 @@ func (p procInfo) programName() string {
 				continue
 			}
 			script := filepath.Base(a)
-			if ext := filepath.Ext(script); ext == ".js" || ext == ".mjs" || ext == ".cjs" || ext == ".ts" || ext == ".py" || ext == ".rb" {
+			if ext := filepath.Ext(script); ext == ".js" || ext == ".mjs" || ext == ".cjs" || ext == ".ts" ||
+				ext == ".py" ||
+				ext == ".rb" {
 				script = strings.TrimSuffix(script, ext)
 			}
 			// npm runs …\npm\bin\npm-cli.js where no link names it npm.

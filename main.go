@@ -17,7 +17,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/johnny0x38e/gosthy/internal/rex"
+	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
 func main() {
@@ -25,7 +25,7 @@ func main() {
 	// -NSWindowResizeTime, which it reads itself.
 	if len(os.Args) > 1 && os.Args[1] == "-server" {
 		log.SetPrefix("[server] ")
-		if err := rex.Serve(); err != nil {
+		if err := session.Serve(); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -35,7 +35,7 @@ func main() {
 	// under mygo dev, which keeps the installed app's sessions apart.
 	if os.Getenv("GOSTHY_DIR") == "" {
 		if dir, err := mygo.App.Path(mygo.PathUserData); err == nil {
-			os.Setenv("GOSTHY_DIR", dir)
+			ignore(os.Setenv("GOSTHY_DIR", dir))
 		}
 	}
 	registerFonts()
@@ -63,7 +63,7 @@ func main() {
 
 // open opens the window, with the tabs the server kept.
 func (a *App) open() {
-	client, err := rex.Connect()
+	client, err := session.Connect()
 	if err != nil {
 		log.Print(err)
 		mygo.Dialog.Error("Gosthy could not start its session server", err.Error())
@@ -85,7 +85,7 @@ func (a *App) open() {
 			return
 		}
 	}
-	if err == nil && a.hello.Version != rex.ProtocolVersion {
+	if err == nil && a.hello.Version != session.ProtocolVersion {
 		a.err = "The session server is of another version of Gosthy: quit and end all sessions to restart it."
 	}
 	a.reset()
@@ -108,8 +108,7 @@ func (a *App) open() {
 	win := mygo.NewWindow(opts)
 	a.win = win
 	if !a.restore() {
-		home, _ := os.UserHomeDir()
-		a.newTab(home)
+		a.newTab(homeDir())
 	}
 	a.changed()
 	go a.poll(win, client)
@@ -121,11 +120,11 @@ func (a *App) open() {
 			for _, p := range t.panes() {
 				p.closed = true
 				if p.term != nil {
-					p.term.Close() // detaches: the session goes on
+					ignore(p.term.Close()) // detaches: the session goes on
 				}
 			}
 		}
-		a.client.Close()
+		ignore(a.client.Close())
 		a.win = nil
 	})
 }
@@ -141,7 +140,7 @@ func (a *App) saveNow() {
 	}
 	done := make(chan struct{})
 	go func() {
-		a.client.SetLayout(b)
+		ignore(a.client.SetLayout(b))
 		close(done)
 	}()
 	select {
@@ -161,7 +160,16 @@ func (a *App) reset() {
 
 // staleServer reports whether the server runs another build of the app
 // than this one, as after mygo dev rebuilt it.
-func staleServer(h rex.Hello) bool {
-	exe, at := rex.Executable()
+func staleServer(h session.Hello) bool {
+	exe, at := session.Executable()
 	return h.Exe != exe || !h.ExeTime.Equal(at)
+}
+
+// ignore discards an error from a best-effort call.
+func ignore(error) {}
+
+func homeDir() string {
+	home, err := os.UserHomeDir()
+	ignore(err)
+	return home
 }

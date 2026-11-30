@@ -12,7 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/johnny0x38e/gosthy/internal/rex"
+	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
 // testShell is the shell of the tests: its prompt ends with prompt, and
@@ -52,15 +52,15 @@ func newTestApp(t *testing.T) (*App, *ui.Tester) {
 	t.Cleanup(func() { prefs = prevPrefs })
 	prefs.SidebarCollapsed = false
 	prefs.SidebarWidth = 0
-	go rex.Serve()
-	var client *rex.Client
-	for i := 0; i < 100; i++ {
-		if _, err := os.Stat(rex.SocketPath()); err == nil {
+	go session.Serve()
+	var client *session.Client
+	for range 100 {
+		if _, err := os.Stat(session.SocketPath()); err == nil {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	client, err := rex.Connect()
+	client, err := session.Connect()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func newTestApp(t *testing.T) (*App, *ui.Tester) {
 // every half second.
 func refresh(a *App) {
 	infos, _ := a.client.List()
-	byID := map[string]rex.SessionInfo{}
+	byID := map[string]session.SessionInfo{}
 	for _, in := range infos {
 		byID[in.ID] = in
 	}
@@ -104,7 +104,12 @@ func TestPanesAndTabs(t *testing.T) {
 	a, tt := newTestApp(t)
 	tab := a.tab()
 	p := tab.Focus
-	waitFor(t, tt, "the shell", func() bool { return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt) })
+	waitFor(
+		t,
+		tt,
+		"the shell",
+		func() bool { return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt) },
+	)
 
 	// The command palette splits the pane.
 	a.openPalette()
@@ -225,27 +230,35 @@ func TestRestore(t *testing.T) {
 
 func TestLabels(t *testing.T) {
 	home, _ := os.UserHomeDir()
-	site, short := filepath.Join(home, "Sites", "rex-snake"), filepath.Join("~", "Sites", "rex-snake")
-	p := &Pane{info: rex.SessionInfo{Shell: "zsh", Program: "zsh", Idle: true, Dir: site}}
+	site, short := filepath.Join(home, "Sites", "demo"), filepath.Join("~", "Sites", "demo")
+	p := &Pane{info: session.SessionInfo{Shell: "zsh", Program: "zsh", Idle: true, Dir: site}}
 	if n, d := p.label(); n != "zsh" || d != short {
 		t.Errorf("shell label %q %q", n, d)
 	}
-	p.info = rex.SessionInfo{Shell: "fish", Program: "lazygit", Dir: site}
-	p.title = "lazygit ~/Sites/rex-snake"
+	p.info = session.SessionInfo{Shell: "fish", Program: "lazygit", Dir: site}
+	p.title = "lazygit ~/Sites/demo"
 	if n, d := p.label(); n != "Git Changes" || d != short {
 		t.Errorf("lazygit label %q %q", n, d)
 	}
 	p.info.Program = "codex"
-	p.title = "Stress-test Snake demo | rex-snake"
+	p.title = "Stress-test Snake demo | demo"
 	if n, d := p.label(); n != p.title || d != "" {
 		t.Errorf("codex label %q %q", n, d)
 	}
-	p.info, p.title = rex.SessionInfo{Shell: "zsh", Program: "ssh", Args: []string{"ssh", "-p", "22", "box.local"}}, ""
+	p.info, p.title = session.SessionInfo{
+		Shell:   "zsh",
+		Program: "ssh",
+		Args:    []string{"ssh", "-p", "22", "box.local"},
+	}, ""
 	if n, d := p.label(); n != "SSH" || d != "box.local" {
 		t.Errorf("ssh label %q %q", n, d)
 	}
 	// Windows's consoles name the shell in their title as a program runs.
-	p.info, p.title = rex.SessionInfo{Shell: "cmd", Program: "node", Dir: site}, `C:\WINDOWS\system32\cmd.exe - node app.js`
+	p.info, p.title = session.SessionInfo{
+		Shell:   "cmd",
+		Program: "node",
+		Dir:     site,
+	}, `C:\WINDOWS\system32\cmd.exe - node app.js`
 	if n, d := p.label(); n != "Node" || d != short {
 		t.Errorf("node label %q %q", n, d)
 	}
@@ -309,7 +322,7 @@ func TestPaletteScrolls(t *testing.T) {
 	a := &App{}
 	tab := &Tab{ID: 1}
 	for i := range 20 {
-		n := &Node{Pane: &Pane{ID: i, Tab: tab, info: rex.SessionInfo{Shell: fmt.Sprintf("shell%02d", i)}}}
+		n := &Node{Pane: &Pane{ID: i, Tab: tab, info: session.SessionInfo{Shell: fmt.Sprintf("shell%02d", i)}}}
 		n.Pane.Node = n
 		if tab.Root == nil {
 			tab.Root = n

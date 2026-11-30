@@ -271,7 +271,11 @@ func drawTile(p *ui.Painter, k *colors, r ui.Rect, prog program, glyph bool) {
 		p.Stroke(r, ui.RGBA(0, 0, 0, 0.12), rad, 0.5)
 	}
 	// A sheen along the top, as on the app icons of macOS.
-	p.FillGradient(r, ui.LinearGradient{From: ui.RGBA(255, 255, 255, 0.18), To: ui.RGBA(255, 255, 255, 0), Angle: 180, End: 0.6}, rad)
+	p.FillGradient(
+		r,
+		ui.LinearGradient{From: ui.RGBA(255, 255, 255, 0.18), To: ui.RGBA(255, 255, 255, 0), Angle: 180, End: 0.6},
+		rad,
+	)
 	if !glyph {
 		return
 	}

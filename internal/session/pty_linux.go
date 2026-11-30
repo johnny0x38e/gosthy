@@ -1,4 +1,4 @@
-package rex
+package session
 
 import (
 	"fmt"
@@ -16,9 +16,9 @@ func openMaster() (*os.File, string, error) {
 		return nil, "", fmt.Errorf("pty: %w", err)
 	}
 	fd := int(master.Fd())
-	if err := unix.IoctlSetPointerInt(fd, unix.TIOCSPTLCK, 0); err != nil {
+	if unlockErr := unix.IoctlSetPointerInt(fd, unix.TIOCSPTLCK, 0); unlockErr != nil {
 		master.Close()
-		return nil, "", fmt.Errorf("pty: %w", err)
+		return nil, "", fmt.Errorf("pty: %w", unlockErr)
 	}
 	n, err := unix.IoctlGetInt(fd, unix.TIOCGPTN)
 	if err != nil {

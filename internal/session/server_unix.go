@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package rex
+package session
 
 import (
 	"encoding/json"
@@ -48,7 +48,11 @@ func hostInfo() HostInfo {
 				ChipType    string `json:"chip_type"`
 			} `json:"SPHardwareDataType"`
 		}
-		if json.Unmarshal([]byte(out("system_profiler", "SPHardwareDataType", "-json", "-detailLevel", "mini")), &hw) == nil && len(hw.Data) > 0 {
+		if json.Unmarshal(
+			[]byte(out("system_profiler", "SPHardwareDataType", "-json", "-detailLevel", "mini")),
+			&hw,
+		) == nil &&
+			len(hw.Data) > 0 {
 			h.Model = hw.Data[0].MachineName
 			if hw.Data[0].ChipType != "" {
 				h.Chip = hw.Data[0].ChipType
@@ -61,7 +65,7 @@ func hostInfo() HostInfo {
 		h.Name, _ = os.Hostname()
 		h.OS = runtime.GOOS
 		if b, err := os.ReadFile("/etc/os-release"); err == nil {
-			for _, l := range strings.Split(string(b), "\n") {
+			for l := range strings.SplitSeq(string(b), "\n") {
 				if v, ok := strings.CutPrefix(l, "PRETTY_NAME="); ok {
 					h.OS, _ = strconv.Unquote(v)
 				}

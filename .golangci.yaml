@@ -1,0 +1,66 @@
+version: "2"
+
+run:
+    timeout: 10m
+
+linters:
+    default: standard
+    enable:
+        - bodyclose
+        - contextcheck
+        - errorlint
+        - exhaustive
+        - nilerr
+        - unused
+        - unparam
+        - sqlclosecheck
+    settings:
+        errcheck:
+            check-type-assertions: true
+            check-blank: true
+        govet:
+            enable:
+                - shadow
+        staticcheck:
+            checks:
+                - all
+                - -ST1000
+                - -ST1003
+                - -ST1005
+                - -ST1020
+                - -ST1021
+    exclusions:
+        generated: lax
+        rules:
+            - path: '_test\.go$'
+              linters: [errcheck]
+            # PTY/process code is full of best-effort Close/Kill/ioctl on
+            # unix and Windows; mkicon is a one-shot drawing tool.
+            - path: '^internal/session/'
+              linters: [errcheck]
+            - path: '^tools/'
+              linters: [errcheck]
+        paths:
+            - "^build/"
+            - "^\\.mygo/"
+            - "^docs/"
+            - "^examples/"
+
+formatters:
+    enable:
+        - gofmt
+        - golines
+    settings:
+        golines:
+            max-len: 120
+    exclusions:
+        generated: lax
+        paths:
+            - "^build/"
+            - "^\\.mygo/"
+            - "^docs/"
+            - "^examples/"
+
+issues:
+    max-issues-per-linter: 0
+    max-same-issues: 0

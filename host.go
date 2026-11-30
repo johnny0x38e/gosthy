@@ -10,14 +10,15 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// hostChip shows the machine the sessions run on; a click shows more of
-// it, and of the session server.
+// hostChip shows this machine; a click shows more of it, and of the
+// session server. Gosthy is local-only, so this is never a remote host.
 func (a *App) hostChip(c *ui.Context, k *colors) {
 	h := a.hello.Host
 	name, model := h.Name, h.Model
 	if name == "" {
-		name, _ = os.Hostname()
-		name = strings.TrimSuffix(name, ".local")
+		n, err := os.Hostname()
+		ignore(err)
+		name = strings.TrimSuffix(n, ".local")
 	}
 	glyph := "mac-studio"
 	switch {
@@ -60,7 +61,7 @@ func (a *App) hostPanel(c *ui.Context, k *colors, name, glyph string) {
 			ui.Text(c, name).FontSize(14).FontWeight(700).TextColor(k.text).SingleLine().Ellipsis("…")
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Size(7, 7).Radius(4).Background(k.busy)
-				ui.Text(c, thisMachine()+" · connected").FontSize(12).TextColor(k.textFaint)
+				ui.Text(c, thisMachine()).FontSize(12).TextColor(k.textFaint)
 			})
 		})
 	})
@@ -98,7 +99,9 @@ func (a *App) hostPanel(c *ui.Context, k *colors, name, glyph string) {
 		row("Sessions", fmt.Sprintf("%d open, %d running a program", sessions, running))
 	})
 	ui.Text(c, "Sessions live in the server: quit Gosthy and they keep running, and come back as they were when it opens again.").
-		FontSize(11.5).TextColor(k.textFaint).LineHeight(1.35)
+		FontSize(11.5).
+		TextColor(k.textFaint).
+		LineHeight(1.35)
 }
 
 func roundDur(d time.Duration) string {

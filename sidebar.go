@@ -295,11 +295,27 @@ func (a *App) sidebarSession(c *ui.Context, k *colors, i int, t *Tab) {
 				ui.Box(c).Size(7, 7).Radius(4).Background(k.attention)
 			}
 			if hovered && a.renaming != t {
-				if iconButton(c, k, "pencil", "Rename Session", 22, 12).Tooltip(tip("Rename Session", &cmdRenameTab)).Clicked() {
+				if iconButton(
+					c,
+					k,
+					"pencil",
+					"Rename Session",
+					22,
+					12,
+				).Tooltip(tip("Rename Session", &cmdRenameTab)).
+					Clicked() {
 					a.startRenameTab(t)
 				}
 				if len(a.tabs) > 1 {
-					if iconButton(c, k, "x", "Close Session", 22, 13).Tooltip(tip("Close Session", &cmdCloseTab)).Clicked() {
+					if iconButton(
+						c,
+						k,
+						"x",
+						"Close Session",
+						22,
+						13,
+					).Tooltip(tip("Close Session", &cmdCloseTab)).
+						Clicked() {
 						a.later(c, func() { a.closeTab(t) })
 					}
 				}

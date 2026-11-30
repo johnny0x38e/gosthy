@@ -1,6 +1,6 @@
 //go:build darwin || linux || windows
 
-package rex
+package session
 
 import (
 	"bytes"
@@ -154,7 +154,7 @@ func sessionEnv(id string, extra []string) []string {
 			k == "COLUMNS", k == "LINES", k == "SHLVL", k == "OLDPWD", k == "PWD", k == "_",
 			strings.HasPrefix(k, "ITERM_"), strings.HasPrefix(k, "GHOSTTY_"), strings.HasPrefix(k, "KITTY_"),
 			strings.HasPrefix(k, "VSCODE_"), strings.HasPrefix(k, "WEZTERM_"), strings.HasPrefix(k, "ALACRITTY_"),
-			strings.HasPrefix(k, "GOREX_"), strings.HasPrefix(k, "GOSTHY_"), strings.HasPrefix(k, "MYGO_"):
+			strings.HasPrefix(k, "GOSTHY_"), strings.HasPrefix(k, "MYGO_"):
 			continue
 		case k == "LANG" || k == "LC_ALL" || k == "LC_CTYPE":
 			hasLang = true
@@ -256,8 +256,8 @@ func (s *session) input(p []byte) {
 	}
 }
 
-// resize sets the size of the terminal and reports whether it changed.
-func (s *session) resize(cols, rows int) bool {
+// resize sets the size of the terminal.
+func (s *session) resize(cols, rows int) {
 	s.mu.Lock()
 	changed := cols != s.cols || rows != s.rows
 	s.cols, s.rows = cols, rows
@@ -276,7 +276,6 @@ func (s *session) resize(cols, rows int) bool {
 	if changed && !exited {
 		s.p.resize(cols, rows)
 	}
-	return changed
 }
 
 // resyncDelay is how long after the last resize the screen of a

@@ -1,0 +1,76 @@
+# Changelog
+
+All notable changes to Gosthy are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and Gosthy versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
+
+## [Unreleased]
+
+### English
+
+#### Added
+
+- Local-only persistent terminal: tabs, nested split panes, and a session
+  server so shells outlive the app.
+- v1 session sidebar: local session list with new / switch / rename / close,
+  foreground program and working directory, nested split-pane tree with
+  click-to-focus and fold, collapsible and draggable sidebar (`Cmd+B` /
+  `Ctrl+Shift+B`) with persisted width and collapsed state.
+- `.golangci.yaml` for golangci-lint v2 (standard linters plus bodyclose,
+  contextcheck, errorlint, exhaustive, nilerr, unused, unparam, sqlclosecheck;
+  gofmt and golines at 120 columns).
+- `Taskfile.yaml` for common workflows: `dev`, `run`, `build`, `test`,
+  `test:race`, `vet`, `lint`, `fmt`, `check`, `doctor`, `clean`.
+- GitHub Actions CI on `macos-latest` and `ubuntu-latest` (push to `main` and
+  pull requests): `go tool mygo vet`, `go test -race ./...`, `go build ./...`,
+  and golangci-lint v2.
+
+#### Changed
+
+- Rebranded the app to Gosthy (local persistent terminal).
+- Upgraded MyGo to v0.10.0 (Go 1.27.3).
+- Renamed the session daemon package to `internal/session` and removed leftover
+  fork branding from packages, errors, logs, env filters, tests, and unused
+  screenshot assets.
+- Simplified the title-bar machine chip as local-only (no remote-host wording).
+- Applied Go 1.22+ / 1.27 stdlib idioms (`for range n`, `min`/`max`, `maps` /
+  `slices`, `strings.SplitSeq`, `errors.Is`) without changing session behavior.
+
+#### Fixed
+
+- Unix PTY window-size and foreground ioctls use `SyscallConn`, so Close cannot
+  race with them under the race detector.
+
+### 中文
+
+#### 新增
+
+- 仅本地的持久终端：标签页、嵌套分屏，以及让 shell 在退出应用后仍继续运行的会话服务。
+- v1 会话侧栏：本地会话列表（新建 / 切换 / 重命名 / 关闭）、前台程序与工作目录、
+  可点击聚焦与折叠的嵌套分屏树、可折叠可拖拽侧栏（`Cmd+B` / `Ctrl+Shift+B`），
+  宽度与折叠状态会持久化。
+- `.golangci.yaml`：golangci-lint v2（标准 linter，另启用 bodyclose、contextcheck、
+  errorlint、exhaustive、nilerr、unused、unparam、sqlclosecheck；gofmt 与 golines，
+  行宽 120）。
+- `Taskfile.yaml`：常用开发任务 `dev`、`run`、`build`、`test`、`test:race`、
+  `vet`、`lint`、`fmt`、`check`、`doctor`、`clean`。
+- GitHub Actions CI（`macos-latest` 与 `ubuntu-latest`，`main` 推送与 pull request）：
+  `go tool mygo vet`、`go test -race ./...`、`go build ./...`、golangci-lint v2。
+
+#### 变更
+
+- 产品更名为 Gosthy（本地持久终端）。
+- 升级 MyGo 至 v0.10.0（Go 1.27.3）。
+- 将会话守护进程包重命名为 `internal/session`，并清理旧 fork 的遗留命名
+  （包、错误信息、日志、环境变量过滤、测试与无用截图）。
+- 标题栏机器信息改为仅本地表述（去掉远程主机用词）。
+- 采用 Go 1.22+ / 1.27 标准库写法（`for range n`、`min`/`max`、`maps` / `slices`、
+  `strings.SplitSeq`、`errors.Is`），会话行为保持不变。
+
+#### 修复
+
+- Unix PTY 的窗口大小与前台进程 ioctl 改为通过 `SyscallConn` 调用，避免与 Close
+  在 race detector 下竞争。

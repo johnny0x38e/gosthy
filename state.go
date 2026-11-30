@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,7 +17,7 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/johnny0x38e/gosthy/internal/rex"
+	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
 // Tab is a tab of the window: panes in a tree of splits.
@@ -52,10 +53,10 @@ type Pane struct {
 	Tab    *Tab
 	Node   *Node
 	term   *terminal.Terminal
-	stream *rex.Stream
+	stream *session.Stream
 
 	// info is what the server last said of the session.
-	info rex.SessionInfo
+	info session.SessionInfo
 	// title is the last title the program set.
 	title string
 	// lastData is when the session last printed, in Unix nanoseconds.
@@ -75,8 +76,8 @@ type Pane struct {
 // App is the state of Gosthy's window.
 type App struct {
 	win    *mygo.Window
-	client *rex.Client
-	hello  rex.Hello
+	client *session.Client
+	hello  session.Hello
 	err    string
 
 	tabs   []*Tab
@@ -181,11 +182,11 @@ func (a *App) newPane(dir string, cols, rows int) *Pane {
 	if cols <= 0 {
 		cols, rows = 80, 24
 	}
-	info, err := a.client.Create(rex.CreateOptions{Dir: dir, Cols: cols, Rows: rows})
+	info, err := a.client.Create(session.CreateOptions{Dir: dir, Cols: cols, Rows: rows})
 	if err != nil {
 		log.Printf("creating a session: %v", err)
 		a.err = err.Error()
-		info = rex.SessionInfo{ID: "", Exited: true}
+		info = session.SessionInfo{ID: "", Exited: true}
 	}
 	p := &Pane{ID: a.id(), SID: info.ID, info: info, startDir: dir}
 	if p.info.Dir == "" {
@@ -241,7 +242,7 @@ func (a *App) attach(p *Pane, cols, rows int) {
 			if title == "" {
 				title = "Gosthy"
 			}
-			mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body}).Show()
+			ignore(mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body}).Show())
 		},
 		OnExit: func(int) {
 			update(func() {
@@ -276,7 +277,7 @@ func (a *App) ring(p *Pane) {
 }
 
 // newTab opens a tab with a shell in dir, after the active tab.
-func (a *App) newTab(dir string) *Tab {
+func (a *App) newTab(dir string) {
 	t := &Tab{ID: a.id()}
 	p := a.newPane(dir, 0, 0)
 	t.Root = &Node{ID: a.id(), Pane: p}
@@ -287,7 +288,6 @@ func (a *App) newTab(dir string) *Tab {
 	a.active = at
 	a.focusReq = p
 	a.changed()
-	return t
 }
 
 // currentDir returns the directory new panes open in: the focused pane's.
@@ -297,8 +297,7 @@ func (a *App) currentDir() string {
 			return d
 		}
 	}
-	home, _ := os.UserHomeDir()
-	return home
+	return homeDir()
 }
 
 // split splits the focused pane, the new pane right of it or below it.
@@ -337,11 +336,11 @@ func (a *App) closePane(p *Pane) {
 	}
 	p.closed = true
 	if p.term != nil {
-		p.term.Close()
+		ignore(p.term.Close())
 	}
 	if sid := p.SID; sid != "" {
 		c := a.client
-		go c.Kill(sid)
+		go ignore(c.Kill(sid))
 	}
 	t := p.Tab
 	if t.Zoom == p {
@@ -412,10 +411,10 @@ func (a *App) closeTab(t *Tab) {
 	for _, p := range t.panes() {
 		p.closed = true
 		if p.term != nil {
-			p.term.Close()
+			ignore(p.term.Close())
 		}
 		if p.SID != "" {
-			go a.client.Kill(p.SID)
+			go ignore(a.client.Kill(p.SID))
 		}
 	}
 	a.removeTab(t)
@@ -565,7 +564,7 @@ func (p *Pane) label() (name, detail string) {
 		return in.Shell, shortDir(p.startDir)
 	}
 	if in.Idle || prog.Shell {
-		name := in.Program
+		name = in.Program
 		if name == "" {
 			name = in.Shell
 		}
@@ -585,7 +584,7 @@ func (p *Pane) label() (name, detail string) {
 
 // titleOfShell tells a title a shell set, naming the program or the
 // directory, from one a program set of its own.
-func titleOfShell(title string, in rex.SessionInfo) bool {
+func titleOfShell(title string, in session.SessionInfo) bool {
 	l := strings.ToLower(title)
 	for _, w := range []string{strings.ToLower(in.Program), strings.ToLower(in.Shell)} {
 		// Windows's consoles title themselves with the shell's file:
@@ -594,7 +593,7 @@ func titleOfShell(title string, in rex.SessionInfo) bool {
 			return true
 		}
 	}
-	if home, _ := os.UserHomeDir(); strings.Contains(title, "~") || (home != "" && strings.Contains(title, home)) {
+	if home := homeDir(); strings.Contains(title, "~") || (home != "" && strings.Contains(title, home)) {
 		return true
 	}
 	return strings.Contains(title, "@") && strings.Contains(title, ":")
@@ -621,7 +620,7 @@ func shortDir(d string) string {
 		return ""
 	}
 	sep := string(filepath.Separator)
-	if home, _ := os.UserHomeDir(); home != "" {
+	if home := homeDir(); home != "" {
 		if samePath(d, home) {
 			return "~"
 		}
@@ -721,7 +720,7 @@ func (a *App) save() {
 	a.lastSnapshot = string(b)
 	a.lastSave = time.Now()
 	c := a.client
-	go c.SetLayout(b)
+	go ignore(c.SetLayout(b))
 }
 
 // restore opens the tabs of the saved layout, attaching to the sessions
@@ -735,7 +734,7 @@ func (a *App) restore() bool {
 	if json.Unmarshal(raw, &l) != nil || len(l.Tabs) == 0 {
 		return false
 	}
-	live := map[string]rex.SessionInfo{}
+	live := map[string]session.SessionInfo{}
 	if infos, err := a.client.List(); err == nil {
 		for _, in := range infos {
 			if !in.Exited {
@@ -756,7 +755,7 @@ func (a *App) restore() bool {
 			} else {
 				dir := s.Dir
 				if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-					dir, _ = os.UserHomeDir()
+					dir = homeDir()
 				}
 				p = a.newPane(dir, s.Cols, s.Rows)
 				p.restored = true
@@ -807,18 +806,15 @@ func (a *App) restore() bool {
 	return true
 }
 
-func sortedInfos(m map[string]rex.SessionInfo) []rex.SessionInfo {
-	out := make([]rex.SessionInfo, 0, len(m))
-	for _, in := range m {
-		out = append(out, in)
-	}
-	slices.SortFunc(out, func(a, b rex.SessionInfo) int { return a.Created.Compare(b.Created) })
+func sortedInfos(m map[string]session.SessionInfo) []session.SessionInfo {
+	out := slices.Collect(maps.Values(m))
+	slices.SortFunc(out, func(a, b session.SessionInfo) int { return a.Created.Compare(b.Created) })
 	return out
 }
 
 // poll asks the server what runs in each session, every half second,
 // until the window closes.
-func (a *App) poll(win *mygo.Window, client *rex.Client) {
+func (a *App) poll(win *mygo.Window, client *session.Client) {
 	tick := time.NewTicker(500 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -836,7 +832,7 @@ func (a *App) poll(win *mygo.Window, client *rex.Client) {
 		if err != nil {
 			continue
 		}
-		byID := make(map[string]rex.SessionInfo, len(infos))
+		byID := make(map[string]session.SessionInfo, len(infos))
 		for _, in := range infos {
 			byID[in.ID] = in
 		}
@@ -849,7 +845,7 @@ func (a *App) poll(win *mygo.Window, client *rex.Client) {
 }
 
 // apply takes what the server said of the sessions.
-func (a *App) apply(byID map[string]rex.SessionInfo) {
+func (a *App) apply(byID map[string]session.SessionInfo) {
 	for ti, t := range a.tabs {
 		for _, p := range t.panes() {
 			in, ok := byID[p.SID]
@@ -871,7 +867,7 @@ func (a *App) apply(byID map[string]rex.SessionInfo) {
 						Title: prog.Name + " finished",
 						Body:  "in " + shortDir(in.Dir),
 					})
-					n.Show()
+					ignore(n.Show())
 				}
 			}
 			if was.Dir != in.Dir {

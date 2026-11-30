@@ -1,0 +1,49 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        name: ${{ matrix.os }}
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [macos-latest, ubuntu-latest]
+        steps:
+            - uses: actions/checkout@v5
+
+            - uses: actions/setup-go@v5
+              with:
+                  go-version-file: go.mod
+                  cache: true
+
+            # Native UI, no cgo: mygo vet, tests, and go build need no
+            # GTK/WebKit packages on Ubuntu.
+            - name: Vet
+              run: go tool mygo vet
+
+            - name: Test
+              run: go test -race ./...
+
+            - name: Build
+              run: go build ./...
+
+            - name: Lint
+              uses: golangci/golangci-lint-action@v8
+              env:
+                  GOTOOLCHAIN: local
+              with:
+                  version: v2.15.0
+                  install-mode: goinstall
