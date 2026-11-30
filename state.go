@@ -16,7 +16,7 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 
-	"gorex/internal/rex"
+	"github.com/johnny0x38e/gosthy/internal/rex"
 )
 
 // Tab is a tab of the window: panes in a tree of splits.
@@ -72,7 +72,7 @@ type Pane struct {
 	startDir string
 }
 
-// App is the state of GoRex's window.
+// App is the state of Gosthy's window.
 type App struct {
 	win    *mygo.Window
 	client *rex.Client
@@ -101,6 +101,11 @@ type App struct {
 	focusedWin   bool
 	lastSnapshot string
 	title        string
+
+	// sidebarFolded hides a session's pane tree; sidebarDrag is a resize
+	// of the sidebar in progress.
+	sidebarFolded map[int]bool
+	sidebarDrag   bool
 
 	// posted are changes to make in the next frame, from terminals of a
 	// view without a window, as in tests.
@@ -226,7 +231,7 @@ func (a *App) attach(p *Pane, cols, rows int) {
 		},
 		OnNotify: func(title, body string) {
 			if title == "" {
-				title = "GoRex"
+				title = "Gosthy"
 			}
 			mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body}).Show()
 		},

@@ -27,7 +27,7 @@ func TestServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.RemoveAll(dir)
-	t.Setenv("GOREX_DIR", dir)
+	t.Setenv("GOSTHY_DIR", dir)
 	go Serve()
 	var c *Client
 	for i := 0; i < 100; i++ {
@@ -92,5 +92,17 @@ func TestServer(t *testing.T) {
 	}
 	if list, _ := c.List(); len(list) != 0 {
 		t.Errorf("sessions left %+v", list)
+	}
+}
+
+func TestDir(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", "/tmp/gosthy-state")
+	if Dir() != "/tmp/gosthy-state" {
+		t.Fatalf("Dir %q", Dir())
+	}
+	t.Setenv("GOSTHY_DIR", "")
+	d := Dir()
+	if !strings.HasSuffix(d, "Gosthy") {
+		t.Fatalf("default Dir %q", d)
 	}
 }
