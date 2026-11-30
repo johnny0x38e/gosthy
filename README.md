@@ -11,12 +11,11 @@
 Built with [MyGo](https://github.com/egoist/mygo) (native GPU UI) and Ghostty's `libghostty-vt`.
 
 [![CI](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml/badge.svg)](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml)
-[![Stars](https://img.shields.io/github/stars/johnny0x38e/gosthy?style=flat)](https://github.com/johnny0x38e/gosthy/stargazers)
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=flat)](https://go.dev/dl/)
+[![MyGo](https://img.shields.io/badge/MyGo-v0.10.0-2563EB?style=flat)](https://github.com/egoist/mygo)
 
 ![macOS](https://img.shields.io/badge/macOS-000000?style=flat)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat)
-[![MyGo](https://img.shields.io/badge/MyGo-2563EB?style=flat)](https://github.com/egoist/mygo)
 [![libghostty-vt](https://img.shields.io/badge/libghostty--vt-2B2B2B?style=flat)](https://github.com/ghostty-org/ghostty)
 
 </div>
