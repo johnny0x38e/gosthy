@@ -434,9 +434,9 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 			card.Border(1, border)
 		}
 	} else {
-		card.Border(1, border).
-			Shadow(0, 1, 2, 0, shadow).
-			Shadow(0, 6, 22, -2, shadow)
+		// One faint contact shadow. A second 22px lift plus a bright
+		// highlight rim made the card look recessed.
+		card.Border(1, border).Shadow(0, 1, 2, 0, shadow.Alpha(0.45))
 	}
 	card.Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond})
 	hovered := card.Hovered()

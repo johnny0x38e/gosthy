@@ -301,7 +301,9 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 			a.windowControls(c, k)
 		}
 	})
-	ui.Row(c).Height(sidebarHeadingH).Padding(0, sidebarPadRight(), 2, sidebarPadLeft()).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Height(sidebarHeadingH).
+		Padding(0, sidebarPadRight(), 2, sidebarPadLeft()).
+		AlignItems(ui.Center).Children(func() {
 		ui.Text(c, "Sessions").
 			FontSize(11).
 			FontWeight(600).
@@ -317,7 +319,9 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 // host/server icon beside the command palette. The + button stays in the
 // top chrome row next to the sidebar toggle.
 func (a *App) sidebarFooter(c *ui.Context, k *theme.Colors) {
-	ui.Row(c).Height(sidebarFooterH).Padding(0, sidebarPadRight(), 4, sidebarPadLeft()).Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
+	ui.Row(c).Height(sidebarFooterH).
+		Padding(0, sidebarPadRight(), 4, sidebarPadLeft()).
+		Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
 		a.hostButton(c, k, true)
 		a.paletteButton(c, k)
 		ui.Spacer(c)
@@ -418,15 +422,18 @@ func (a *App) sidebarPane(c *ui.Context, k *theme.Colors, t *Tab, ti int, b pane
 	focused := ti == a.active && t.Focus == p
 	name, dir := p.running()
 	pad := float32(22 + max(b.Depth, 1)*10)
-	row := ui.Row(c.Key(p.ID)).Height(sidebarRowH).Padding(0, 6, 0, pad).Gap(6).AlignItems(ui.Center).
-		Radius(7).Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(p.sidebarLabel())
-	if focused {
-		row.Background(k.PanelSel)
-	} else if row.Hovered() {
+	row := ui.Row(c.Key(p.ID)).Height(sidebarRowH).Padding(0, 6, 0, pad).Gap(6).
+		AlignItems(ui.Center).Radius(sidebarRowH / 2).
+		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(p.sidebarLabel())
+	if row.Hovered() {
 		row.Background(k.Hover)
 	}
 	if row.Clicked() {
 		a.focusPane(t, p)
+	}
+	fg, weight := k.TextMuted, 500
+	if focused {
+		fg, weight = k.Text, 600
 	}
 	row.Children(func() {
 		split := "columns-2"
@@ -435,14 +442,11 @@ func (a *App) sidebarPane(c *ui.Context, k *theme.Colors, t *Tab, ti int, b pane
 		}
 		ui.Icon(c, programs.Icon(split)).Size(11, 11).TextColor(k.IconMuted)
 		paneTile(c, k, p)
-		weight := 500
-		if focused {
-			weight = 600
-		}
 		ui.Text(c, name).FontSize(12).FontWeight(weight).
-			TextColor(k.Text).SingleLine().Ellipsis("…").Shrink(0)
+			TextColor(fg).SingleLine().Ellipsis("…").Shrink(0)
 		if dir != "" {
-			ui.Text(c, dir).FontSize(11.5).TextColor(k.TextFaint).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+			ui.Text(c, dir).FontSize(11.5).TextColor(k.TextFaint).
+				SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 		}
 		if focused {
 			ui.Box(c).Size(6, 6).Radius(3).Background(k.Busy).Shrink(0)
