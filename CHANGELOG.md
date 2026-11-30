@@ -23,13 +23,19 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   contextcheck, errorlint, exhaustive, nilerr, unused, unparam, sqlclosecheck;
   gofmt and golines at 120 columns).
 - `Taskfile.yaml` for common workflows: `dev`, `run`, `build`, `test`,
-  `test:race`, `vet`, `lint`, `fmt`, `check`, `doctor`, `clean`.
+  `test:race`, `vet`, `lint`, `fmt`, `check`, `doctor`, `icon`, `icon:check`,
+  `clean`.
 - GitHub Actions CI on `macos-latest` and `ubuntu-latest` (push to `main` and
   pull requests): `go tool mygo vet`, `go test -race ./...`, `go build ./...`,
-  and golangci-lint v2.
+  golangci-lint v2, icon generator check, and an `actool` job that compiles
+  `resources/AppIcon.icon` on `macos-latest` (Xcode 26+) and uploads `Assets.car`.
 
 #### Changed
 
+- New geometric macOS app icon: Dark (carbon + acid-lime), Light (porcelain +
+  forest-emerald), and Clear/Tinted Liquid Glass appearances in
+  `resources/AppIcon.icon` (Icon Composer, compiled by MyGo via `xcrun actool`
+  on Xcode 26+), with a 1024×1024 dark PNG fallback at `resources/icon.png`.
 - Rebranded the app to Gosthy (local persistent terminal).
 - Upgraded MyGo to v0.10.0 (Go 1.27.3).
 - Split the flat root `package main` into `internal/app`, `internal/config`,
@@ -60,12 +66,18 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   errorlint、exhaustive、nilerr、unused、unparam、sqlclosecheck；gofmt 与 golines，
   行宽 120）。
 - `Taskfile.yaml`：常用开发任务 `dev`、`run`、`build`、`test`、`test:race`、
-  `vet`、`lint`、`fmt`、`check`、`doctor`、`clean`。
+  `vet`、`lint`、`fmt`、`check`、`doctor`、`icon`、`icon:check`、`clean`。
 - GitHub Actions CI（`macos-latest` 与 `ubuntu-latest`，`main` 推送与 pull request）：
-  `go tool mygo vet`、`go test -race ./...`、`go build ./...`、golangci-lint v2。
+  `go tool mygo vet`、`go test -race ./...`、`go build ./...`、golangci-lint v2、
+  图标生成校验，以及在 `macos-latest`（Xcode 26+）上用 `actool` 编译
+  `resources/AppIcon.icon` 并上传 `Assets.car` 的作业。
 
 #### 变更
 
+- 新的几何风格 macOS 应用图标：深色（碳黑 + 酸橙）、浅色（瓷白 + 森林绿）以及
+  Clear/Tinted Liquid Glass 外观，位于 `resources/AppIcon.icon`（Icon Composer，
+  MyGo 在 Xcode 26+ 上通过 `xcrun actool` 编译），`resources/icon.png` 为
+  1024×1024 深色 PNG 回退。
 - 产品更名为 Gosthy（本地持久终端）。
 - 升级 MyGo 至 v0.10.0（Go 1.27.3）。
 - 将根目录扁平的 `package main` 拆为 `internal/app`、`internal/config`、

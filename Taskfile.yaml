@@ -63,6 +63,16 @@ tasks:
         cmds:
             - go tool mygo doctor
 
+    icon:
+        desc: Regenerate resources/icon.png and resources/AppIcon.icon
+        cmds:
+            - go run ./tools/mkicon
+
+    icon:check:
+        desc: Verify committed icon files match the generator
+        cmds:
+            - go run ./tools/mkicon -check
+
     clean:
         desc: Remove build output
         cmds:
