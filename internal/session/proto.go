@@ -1,11 +1,11 @@
-// Package rex is Gosthy's session server and its client.
+// Package session is Gosthy's session server and its client.
 //
 // The server owns the pseudo-terminals: shells keep running when the app
 // quits, and the next launch attaches to them again, with what they printed
 // replayed. The app talks to it over a Unix socket: a control connection of
 // JSON lines (requests and their responses), and one connection per
 // attached session that carries the terminal's bytes both ways.
-package rex
+package session
 
 import (
 	"encoding/json"

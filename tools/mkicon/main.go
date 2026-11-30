@@ -53,8 +53,12 @@ func main() {
 	fill(img, rounded(cx+100, cy+34, 104, 26, 13), ink)
 	// Snake dots on the right pane.
 	r := cards[2]
-	for i := 0; i < 4; i++ {
-		fill(img, rounded(r.x+52+float32(i)*44, r.y+r.h*0.42, 30, 30, 7), image.NewUniform(color.NRGBA{86, 141, 102, 255}))
+	for i := range 4 {
+		fill(
+			img,
+			rounded(r.x+52+float32(i)*44, r.y+r.h*0.42, 30, 30, 7),
+			image.NewUniform(color.NRGBA{86, 141, 102, 255}),
+		)
 	}
 	fill(img, rounded(r.x+52+3*44, r.y+r.h*0.42+44, 30, 30, 7), image.NewUniform(color.NRGBA{86, 141, 102, 255}))
 	fill(img, rounded(r.x+r.w-100, r.y+r.h*0.7, 34, 34, 17), image.NewUniform(color.NRGBA{188, 83, 98, 255}))
@@ -99,7 +103,7 @@ func gradient(h int, stops []stop) image.Image {
 			i++
 		}
 		a, b := stops[i], stops[i+1]
-		f := math.Max(0, math.Min(1, (t-a.at)/(b.at-a.at)))
+		f := min(max((t-a.at)/(b.at-a.at), 0), 1)
 		mix := func(p, q uint8) uint8 { return uint8(float64(p) + (float64(q)-float64(p))*f + 0.5) }
 		img.SetNRGBA(0, y, color.NRGBA{mix(a.c.R, b.c.R), mix(a.c.G, b.c.G), mix(a.c.B, b.c.B), 255})
 	}
@@ -140,7 +144,7 @@ func squircle(x, y, w, h, _ float32) *vector.Rasterizer {
 	r := vector.NewRasterizer(size, size)
 	const n = 5.0
 	cx, cy, a, b := float64(x+w/2), float64(y+h/2), float64(w/2), float64(h/2)
-	for i := 0; i <= 720; i++ {
+	for i := range 721 {
 		t := float64(i) / 720 * 2 * math.Pi
 		c, s := math.Cos(t), math.Sin(t)
 		px := cx + a*math.Copysign(math.Pow(math.Abs(c), 2/n), c)

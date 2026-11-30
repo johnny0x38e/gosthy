@@ -10,7 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/johnny0x38e/gosthy/internal/rex"
+	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
 func paneWith(id int, program, dir string, idle bool) *Pane {
@@ -18,7 +18,7 @@ func paneWith(id int, program, dir string, idle bool) *Pane {
 	if !idle {
 		shell = "zsh"
 	}
-	p := &Pane{ID: id, info: rex.SessionInfo{Shell: shell, Program: program, Idle: idle, Dir: dir}}
+	p := &Pane{ID: id, info: session.SessionInfo{Shell: shell, Program: program, Idle: idle, Dir: dir}}
 	return p
 }
 

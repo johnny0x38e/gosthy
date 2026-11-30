@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package rex
+package session
 
 import (
 	"errors"
@@ -74,16 +74,33 @@ func (p *pty) kill() {
 }
 
 func setSize(f *os.File, cols, rows int) error {
+	sc, err := f.SyscallConn()
+	if err != nil {
+		return err
+	}
 	ws := &unix.Winsize{Col: uint16(clamp(cols)), Row: uint16(clamp(rows))}
-	return unix.IoctlSetWinsize(int(f.Fd()), unix.TIOCSWINSZ, ws)
+	var ioctlErr error
+	if ctlErr := sc.Control(func(fd uintptr) {
+		ioctlErr = unix.IoctlSetWinsize(int(fd), unix.TIOCSWINSZ, ws)
+	}); ctlErr != nil {
+		return ctlErr
+	}
+	return ioctlErr
 }
 
 func clamp(v int) int { return max(1, min(v, 0xFFFF)) }
 
 // foreground returns the process group in the foreground of the terminal.
 func (p *pty) foreground() int {
-	pg, err := unix.IoctlGetInt(int(p.master.Fd()), unix.TIOCGPGRP)
+	sc, err := p.master.SyscallConn()
 	if err != nil {
+		return 0
+	}
+	var pg int
+	var ioctlErr error
+	if ctlErr := sc.Control(func(fd uintptr) {
+		pg, ioctlErr = unix.IoctlGetInt(int(fd), unix.TIOCGPGRP)
+	}); ctlErr != nil || ioctlErr != nil {
 		return 0
 	}
 	return pg

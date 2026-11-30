@@ -1,4 +1,4 @@
-package rex
+package session
 
 import (
 	"bufio"
@@ -30,8 +30,8 @@ type Client struct {
 func Connect() (*Client, error) {
 	conn, err := net.Dial("unix", SocketPath())
 	if err != nil {
-		if err := Spawn(); err != nil {
-			return nil, fmt.Errorf("rex: starting the server: %w", err)
+		if spawnErr := Spawn(); spawnErr != nil {
+			return nil, fmt.Errorf("session: starting the server: %w", spawnErr)
 		}
 		deadline := time.Now().Add(5 * time.Second)
 		for {
@@ -41,7 +41,7 @@ func Connect() (*Client, error) {
 				break
 			}
 			if time.Now().After(deadline) {
-				return nil, fmt.Errorf("rex: connecting to the server: %w", err)
+				return nil, fmt.Errorf("session: connecting to the server: %w", err)
 			}
 		}
 	}
@@ -57,7 +57,7 @@ func Executable() (string, time.Time) {
 	if err != nil {
 		return "", time.Time{}
 	}
-	if p, err := filepath.EvalSymlinks(exe); err == nil {
+	if p, linkErr := filepath.EvalSymlinks(exe); linkErr == nil {
 		exe = p
 	}
 	st, err := os.Stat(exe)
@@ -117,7 +117,7 @@ func (c *Client) call(req Request, out any) error {
 	c.mu.Lock()
 	if c.err != nil {
 		c.mu.Unlock()
-		return errors.New("rex: connection to the server lost")
+		return errors.New("session: connection to the server lost")
 	}
 	c.nextID++
 	req.ID = c.nextID
@@ -137,7 +137,7 @@ func (c *Client) call(req Request, out any) error {
 		c.mu.Lock()
 		delete(c.pending, req.ID)
 		c.mu.Unlock()
-		return fmt.Errorf("rex: %s timed out", req.Op)
+		return fmt.Errorf("session: %s timed out", req.Op)
 	}
 	if res.Error != "" {
 		return errors.New(res.Error)
@@ -281,7 +281,7 @@ func readOK(conn net.Conn) error {
 		}
 		line = append(line, b[0])
 		if len(line) > 4096 {
-			return errors.New("rex: bad answer")
+			return errors.New("session: bad answer")
 		}
 	}
 	var res struct {

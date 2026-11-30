@@ -24,8 +24,8 @@ func (a *App) debugHook() {
 			if err != nil {
 				continue
 			}
-			os.Remove(req)
-			for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+			ignore(os.Remove(req))
+			for line := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
 				a.debug(dir, strings.TrimSpace(line))
 			}
 		}
@@ -46,10 +46,11 @@ func (a *App) debug(dir, line string) {
 			if arg != "" {
 				name = arg
 			}
-			os.WriteFile(filepath.Join(dir, name), png, 0o644)
+			ignore(os.WriteFile(filepath.Join(dir, name), png, 0o644))
 		}
 	case "sleep":
-		d, _ := time.ParseDuration(arg)
+		d, err := time.ParseDuration(arg)
+		ignore(err)
 		time.Sleep(d)
 	case "type":
 		arg = strings.ReplaceAll(arg, `\r`, "\r")
@@ -61,9 +62,8 @@ func (a *App) debug(dir, line string) {
 		})
 	case "size":
 		var w, h int
-		if _, err := fmtSscan(arg, &w, &h); err == nil {
-			win.SetSize(w, h)
-		}
+		fmtSscan(arg, &w, &h)
+		win.SetSize(w, h)
 	default:
 		for _, cmd := range commands {
 			if strings.EqualFold(strings.ReplaceAll(cmd.Title, " ", "-"), verb) {
@@ -112,8 +112,7 @@ func atoi(s string) int {
 	return n
 }
 
-func fmtSscan(s string, w, h *int) (int, error) {
+func fmtSscan(s string, w, h *int) {
 	a, b, _ := strings.Cut(s, " ")
 	*w, *h = atoi(a), atoi(b)
-	return 2, nil
 }

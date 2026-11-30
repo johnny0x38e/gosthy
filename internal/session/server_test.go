@@ -1,6 +1,6 @@
 //go:build darwin || linux || windows
 
-package rex
+package session
 
 import (
 	"bytes"
@@ -22,7 +22,7 @@ func TestServer(t *testing.T) {
 		base, shell, work = "", "cmd.exe", os.TempDir()
 		typed, sleeper = "echo he^llo & ping -n 3 127.0.0.1 >nul\r", "ping"
 	}
-	dir, err := os.MkdirTemp(base, "rex")
+	dir, err := os.MkdirTemp(base, "gosthy")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,8 +30,8 @@ func TestServer(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", dir)
 	go Serve()
 	var c *Client
-	for i := 0; i < 100; i++ {
-		if _, err := os.Stat(filepath.Join(dir, "server.sock")); err == nil {
+	for range 100 {
+		if _, statErr := os.Stat(filepath.Join(dir, "server.sock")); statErr == nil {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -57,9 +57,9 @@ func TestServer(t *testing.T) {
 	buf := make([]byte, 4096)
 	deadline := time.Now().Add(5 * time.Second)
 	for !strings.Contains(out.String(), "hello") && time.Now().Before(deadline) {
-		n, err := s.Read(buf)
+		n, readErr := s.Read(buf)
 		out.Write(buf[:n])
-		if err != nil {
+		if readErr != nil {
 			break
 		}
 	}

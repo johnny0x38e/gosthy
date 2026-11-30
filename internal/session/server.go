@@ -1,6 +1,6 @@
 //go:build darwin || linux || windows
 
-package rex
+package session
 
 import (
 	"bufio"
@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
@@ -53,8 +54,8 @@ func Serve() error {
 	if err != nil {
 		return err
 	}
-	if err := lockFile(lock); err != nil {
-		return errors.New("rex: a server already runs")
+	if lockErr := lockFile(lock); lockErr != nil {
+		return errors.New("session: a server already runs")
 	}
 	defer lock.Close()
 	sock := SocketPath()
@@ -81,17 +82,14 @@ func Serve() error {
 		<-s.quit
 		ln.Close()
 	}()
-	log.Printf("rex: serving on %s (pid %d)", sock, os.Getpid())
+	log.Printf("session: serving on %s (pid %d)", sock, os.Getpid())
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
 			select {
 			case <-s.quit:
 				s.mu.Lock()
-				all := make([]*session, 0, len(s.sessions))
-				for _, ss := range s.sessions {
-					all = append(all, ss)
-				}
+				all := slices.Collect(maps.Values(s.sessions))
 				s.mu.Unlock()
 				for _, ss := range all {
 					ss.kill()
@@ -100,7 +98,7 @@ func Serve() error {
 				return nil
 			default:
 			}
-			if ne, ok := err.(net.Error); ok && ne.Timeout() {
+			if errors.Is(err, os.ErrDeadlineExceeded) {
 				continue
 			}
 			return err
@@ -122,7 +120,7 @@ func (s *Server) watchIdle() {
 		idle := len(s.sessions) == 0 && s.controls == 0 && time.Since(s.idleFrom) > idleTimeout
 		s.mu.Unlock()
 		if idle {
-			log.Print("rex: idle, exiting")
+			log.Print("session: idle, exiting")
 			s.shutdown()
 			return
 		}
@@ -225,7 +223,14 @@ func (s *Server) do(req Request) (any, error) {
 		case <-s.hostDone:
 		case <-time.After(3 * time.Second):
 		}
-		return Hello{Version: ProtocolVersion, PID: os.Getpid(), Started: s.started, Host: s.host, Exe: s.exe, ExeTime: s.exeTime}, nil
+		return Hello{
+			Version: ProtocolVersion,
+			PID:     os.Getpid(),
+			Started: s.started,
+			Host:    s.host,
+			Exe:     s.exe,
+			ExeTime: s.exeTime,
+		}, nil
 	case "list":
 		s.mu.Lock()
 		all := make([]*session, 0, len(s.order))
@@ -254,8 +259,10 @@ func (s *Server) do(req Request) (any, error) {
 		s.mu.Unlock()
 		return ss.info(), nil
 	case "kill":
-		ss, err := s.session(req.SID)
-		if err != nil {
+		s.mu.Lock()
+		ss := s.sessions[req.SID]
+		s.mu.Unlock()
+		if ss == nil {
 			return nil, nil // already gone
 		}
 		ss.kill()
@@ -319,8 +326,8 @@ func Spawn() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(Dir(), 0o700); err != nil {
-		return err
+	if mkdirErr := os.MkdirAll(Dir(), 0o700); mkdirErr != nil {
+		return mkdirErr
 	}
 	logf, err := os.OpenFile(filepath.Join(Dir(), "server.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {

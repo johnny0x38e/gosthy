@@ -1,4 +1,4 @@
-package rex
+package session
 
 import (
 	"path/filepath"
@@ -54,7 +54,13 @@ func processArgs(h windows.Handle) []string {
 	buf := make([]byte, 4096)
 	for {
 		var n uint32
-		err := windows.NtQueryInformationProcess(h, windows.ProcessCommandLineInformation, unsafe.Pointer(&buf[0]), uint32(len(buf)), &n)
+		err := windows.NtQueryInformationProcess(
+			h,
+			windows.ProcessCommandLineInformation,
+			unsafe.Pointer(&buf[0]),
+			uint32(len(buf)),
+			&n,
+		)
 		if err == windows.STATUS_INFO_LENGTH_MISMATCH && int(n) > len(buf) && n < 1<<20 {
 			buf = make([]byte, n)
 			continue
@@ -98,19 +104,36 @@ func processDir(h windows.Handle) string {
 		return ""
 	}
 	var pbi processBasicInformation
-	if windows.NtQueryInformationProcess(h, windows.ProcessBasicInformation, unsafe.Pointer(&pbi), uint32(unsafe.Sizeof(pbi)), nil) != nil || pbi.PebBaseAddress == 0 {
+	if windows.NtQueryInformationProcess(
+		h,
+		windows.ProcessBasicInformation,
+		unsafe.Pointer(&pbi),
+		uint32(unsafe.Sizeof(pbi)),
+		nil,
+	) != nil ||
+		pbi.PebBaseAddress == 0 {
 		return ""
 	}
 	read := func(addr uintptr, p unsafe.Pointer, size uintptr) bool {
 		return windows.ReadProcessMemory(h, addr, (*byte)(p), size, nil) == nil
 	}
 	var params uintptr
-	if !read(pbi.PebBaseAddress+unsafe.Offsetof(windows.PEB{}.ProcessParameters), unsafe.Pointer(&params), unsafe.Sizeof(params)) || params == 0 {
+	if !read(
+		pbi.PebBaseAddress+unsafe.Offsetof(windows.PEB{}.ProcessParameters),
+		unsafe.Pointer(&params),
+		unsafe.Sizeof(params),
+	) ||
+		params == 0 {
 		return ""
 	}
 	// CurrentDirectory starts with its path, DosPath.
 	var dir unicodeString
-	if !read(params+unsafe.Offsetof(windows.RTL_USER_PROCESS_PARAMETERS{}.CurrentDirectory), unsafe.Pointer(&dir), unsafe.Sizeof(dir)) || dir.Length == 0 {
+	if !read(
+		params+unsafe.Offsetof(windows.RTL_USER_PROCESS_PARAMETERS{}.CurrentDirectory),
+		unsafe.Pointer(&dir),
+		unsafe.Sizeof(dir),
+	) ||
+		dir.Length == 0 {
 		return ""
 	}
 	text := make([]uint16, dir.Length/2)

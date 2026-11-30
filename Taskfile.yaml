@@ -1,0 +1,65 @@
+version: "3"
+
+tasks:
+    default:
+        desc: List available tasks
+        silent: true
+        cmds:
+            - task --list
+
+    dev:
+        desc: Run Gosthy with mygo, rebuilding as the code changes
+        cmds:
+            - go tool mygo dev
+
+    run:
+        desc: Run Gosthy with go run
+        cmds:
+            - go run .
+
+    build:
+        desc: Build the native Gosthy app with mygo
+        cmds:
+            - go tool mygo build
+
+    test:
+        desc: Run all tests
+        cmds:
+            - go test ./...
+
+    test:race:
+        desc: Run all tests with the race detector
+        cmds:
+            - go test -race ./...
+
+    vet:
+        desc: Run mygo vet (Go vet plus native UI checks)
+        cmds:
+            - go tool mygo vet
+
+    lint:
+        desc: Run golangci-lint
+        cmds:
+            - golangci-lint run
+
+    fmt:
+        desc: Format Go sources with golangci-lint
+        cmds:
+            - golangci-lint fmt
+
+    check:
+        desc: Run vet, lint, and tests
+        cmds:
+            - task: vet
+            - task: lint
+            - task: test
+
+    doctor:
+        desc: Check the mygo toolchain and project setup
+        cmds:
+            - go tool mygo doctor
+
+    clean:
+        desc: Remove build output
+        cmds:
+            - rm -rf build

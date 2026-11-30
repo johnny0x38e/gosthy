@@ -1,4 +1,4 @@
-package rex
+package session
 
 import (
 	"os"
@@ -16,7 +16,14 @@ import (
 // it.
 func lockFile(f *os.File) error {
 	var ol windows.Overlapped
-	return windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &ol)
+	return windows.LockFileEx(
+		windows.Handle(f.Fd()),
+		windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY,
+		0,
+		1,
+		0,
+		&ol,
+	)
 }
 
 // detached starts the server without a console, out of the app's process
@@ -24,7 +31,13 @@ func lockFile(f *os.File) error {
 func detached() *syscall.SysProcAttr {
 	flags := uint32(windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP)
 	var job windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-	if windows.QueryInformationJobObject(0, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&job)), uint32(unsafe.Sizeof(job)), nil) == nil &&
+	if windows.QueryInformationJobObject(
+		0,
+		windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(&job)),
+		uint32(unsafe.Sizeof(job)),
+		nil,
+	) == nil &&
 		job.BasicLimitInformation.LimitFlags&windows.JOB_OBJECT_LIMIT_BREAKAWAY_OK != 0 {
 		flags |= windows.CREATE_BREAKAWAY_FROM_JOB
 	}

@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/johnny0x38e/gosthy/internal/rex"
+	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
 // settings are the user's choices, kept in settings.json beside the
@@ -26,11 +26,11 @@ const defaultFontSize = 11.6
 
 var prefs settings
 
-func settingsPath() string { return filepath.Join(rex.Dir(), "settings.json") }
+func settingsPath() string { return filepath.Join(session.Dir(), "settings.json") }
 
 func loadSettings() {
 	if b, err := os.ReadFile(settingsPath()); err == nil {
-		json.Unmarshal(b, &prefs)
+		ignore(json.Unmarshal(b, &prefs))
 	}
 	if prefs.FontSize < 6 || prefs.FontSize > 40 {
 		prefs.FontSize = defaultFontSize
@@ -43,9 +43,14 @@ func loadSettings() {
 }
 
 func saveSettings() {
-	b, _ := json.MarshalIndent(prefs, "", "  ")
-	os.MkdirAll(rex.Dir(), 0o700)
-	os.WriteFile(settingsPath(), b, 0o600)
+	b, err := json.MarshalIndent(prefs, "", "  ")
+	if err != nil {
+		return
+	}
+	if err = os.MkdirAll(session.Dir(), 0o700); err != nil {
+		return
+	}
+	ignore(os.WriteFile(settingsPath(), b, 0o600))
 }
 
 func applyAppearance() {

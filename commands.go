@@ -26,37 +26,192 @@ type command struct {
 }
 
 var (
-	cmdNewTab        = command{Title: "New Tab", Accel: "CmdOrCtrl+T", Keys: "⌘T", Other: ctrlShift(ui.KeyT), Run: func(a *App) { a.newTab(a.currentDir()) }}
-	cmdSplitRight    = command{Title: "Split Right", Accel: "CmdOrCtrl+D", Keys: "⌘D", Other: ctrlShift(ui.KeyD), Run: func(a *App) { a.split(false) }}
-	cmdSplitDown     = command{Title: "Split Down", Accel: "CmdOrCtrl+Shift+D", Keys: "⇧⌘D", Other: ctrlShift(ui.KeyE), Run: func(a *App) { a.split(true) }}
-	cmdClosePane     = command{Title: "Close Pane", Accel: "CmdOrCtrl+W", Keys: "⌘W", Other: ctrlShift(ui.KeyW), Run: func(a *App) { a.closeFocused() }}
-	cmdCloseTab      = command{Title: "Close Tab", Accel: "CmdOrCtrl+Shift+W", Keys: "⇧⌘W", Run: func(a *App) { a.closeActiveTab() }}
-	cmdZoom          = command{Title: "Zoom Pane", Accel: "CmdOrCtrl+Shift+Enter", Keys: "⇧⌘↩", Other: ctrlShift(ui.KeyEnter), Run: func(a *App) { a.toggleZoom() }}
-	cmdEqualize      = command{Title: "Equalize Panes", Accel: "CmdOrCtrl+Ctrl+=", Keys: "⌃⌘=", Run: func(a *App) { a.equalize() }}
-	cmdNextTab       = command{Title: "Next Tab", Accel: "CmdOrCtrl+Shift+]", Keys: "⇧⌘]", Other: shortcut{ui.Ctrl, ui.KeyPageDown}, Run: func(a *App) { a.cycleTab(1) }}
-	cmdPrevTab       = command{Title: "Previous Tab", Accel: "CmdOrCtrl+Shift+[", Keys: "⇧⌘[", Other: shortcut{ui.Ctrl, ui.KeyPageUp}, Run: func(a *App) { a.cycleTab(-1) }}
-	cmdRenameTab     = command{Title: "Rename Tab…", Accel: "CmdOrCtrl+Shift+R", Keys: "⇧⌘R", Other: ctrlShift(ui.KeyR), Run: func(a *App) { a.startRename() }}
-	cmdPalette       = command{Title: "Command Palette…", Accel: "CmdOrCtrl+Shift+P", Keys: "⇧⌘P", Other: ctrlShift(ui.KeyP), Run: func(a *App) { a.openPalette() }, Hidden: true}
-	cmdPalette2      = command{Title: "Go to Pane…", Accel: "CmdOrCtrl+P", Keys: "⌘P", Run: func(a *App) { a.openPalette() }, Hidden: true}
-	cmdFocusLeft     = command{Title: "Focus Pane Left", Accel: "CmdOrCtrl+Alt+Left", Keys: "⌥⌘←", Other: shortcut{ui.Alt, ui.KeyLeft}, Run: func(a *App) { a.moveFocus(-1, 0) }}
-	cmdFocusRight    = command{Title: "Focus Pane Right", Accel: "CmdOrCtrl+Alt+Right", Keys: "⌥⌘→", Other: shortcut{ui.Alt, ui.KeyRight}, Run: func(a *App) { a.moveFocus(1, 0) }}
-	cmdFocusUp       = command{Title: "Focus Pane Above", Accel: "CmdOrCtrl+Alt+Up", Keys: "⌥⌘↑", Other: shortcut{ui.Alt, ui.KeyUp}, Run: func(a *App) { a.moveFocus(0, -1) }}
-	cmdFocusDown     = command{Title: "Focus Pane Below", Accel: "CmdOrCtrl+Alt+Down", Keys: "⌥⌘↓", Other: shortcut{ui.Alt, ui.KeyDown}, Run: func(a *App) { a.moveFocus(0, 1) }}
-	cmdGrowLeft      = command{Title: "Move Divider Left", Accel: "CmdOrCtrl+Ctrl+Left", Keys: "⌃⌘←", Other: shortcut{ui.Alt | ui.Shift, ui.KeyLeft}, Run: func(a *App) { a.resizeFocused(-1, 0) }}
-	cmdGrowRight     = command{Title: "Move Divider Right", Accel: "CmdOrCtrl+Ctrl+Right", Keys: "⌃⌘→", Other: shortcut{ui.Alt | ui.Shift, ui.KeyRight}, Run: func(a *App) { a.resizeFocused(1, 0) }}
-	cmdGrowUp        = command{Title: "Move Divider Up", Accel: "CmdOrCtrl+Ctrl+Up", Keys: "⌃⌘↑", Other: shortcut{ui.Alt | ui.Shift, ui.KeyUp}, Run: func(a *App) { a.resizeFocused(0, -1) }}
-	cmdGrowDown      = command{Title: "Move Divider Down", Accel: "CmdOrCtrl+Ctrl+Down", Keys: "⌃⌘↓", Other: shortcut{ui.Alt | ui.Shift, ui.KeyDown}, Run: func(a *App) { a.resizeFocused(0, 1) }}
-	cmdClear         = command{Title: "Clear Screen and Scrollback", Accel: "CmdOrCtrl+K", Keys: "⌘K", Other: ctrlShift(ui.KeyK), Run: func(a *App) { a.clearFocused() }, Hidden: true}
-	cmdClearScroll   = command{Title: "Clear Scrollback", Run: func(a *App) { a.clearFocused() }}
-	cmdRestart       = command{Title: "Restart Shell in Pane", Run: func(a *App) { a.restartFocused() }}
-	cmdBigger        = command{Title: "Bigger Text", Accel: "CmdOrCtrl+=", Keys: "⌘+", Other: shortcut{ui.Ctrl, ui.KeyEqual}, Run: func(a *App) { a.setFontSize(termFont.Size + 1) }}
-	cmdSmaller       = command{Title: "Smaller Text", Accel: "CmdOrCtrl+-", Keys: "⌘−", Other: shortcut{ui.Ctrl, ui.KeyMinus}, Run: func(a *App) { a.setFontSize(termFont.Size - 1) }}
-	cmdActualSize    = command{Title: "Actual Size", Accel: "CmdOrCtrl+0", Keys: "⌘0", Other: shortcut{ui.Ctrl, ui.Key0}, Run: func(a *App) { a.setFontSize(defaultFontSize) }}
-	cmdLight         = command{Title: "Appearance: Light", Run: func(a *App) { a.setAppearance("light") }}
-	cmdDark          = command{Title: "Appearance: Dark", Run: func(a *App) { a.setAppearance("dark") }}
-	cmdSystem        = command{Title: "Appearance: System", Run: func(a *App) { a.setAppearance("") }}
-	cmdEndAll        = command{Title: "Quit and End All Sessions", Accel: "CmdOrCtrl+Alt+Q", Keys: "⌥⌘Q", Run: func(a *App) { a.quitAndEnd() }}
-	cmdToggleSidebar = command{Title: "Toggle Sidebar", Accel: "CmdOrCtrl+B", Keys: "⌘B", Other: ctrlShift(ui.KeyB), Run: func(a *App) { a.toggleSidebar() }}
+	cmdNewTab = command{
+		Title: "New Tab",
+		Accel: "CmdOrCtrl+T",
+		Keys:  "⌘T",
+		Other: ctrlShift(ui.KeyT),
+		Run:   func(a *App) { a.newTab(a.currentDir()) },
+	}
+	cmdSplitRight = command{
+		Title: "Split Right",
+		Accel: "CmdOrCtrl+D",
+		Keys:  "⌘D",
+		Other: ctrlShift(ui.KeyD),
+		Run:   func(a *App) { a.split(false) },
+	}
+	cmdSplitDown = command{
+		Title: "Split Down",
+		Accel: "CmdOrCtrl+Shift+D",
+		Keys:  "⇧⌘D",
+		Other: ctrlShift(ui.KeyE),
+		Run:   func(a *App) { a.split(true) },
+	}
+	cmdClosePane = command{
+		Title: "Close Pane",
+		Accel: "CmdOrCtrl+W",
+		Keys:  "⌘W",
+		Other: ctrlShift(ui.KeyW),
+		Run:   func(a *App) { a.closeFocused() },
+	}
+	cmdCloseTab = command{
+		Title: "Close Tab",
+		Accel: "CmdOrCtrl+Shift+W",
+		Keys:  "⇧⌘W",
+		Run:   func(a *App) { a.closeActiveTab() },
+	}
+	cmdZoom = command{
+		Title: "Zoom Pane",
+		Accel: "CmdOrCtrl+Shift+Enter",
+		Keys:  "⇧⌘↩",
+		Other: ctrlShift(ui.KeyEnter),
+		Run:   func(a *App) { a.toggleZoom() },
+	}
+	cmdEqualize = command{
+		Title: "Equalize Panes",
+		Accel: "CmdOrCtrl+Ctrl+=",
+		Keys:  "⌃⌘=",
+		Run:   func(a *App) { a.equalize() },
+	}
+	cmdNextTab = command{
+		Title: "Next Tab",
+		Accel: "CmdOrCtrl+Shift+]",
+		Keys:  "⇧⌘]",
+		Other: shortcut{ui.Ctrl, ui.KeyPageDown},
+		Run:   func(a *App) { a.cycleTab(1) },
+	}
+	cmdPrevTab = command{
+		Title: "Previous Tab",
+		Accel: "CmdOrCtrl+Shift+[",
+		Keys:  "⇧⌘[",
+		Other: shortcut{ui.Ctrl, ui.KeyPageUp},
+		Run:   func(a *App) { a.cycleTab(-1) },
+	}
+	cmdRenameTab = command{
+		Title: "Rename Tab…",
+		Accel: "CmdOrCtrl+Shift+R",
+		Keys:  "⇧⌘R",
+		Other: ctrlShift(ui.KeyR),
+		Run:   func(a *App) { a.startRename() },
+	}
+	cmdPalette = command{
+		Title:  "Command Palette…",
+		Accel:  "CmdOrCtrl+Shift+P",
+		Keys:   "⇧⌘P",
+		Other:  ctrlShift(ui.KeyP),
+		Run:    func(a *App) { a.openPalette() },
+		Hidden: true,
+	}
+	cmdPalette2 = command{
+		Title:  "Go to Pane…",
+		Accel:  "CmdOrCtrl+P",
+		Keys:   "⌘P",
+		Run:    func(a *App) { a.openPalette() },
+		Hidden: true,
+	}
+	cmdFocusLeft = command{
+		Title: "Focus Pane Left",
+		Accel: "CmdOrCtrl+Alt+Left",
+		Keys:  "⌥⌘←",
+		Other: shortcut{ui.Alt, ui.KeyLeft},
+		Run:   func(a *App) { a.moveFocus(-1, 0) },
+	}
+	cmdFocusRight = command{
+		Title: "Focus Pane Right",
+		Accel: "CmdOrCtrl+Alt+Right",
+		Keys:  "⌥⌘→",
+		Other: shortcut{ui.Alt, ui.KeyRight},
+		Run:   func(a *App) { a.moveFocus(1, 0) },
+	}
+	cmdFocusUp = command{
+		Title: "Focus Pane Above",
+		Accel: "CmdOrCtrl+Alt+Up",
+		Keys:  "⌥⌘↑",
+		Other: shortcut{ui.Alt, ui.KeyUp},
+		Run:   func(a *App) { a.moveFocus(0, -1) },
+	}
+	cmdFocusDown = command{
+		Title: "Focus Pane Below",
+		Accel: "CmdOrCtrl+Alt+Down",
+		Keys:  "⌥⌘↓",
+		Other: shortcut{ui.Alt, ui.KeyDown},
+		Run:   func(a *App) { a.moveFocus(0, 1) },
+	}
+	cmdGrowLeft = command{
+		Title: "Move Divider Left",
+		Accel: "CmdOrCtrl+Ctrl+Left",
+		Keys:  "⌃⌘←",
+		Other: shortcut{ui.Alt | ui.Shift, ui.KeyLeft},
+		Run:   func(a *App) { a.resizeFocused(-1, 0) },
+	}
+	cmdGrowRight = command{
+		Title: "Move Divider Right",
+		Accel: "CmdOrCtrl+Ctrl+Right",
+		Keys:  "⌃⌘→",
+		Other: shortcut{ui.Alt | ui.Shift, ui.KeyRight},
+		Run:   func(a *App) { a.resizeFocused(1, 0) },
+	}
+	cmdGrowUp = command{
+		Title: "Move Divider Up",
+		Accel: "CmdOrCtrl+Ctrl+Up",
+		Keys:  "⌃⌘↑",
+		Other: shortcut{ui.Alt | ui.Shift, ui.KeyUp},
+		Run:   func(a *App) { a.resizeFocused(0, -1) },
+	}
+	cmdGrowDown = command{
+		Title: "Move Divider Down",
+		Accel: "CmdOrCtrl+Ctrl+Down",
+		Keys:  "⌃⌘↓",
+		Other: shortcut{ui.Alt | ui.Shift, ui.KeyDown},
+		Run:   func(a *App) { a.resizeFocused(0, 1) },
+	}
+	cmdClear = command{
+		Title:  "Clear Screen and Scrollback",
+		Accel:  "CmdOrCtrl+K",
+		Keys:   "⌘K",
+		Other:  ctrlShift(ui.KeyK),
+		Run:    func(a *App) { a.clearFocused() },
+		Hidden: true,
+	}
+	cmdClearScroll = command{Title: "Clear Scrollback", Run: func(a *App) { a.clearFocused() }}
+	cmdRestart     = command{Title: "Restart Shell in Pane", Run: func(a *App) { a.restartFocused() }}
+	cmdBigger      = command{
+		Title: "Bigger Text",
+		Accel: "CmdOrCtrl+=",
+		Keys:  "⌘+",
+		Other: shortcut{ui.Ctrl, ui.KeyEqual},
+		Run:   func(a *App) { a.setFontSize(termFont.Size + 1) },
+	}
+	cmdSmaller = command{
+		Title: "Smaller Text",
+		Accel: "CmdOrCtrl+-",
+		Keys:  "⌘−",
+		Other: shortcut{ui.Ctrl, ui.KeyMinus},
+		Run:   func(a *App) { a.setFontSize(termFont.Size - 1) },
+	}
+	cmdActualSize = command{
+		Title: "Actual Size",
+		Accel: "CmdOrCtrl+0",
+		Keys:  "⌘0",
+		Other: shortcut{ui.Ctrl, ui.Key0},
+		Run:   func(a *App) { a.setFontSize(defaultFontSize) },
+	}
+	cmdLight  = command{Title: "Appearance: Light", Run: func(a *App) { a.setAppearance("light") }}
+	cmdDark   = command{Title: "Appearance: Dark", Run: func(a *App) { a.setAppearance("dark") }}
+	cmdSystem = command{Title: "Appearance: System", Run: func(a *App) { a.setAppearance("") }}
+	cmdEndAll = command{
+		Title: "Quit and End All Sessions",
+		Accel: "CmdOrCtrl+Alt+Q",
+		Keys:  "⌥⌘Q",
+		Run:   func(a *App) { a.quitAndEnd() },
+	}
+	cmdToggleSidebar = command{
+		Title: "Toggle Sidebar",
+		Accel: "CmdOrCtrl+B",
+		Keys:  "⌘B",
+		Other: ctrlShift(ui.KeyB),
+		Run:   func(a *App) { a.toggleSidebar() },
+	}
 )
 
 // paletteCommands are those the command palette lists, before the tabs.
@@ -133,7 +288,6 @@ func (a *App) menu() *mygo.Menu {
 	}
 	tabItems := []*mygo.MenuItem{item(&cmdNextTab), item(&cmdPrevTab), mygo.Separator()}
 	for i := 1; i <= 9; i++ {
-		i := i
 		accel := fmt.Sprintf("CmdOrCtrl+%d", i)
 		if runtime.GOOS != "darwin" {
 			accel = showTabKey(i).String()
@@ -146,9 +300,14 @@ func (a *App) menu() *mygo.Menu {
 		})
 	}
 	appearance := func(label, v string) *mygo.MenuItem {
-		return &mygo.MenuItem{Label: label, Type: mygo.MenuItemRadio, Checked: prefs.Appearance == v, Click: func(*mygo.MenuItem, *mygo.Window) {
-			a.setAppearance(v)
-		}}
+		return &mygo.MenuItem{
+			Label:   label,
+			Type:    mygo.MenuItemRadio,
+			Checked: prefs.Appearance == v,
+			Click: func(*mygo.MenuItem, *mygo.Window) {
+				a.setAppearance(v)
+			},
+		}
 	}
 	return mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
@@ -183,8 +342,24 @@ func (a *App) menu() *mygo.Menu {
 			item(&cmdZoom),
 			item(&cmdEqualize),
 			mygo.Separator(),
-			{Label: "Focus", Submenu: []*mygo.MenuItem{item(&cmdFocusLeft), item(&cmdFocusRight), item(&cmdFocusUp), item(&cmdFocusDown)}},
-			{Label: "Resize", Submenu: []*mygo.MenuItem{item(&cmdGrowLeft), item(&cmdGrowRight), item(&cmdGrowUp), item(&cmdGrowDown)}},
+			{
+				Label: "Focus",
+				Submenu: []*mygo.MenuItem{
+					item(&cmdFocusLeft),
+					item(&cmdFocusRight),
+					item(&cmdFocusUp),
+					item(&cmdFocusDown),
+				},
+			},
+			{
+				Label: "Resize",
+				Submenu: []*mygo.MenuItem{
+					item(&cmdGrowLeft),
+					item(&cmdGrowRight),
+					item(&cmdGrowUp),
+					item(&cmdGrowDown),
+				},
+			},
 			mygo.Separator(),
 			item(&cmdBigger),
 			item(&cmdSmaller),
@@ -286,9 +461,9 @@ func (a *App) restartFocused() {
 	old.Node.Pane = p
 	old.closed = true
 	if old.term != nil {
-		old.term.Close()
+		ignore(old.term.Close())
 	}
-	go a.client.Kill(old.SID)
+	go ignore(a.client.Kill(old.SID))
 	if t.Zoom == old {
 		t.Zoom = p
 	}
@@ -307,7 +482,7 @@ func (a *App) quitAndEnd() {
 	}
 	c := a.client
 	go func() {
-		c.Shutdown()
+		ignore(c.Shutdown())
 		mygo.App.Quit()
 	}()
 }
@@ -372,7 +547,6 @@ func (a *App) paletteItems() []paletteItem {
 			if !match(fmt.Sprintf("%s %s tab %d", name, detail, ti+1)) {
 				continue
 			}
-			ti, t, p := ti, t, p
 			items = append(items, paletteItem{
 				title: name, detail: detail, glyph: paneProgram(p).Glyph,
 				keys: fmt.Sprintf("Tab %d", ti+1),
@@ -388,8 +562,10 @@ func (a *App) paletteItems() []paletteItem {
 		if cmd.Hidden || !match(cmd.Title) {
 			continue
 		}
-		cmd := cmd
-		items = append(items, paletteItem{title: cmd.Title, keys: cmd.Keys, glyph: "command", run: func() { cmd.Run(a) }})
+		items = append(
+			items,
+			paletteItem{title: cmd.Title, keys: cmd.Keys, glyph: "command", run: func() { cmd.Run(a) }},
+		)
 	}
 	return items
 }
@@ -423,30 +599,46 @@ func (a *App) palette(c *ui.Context, k *colors) {
 		backdrop.Background(k.backdrop).Justify(ui.Start).Padding(78, 0, 0, 0)
 		panel.Width(560).MaxHeight(440).Radius(16).Background(k.panel).Border(1, k.panelBorder).
 			Shadow(0, 24, 60, -8, ui.RGBA(0, 0, 0, 0.28)).Shadow(0, 2, 6, 0, ui.RGBA(0, 0, 0, 0.06)).Clip()
-		ui.Row(c).Padding(12, 16).Gap(10).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(k.panelBorder).Children(func() {
-			ui.Icon(c, icon("search")).Size(17, 17).TextColor(k.textFaint)
-			in := ui.TextInputBase(c, &a.paletteQuery).Grow(1).FontSize(15).Placeholder("Type a command, or the name of a pane…").AutoFocus()
-			if in.Changed() {
-				a.paletteSel, reveal = 0, true
-			}
-			if in.Shortcut(0, ui.KeyDown) {
-				a.paletteSel, reveal = min(a.paletteSel+1, len(items)-1), true
-			}
-			if in.Shortcut(0, ui.KeyUp) {
-				a.paletteSel, reveal = max(a.paletteSel-1, 0), true
-			}
-			if in.Submitted() && len(items) > 0 {
-				a.paletteOpen = false
-				items[a.paletteSel].run()
-			}
-		})
+		ui.Row(c).
+			Padding(12, 16).
+			Gap(10).
+			AlignItems(ui.Center).
+			BorderWidth(0, 0, 1, 0).
+			BorderColor(k.panelBorder).
+			Children(func() {
+				ui.Icon(c, icon("search")).Size(17, 17).TextColor(k.textFaint)
+				in := ui.TextInputBase(c, &a.paletteQuery).
+					Grow(1).
+					FontSize(15).
+					Placeholder("Type a command, or the name of a pane…").
+					AutoFocus()
+				if in.Changed() {
+					a.paletteSel, reveal = 0, true
+				}
+				if in.Shortcut(0, ui.KeyDown) {
+					a.paletteSel, reveal = min(a.paletteSel+1, len(items)-1), true
+				}
+				if in.Shortcut(0, ui.KeyUp) {
+					a.paletteSel, reveal = max(a.paletteSel-1, 0), true
+				}
+				if in.Submitted() && len(items) > 0 {
+					a.paletteOpen = false
+					items[a.paletteSel].run()
+				}
+			})
 		listH := float32(min(max(len(items), 1)*34+12, 384))
 		ui.Scroll(c).Height(listH).Padding(6).Children(func() {
 			if len(items) == 0 {
 				ui.Text(c, "No matches").FontSize(13).TextColor(k.textFaint).Padding(14)
 			}
 			for i, it := range items {
-				row := ui.Row(c.Key(i)).Height(34).Padding(0, 10).Gap(10).Radius(8).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+				row := ui.Row(c.Key(i)).
+					Height(34).
+					Padding(0, 10).
+					Gap(10).
+					Radius(8).
+					AlignItems(ui.Center).
+					Cursor(ui.CursorPointer)
 				if i == a.paletteSel {
 					row.Background(k.panelSel)
 					if reveal {
@@ -461,13 +653,32 @@ func (a *App) palette(c *ui.Context, k *colors) {
 				}
 				row.Children(func() {
 					ui.Icon(c, icon(it.glyph)).Size(15, 15).TextColor(k.textMuted)
-					ui.Text(c, it.title).FontSize(13.5).FontWeight(500).TextColor(k.text).SingleLine().Ellipsis("…").Shrink(0.3).MinWidth(0)
+					ui.Text(c, it.title).
+						FontSize(13.5).
+						FontWeight(500).
+						TextColor(k.text).
+						SingleLine().
+						Ellipsis("…").
+						Shrink(0.3).
+						MinWidth(0)
 					if it.detail != "" {
-						ui.Text(c, it.detail).FontSize(13).TextColor(k.textFaint).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+						ui.Text(c, it.detail).
+							FontSize(13).
+							TextColor(k.textFaint).
+							SingleLine().
+							Ellipsis("…").
+							Shrink(1).
+							MinWidth(0)
 					}
 					ui.Spacer(c)
 					if it.keys != "" {
-						ui.Text(c, it.keys).FontSize(12).TextColor(k.textFaint).Padding(2, 7).Radius(6).Background(k.hover).Shrink(0)
+						ui.Text(c, it.keys).
+							FontSize(12).
+							TextColor(k.textFaint).
+							Padding(2, 7).
+							Radius(6).
+							Background(k.hover).
+							Shrink(0)
 					}
 				})
 			}

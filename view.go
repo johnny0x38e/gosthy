@@ -57,8 +57,9 @@ func (a *App) view(c *ui.Context) {
 // Windows, whose own would look like none of the rest of it.
 var ownControls = runtime.GOOS == "windows"
 
-// titleBar draws the title bar under the window's controls: the host,
-// the tabs, and the buttons of the command palette and a new tab.
+// titleBar draws the title bar under the window's controls: the sidebar
+// toggle, this machine, the tabs, and the command palette and new-tab
+// buttons.
 func (a *App) titleBar(c *ui.Context, k *colors) {
 	bar := c.TitleBar()
 	left := bar.Left
@@ -67,25 +68,47 @@ func (a *App) titleBar(c *ui.Context, k *colors) {
 	} else {
 		left += 14
 	}
-	ui.Row(c).Height(titleH).Padding(0, max(bar.Right, 10), 0, left).Gap(14).AlignItems(ui.Center).DragWindow().Children(func() {
-		if iconButton(c, k, "panel-left", "Toggle Sidebar", 30, 17).Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar)).Clicked() {
-			a.toggleSidebar()
-		}
-		a.hostChip(c, k)
-		a.tabStrip(c, k)
-		// The title bar between the tabs and the buttons, which drags the
-		// window, and a double click on which zooms it.
-		ui.Spacer(c).MinWidth(titleFree - 14)
-		ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-			if iconButton(c, k, "command", "Command Palette", 30, 17).Tooltip(tip("Command Palette", &cmdPalette)).Clicked() {
-				a.openPalette()
+	ui.Row(c).
+		Height(titleH).
+		Padding(0, max(bar.Right, 10), 0, left).
+		Gap(14).
+		AlignItems(ui.Center).
+		DragWindow().
+		Children(func() {
+			if iconButton(
+				c,
+				k,
+				"panel-left",
+				"Toggle Sidebar",
+				30,
+				17,
+			).Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar)).
+				Clicked() {
+				a.toggleSidebar()
 			}
-			if iconButton(c, k, "plus", "New Tab", 30, 19).Tooltip(tip("New Tab", &cmdNewTab)).Clicked() {
-				a.newTab(a.currentDir())
-			}
+			a.hostChip(c, k)
+			a.tabStrip(c, k)
+			// The title bar between the tabs and the buttons, which drags the
+			// window, and a double click on which zooms it.
+			ui.Spacer(c).MinWidth(titleFree - 14)
+			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+				if iconButton(
+					c,
+					k,
+					"command",
+					"Command Palette",
+					30,
+					17,
+				).Tooltip(tip("Command Palette", &cmdPalette)).
+					Clicked() {
+					a.openPalette()
+				}
+				if iconButton(c, k, "plus", "New Tab", 30, 19).Tooltip(tip("New Tab", &cmdNewTab)).Clicked() {
+					a.newTab(a.currentDir())
+				}
+			})
+			a.windowControls(c, k)
 		})
-		a.windowControls(c, k)
-	})
 }
 
 // windowControls draws the buttons that minimize, maximize and close the
@@ -113,7 +136,14 @@ func (a *App) windowControls(c *ui.Context, k *colors) {
 				win.Maximize()
 			}
 		}
-		b := ui.Box(c).Size(30, 30).Center().Radius(30 / 2.6).Cursor(ui.CursorPointer).Role(ui.RoleButton).Label("Close").Tooltip("Close")
+		b := ui.Box(c).
+			Size(30, 30).
+			Center().
+			Radius(30 / 2.6).
+			Cursor(ui.CursorPointer).
+			Role(ui.RoleButton).
+			Label("Close").
+			Tooltip("Close")
 		col := k.iconMuted
 		if b.Pressed() {
 			b.Background(closeRed.Alpha(0.8))
@@ -147,7 +177,13 @@ func tip(label string, cmd *command) string {
 // iconButton is a borderless button of an icon, with a face on hover;
 // label names it for screen readers and its tooltip.
 func iconButton(c *ui.Context, k *colors, name, label string, size, iconSize float32) ui.Element {
-	b := ui.Box(c).Size(size, size).Center().Radius(size / 2.6).Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(label)
+	b := ui.Box(c).
+		Size(size, size).
+		Center().
+		Radius(size / 2.6).
+		Cursor(ui.CursorPointer).
+		Role(ui.RoleButton).
+		Label(label)
 	if b.Pressed() {
 		b.Background(k.pressed)
 	} else if b.Hovered() {
@@ -288,9 +324,23 @@ func (a *App) paneHeader(c *ui.Context, k *colors, t *Tab, p *Pane, focused, hov
 	h.Children(func() {
 		ui.Icon(c, icon(prog.Glyph)).Size(14.5, 14.5).TextColor(k.text)
 		ui.Row(c).Grow(1).MinWidth(0).Gap(5).AlignItems(ui.Center).ClipX().Children(func() {
-			ui.Text(c, name).FontSize(12.5).FontWeight(600).TextColor(k.text).SingleLine().Ellipsis("…").Shrink(0).MaxWidthPercent(80)
+			ui.Text(c, name).
+				FontSize(12.5).
+				FontWeight(600).
+				TextColor(k.text).
+				SingleLine().
+				Ellipsis("…").
+				Shrink(0).
+				MaxWidthPercent(80)
 			if detail != "" {
-				ui.Text(c, detail).FontSize(12.5).FontWeight(500).TextColor(k.text.Alpha(0.86)).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+				ui.Text(c, detail).
+					FontSize(12.5).
+					FontWeight(500).
+					TextColor(k.text.Alpha(0.86)).
+					SingleLine().
+					Ellipsis("…").
+					Shrink(1).
+					MinWidth(0)
 			}
 			a.activityBadge(c, k, p)
 		})
@@ -299,7 +349,15 @@ func (a *App) paneHeader(c *ui.Context, k *colors, t *Tab, p *Pane, focused, hov
 			if !show {
 				return
 			}
-			if iconButton(c, k, "columns-2", "Split Right", 26, 16).Tooltip(tip("Split Right", &cmdSplitRight)).Clicked() {
+			if iconButton(
+				c,
+				k,
+				"columns-2",
+				"Split Right",
+				26,
+				16,
+			).Tooltip(tip("Split Right", &cmdSplitRight)).
+				Clicked() {
 				t.setFocus(p)
 				a.split(false)
 			}
@@ -355,13 +413,14 @@ func (a *App) activityBadge(c *ui.Context, k *colors, p *Pane) {
 		activityDot(c, k.busy, 6)
 	case statusAttention:
 		ui.Box(c).Size(7, 7).Radius(4).Background(k.attention).Margin(0, 0, 0, 2).Tooltip("Needs attention")
+	case statusIdle, statusQuiet:
 	}
 }
 
 // activityDot is the dot of a program printing: a solid dot in a soft
 // halo. It does not animate, as drawing frames all along would cost more
 // than it tells.
-func activityDot(c *ui.Context, col ui.Color, size float32) ui.Element {
+func activityDot(c *ui.Context, col ui.Color, size float32) {
 	e := ui.Box(c).Size(size+6, size+6).Margin(0, 0, 0, 1).Tooltip("Printing")
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
@@ -369,7 +428,6 @@ func activityDot(c *ui.Context, col ui.Color, size float32) ui.Element {
 		p.Fill(ui.Rect{X: cx - halo, Y: cy - halo, W: 2 * halo, H: 2 * halo}, col.Alpha(0.22), halo)
 		p.Fill(ui.Rect{X: cx - size/2, Y: cy - size/2, W: size, H: size}, col, size/2)
 	})
-	return e
 }
 
 // errorBanner shows what went wrong with the server.

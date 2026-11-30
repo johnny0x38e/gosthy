@@ -1,4 +1,4 @@
-package rex
+package session
 
 import (
 	"errors"
@@ -242,7 +242,7 @@ func shellCommand(cmd []string) (path string, argv []string, name string, err er
 			return path, argv, name, nil
 		}
 	}
-	return "", nil, "", errors.New("rex: no shell found")
+	return "", nil, "", errors.New("session: no shell found")
 }
 
 // powershellPrompt makes PowerShell's prompt set the process's directory

@@ -1,4 +1,4 @@
-package rex
+package session
 
 import (
 	"fmt"
