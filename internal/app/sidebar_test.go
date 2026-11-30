@@ -1050,6 +1050,43 @@ func TestChromeControlSize(t *testing.T) {
 	}
 }
 
+func TestChromeIconOpticalSize(t *testing.T) {
+	if chromeIconSize("columns-2") != chromeIcon || chromeIconSize("rows-2") != chromeIcon {
+		t.Errorf("split icons should stay at %v", chromeIcon)
+	}
+	if chromeIconSize("maximize-2") != chromeIcon-1 || chromeIconSize("minimize-2") != chromeIcon-1 {
+		t.Errorf("zoom arrows size=%v/%v, want %v",
+			chromeIconSize("maximize-2"), chromeIconSize("minimize-2"), chromeIcon-1)
+	}
+	if chromeIconSize("x") != chromeIcon+5 {
+		t.Errorf("close × size=%v, want %v", chromeIconSize("x"), chromeIcon+5)
+	}
+	if chromeIconSize("command") != chromeIcon-2 {
+		t.Errorf("⌘ size=%v, want %v", chromeIconSize("command"), chromeIcon-2)
+	}
+	if chromeIconSize("laptop") != chromeIcon+1 {
+		t.Errorf("laptop size=%v, want %v", chromeIconSize("laptop"), chromeIcon+1)
+	}
+	if chromeIconSize("plus") != chromeIcon {
+		t.Errorf("plus size=%v, want the square chrome size %v", chromeIconSize("plus"), chromeIcon)
+	}
+	// Lucide 24pt viewBox ink height: boxed splits 18, zoom arrows 18,
+	// × 12, laptop ~15, ⌘ loops 18.
+	split := chromeIconSize("columns-2") * 18 / 24
+	zoom := chromeIconSize("maximize-2") * 18 / 24
+	closeX := chromeIconSize("x") * 12 / 24
+	lap := chromeIconSize("laptop") * 15 / 24
+	cmd := chromeIconSize("command") * 18 / 24
+	for name, h := range map[string]float32{"zoom": zoom, "x": closeX} {
+		if abs(h-split) > 1.5 {
+			t.Errorf("%s optical height %v vs split %v", name, h, split)
+		}
+	}
+	if abs(lap-cmd) > 0.5 {
+		t.Errorf("optical heights laptop=%v command=%v", lap, cmd)
+	}
+}
+
 func TestToggleSidebarStationary(t *testing.T) {
 	_, tt := newTestApp(t)
 	bars := []ui.TitleBar{
