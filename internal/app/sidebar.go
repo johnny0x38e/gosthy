@@ -335,7 +335,8 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 	if t.Focus != nil {
 		prog, dir = t.Focus.running()
 	}
-	box := ui.Column(c.Key(t.ID)).Radius(10).Padding(2, 2, 4, 2).Margin(0, 0, 2, 0)
+	box := ui.Column(c.Key(t.ID)).Radius(10).Padding(2, 2, 4, 2).Margin(0, 0, 2, 0).
+		Role(ui.RoleListItem).Label(t.sidebarLabel())
 	if active {
 		box.Background(k.TabActive).Border(1, k.CardBorderFocused)
 	} else if box.Hovered() {

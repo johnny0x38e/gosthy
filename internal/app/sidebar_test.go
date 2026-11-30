@@ -674,6 +674,15 @@ func sessionRow(tt *ui.Tester) (ui.AccessInfo, bool) {
 	return ui.AccessInfo{}, false
 }
 
+func sessionCard(tt *ui.Tester) (ui.AccessInfo, bool) {
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleListItem && strings.HasPrefix(a.Name, "Session ") {
+			return a, true
+		}
+	}
+	return ui.AccessInfo{}, false
+}
+
 func TestPaneHeaderWindowDrag(t *testing.T) {
 	_, tt := newTestApp(t)
 	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
@@ -711,6 +720,9 @@ func TestPaneHeaderWindowDrag(t *testing.T) {
 
 func TestSidebarSessionCardPadding(t *testing.T) {
 	_, tt := newTestApp(t)
+	if sidebarPad() != trafficLightX {
+		t.Fatalf("sidebarPad=%v, want trafficLightX=%v", sidebarPad(), trafficLightX)
+	}
 	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
 		config.Prefs.TabBarPosition = pos
 		config.Prefs.SidebarCollapsed = false
@@ -720,18 +732,35 @@ func TestSidebarSessionCardPadding(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no sidebar", pos)
 		}
-		card, ok := sessionRow(tt)
+		card, ok := sessionCard(tt)
 		if !ok {
 			t.Fatalf("%s: no session card; texts %q", pos, tt.Texts())
 		}
 		left := card.Bounds.X - nav.Bounds.X
 		right := nav.Bounds.X + nav.Bounds.W - (card.Bounds.X + card.Bounds.W)
-		if left < 6 || right < 6 {
-			t.Errorf("%s: session card hugs an edge: left=%v right=%v card=%+v nav=%+v",
-				pos, left, right, card.Bounds, nav.Bounds)
+		if abs(left-trafficLightX) > 2 {
+			t.Errorf("%s: session card left inset %v should match traffic lights at %v: card=%+v nav=%+v",
+				pos, left, trafficLightX, card.Bounds, nav.Bounds)
 		}
-		if abs(left-right) > 4 {
-			t.Errorf("%s: session list padding is asymmetric: left=%v right=%v", pos, left, right)
+		if abs(right-trafficLightX) > 2 {
+			t.Errorf("%s: session card right inset %v should match the traffic-light inset %v: card=%+v nav=%+v",
+				pos, right, trafficLightX, card.Bounds, nav.Bounds)
+		}
+		heading, ok := tt.AccessByRole(ui.RoleHeading, "Sessions")
+		if !ok {
+			t.Fatalf("%s: no Sessions heading", pos)
+		}
+		if abs((heading.Bounds.X-nav.Bounds.X)-trafficLightX) > 2 {
+			t.Errorf("%s: Sessions heading left inset %v should match traffic lights at %v",
+				pos, heading.Bounds.X-nav.Bounds.X, trafficLightX)
+		}
+		host, ok := hostButton(tt)
+		if !ok {
+			t.Fatalf("%s: no host button", pos)
+		}
+		if abs((host.Bounds.X-nav.Bounds.X)-trafficLightX) > 2 {
+			t.Errorf("%s: footer host left inset %v should match traffic lights at %v",
+				pos, host.Bounds.X-nav.Bounds.X, trafficLightX)
 		}
 	}
 }
