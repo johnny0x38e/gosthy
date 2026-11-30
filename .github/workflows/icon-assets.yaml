@@ -1,0 +1,48 @@
+name: Icon assets
+
+on:
+    workflow_dispatch:
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    actool:
+        name: Compile AppIcon.icon
+        runs-on: macos-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v5
+
+            - name: Xcode and actool
+              run: |
+                  xcodebuild -version
+                  xcrun --find actool
+                  xcrun actool --version
+
+            - name: Compile Icon Composer document
+              run: |
+                  set -euo pipefail
+                  OUT="$(mktemp -d)"
+                  xcrun actool resources/AppIcon.icon \
+                    --compile "$OUT" \
+                    --output-format human-readable-text \
+                    --platform macosx \
+                    --target-device mac \
+                    --minimum-deployment-target 13.0 \
+                    --app-icon AppIcon \
+                    --output-partial-info-plist "$OUT/partial.plist"
+                  test -f "$OUT/Assets.car"
+                  test -f "$OUT/AppIcon.icns"
+                  mkdir -p artifacts
+                  cp "$OUT/Assets.car" "$OUT/AppIcon.icns" "$OUT/partial.plist" artifacts/
+                  echo "actool compiled resources/AppIcon.icon cleanly"
+
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: AppIcon-Assets.car
+                  path: artifacts/

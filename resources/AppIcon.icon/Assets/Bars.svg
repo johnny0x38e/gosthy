@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg">
+  <title>Bars</title>
+  <defs>
+    <radialGradient id="fade" gradientUnits="userSpaceOnUse" cx="450.5600" cy="532.4800" r="307.2000">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.50" stop-color="#d8d8d8"/>
+      <stop offset="1" stop-color="#000000"/>
+    </radialGradient>
+    <mask id="rim" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="url(#fade)"/>
+    </mask>
+  </defs>
+  <g fill="#ffffff" mask="url(#rim)">
+    <rect x="225.2800" y="268.8000" width="189.4400" height="15.3600"/>
+    <rect x="225.2800" y="309.7600" width="155.6480" height="15.3600"/>
+    <rect x="240.6400" y="350.7200" width="181.2480" height="15.3600"/>
+    <rect x="225.2800" y="391.6800" width="141.3120" height="15.3600"/>
+    <rect x="225.2800" y="432.6400" width="182.2720" height="15.3600"/>
+    <rect x="240.6400" y="473.6000" width="153.6000" height="15.3600"/>
+    <rect x="225.2800" y="494.0800" width="194.5600" height="15.3600"/>
+    <rect x="225.2800" y="555.5200" width="184.3200" height="15.3600"/>
+    <rect x="225.2800" y="581.1200" width="192.5120" height="15.3600"/>
+    <rect x="225.2800" y="622.0800" width="133.1200" height="15.3600"/>
+    <rect x="240.6400" y="663.0400" width="168.9600" height="15.3600"/>
+    <rect x="225.2800" y="704.0000" width="151.5520" height="15.3600"/>
+    <rect x="225.2800" y="744.9600" width="176.1280" height="15.3600"/>
+    <rect x="486.4000" y="268.8000" width="158.7200" height="15.3600"/>
+    <rect x="486.4000" y="309.7600" width="107.5200" height="15.3600"/>
+    <rect x="486.4000" y="473.6000" width="184.3200" height="15.3600"/>
+    <rect x="486.4000" y="494.0800" width="168.9600" height="15.3600"/>
+    <rect x="486.4000" y="555.5200" width="117.7600" height="15.3600"/>
+    <rect x="486.4000" y="581.1200" width="133.1200" height="15.3600"/>
+    <rect x="486.4000" y="622.0800" width="197.6320" height="15.3600"/>
+    <rect x="486.4000" y="663.0400" width="81.9200" height="15.3600"/>
+    <rect x="486.4000" y="704.0000" width="168.9600" height="15.3600"/>
+    <rect x="486.4000" y="744.9600" width="117.7600" height="15.3600"/>
+  </g>
+</svg>
