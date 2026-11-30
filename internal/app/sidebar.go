@@ -219,20 +219,25 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	a.sidebarSplit(c, k, col.Bounds())
 }
 
-// sidebarSplit is an overlay handle centered on the visible gap between
-// the session list and the terminal, so the resize cursor sits on that
-// boundary rather than inside the session cards.
+// sidebarSplit is an overlay handle centered on the terminal pane's
+// visible edge (comfortable inset, compact flush), not on the session
+// cards. Hovering the gap or that border resizes; hovering a card does not.
 func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, side ui.Rect) {
 	w := sidebarWidth()
 	edge := side.X + side.W
 	if side.W <= 0 {
 		edge = side.X + w
 	}
+	inset := paneInset()
 	hit := float32(gap)
-	x := edge - hit/2
-	if config.Prefs.TabBar() == config.TabBarRight {
-		x = side.X - hit/2
+	if inset > 0 {
+		hit = inset * 2
 	}
+	line := edge + inset
+	if config.Prefs.TabBar() == config.TabBarRight {
+		line = side.X - inset
+	}
+	x := line - hit/2
 	ui.Overlay(c, func() {
 		div := ui.Box(c.Key("sidebar-split")).
 			Absolute().
