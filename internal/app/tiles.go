@@ -1,0 +1,90 @@
+package app
+
+import (
+	"github.com/egoist/mygo/ui"
+
+	"github.com/johnny0x38e/gosthy/internal/programs"
+	"github.com/johnny0x38e/gosthy/internal/theme"
+)
+
+const (
+	tileW     = 21
+	tileH     = 16
+	tileStep  = 5 // how far each tile behind peeks out
+	paneTileW = 16
+	paneTileH = 14
+)
+
+// tiles draws the tiles of a tab's programs: the focused pane's in front,
+// the others peeking out behind it. The sidebar and the horizontal tab
+// strip share this so a session's process-aware colors never diverge.
+func (a *App) tiles(c *ui.Context, k *theme.Colors, t *Tab) {
+	panes := t.panes()
+	front := t.Focus
+	var back []*Pane
+	for _, p := range panes {
+		if p != front {
+			back = append(back, p)
+		}
+	}
+	if len(back) > 2 {
+		back = back[:2]
+	}
+	w := float32(tileW + tileStep*len(back) + 2)
+	ui.Box(c).Size(w, tileH+4).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
+		y := r.Y + 2
+		for i := len(back) - 1; i >= 0; i-- {
+			x := r.X + 1 + float32(tileStep*(i+1))
+			inset := float32(i+1) * 0.8
+			drawTile(p, k, ui.Rect{X: x, Y: y + inset, W: tileW, H: tileH - 2*inset}, paneProgram(back[i]), false)
+		}
+		if front != nil {
+			drawTile(p, k, ui.Rect{X: r.X + 1, Y: y, W: tileW, H: tileH}, paneProgram(front), true)
+		}
+	})
+}
+
+// paneTile draws one pane's process-aware tile, for a nested sidebar row.
+func paneTile(c *ui.Context, k *theme.Colors, p *Pane) {
+	if p == nil {
+		return
+	}
+	ui.Box(c).Size(paneTileW+2, paneTileH+2).Shrink(0).Draw(func(painter *ui.Painter, r ui.Rect) {
+		drawTile(painter, k, ui.Rect{X: r.X + 1, Y: r.Y + 1, W: paneTileW, H: paneTileH}, paneProgram(p), true)
+	})
+}
+
+func paneProgram(p *Pane) programs.Program {
+	if p.info.Idle || p.info.Program == "" {
+		return programs.Of(p.info.Shell)
+	}
+	return programs.Of(p.info.Program)
+}
+
+// drawTile draws a program's tile: a rounded card of its color with a
+// light rim, and its glyph when it is in front.
+func drawTile(p *ui.Painter, k *theme.Colors, r ui.Rect, prog programs.Program, glyph bool) {
+	const rad = 4.5
+	p.Shadow(r, rad, 0, 0.5, 1.5, 0, ui.RGBA(0, 0, 0, 0.18))
+	rim := ui.Rect{X: r.X - 1, Y: r.Y - 1, W: r.W + 2, H: r.H + 2}
+	p.Fill(rim, k.TileRim, rad+1)
+	p.Fill(r, prog.TileBg, rad)
+	if prog.TileBorder {
+		p.Stroke(r, ui.RGBA(0, 0, 0, 0.12), rad, 0.5)
+	}
+	// A sheen along the top, as on the app icons of macOS.
+	p.FillGradient(
+		r,
+		ui.LinearGradient{From: ui.RGBA(255, 255, 255, 0.18), To: ui.RGBA(255, 255, 255, 0), Angle: 180, End: 0.6},
+		rad,
+	)
+	if !glyph {
+		return
+	}
+	g := prog.TileGlyph
+	if g == "" {
+		g = prog.Glyph
+	}
+	s := float32(11)
+	p.Icon(programs.Icon(g), ui.Rect{X: r.X + (r.W-s)/2, Y: r.Y + (r.H-s)/2, W: s, H: s}, prog.TileFg)
+}

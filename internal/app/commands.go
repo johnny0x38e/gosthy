@@ -216,6 +216,15 @@ var (
 		Other: ctrlShift(ui.KeyB),
 		Run:   func(a *App) { a.toggleSidebar() },
 	}
+	cmdTabBarLeft      = command{Title: "Tab Bar: Left", Run: func(a *App) { a.setTabBar(config.TabBarLeft) }}
+	cmdTabBarRight     = command{Title: "Tab Bar: Right", Run: func(a *App) { a.setTabBar(config.TabBarRight) }}
+	cmdTabBarTop       = command{Title: "Tab Bar: Top", Run: func(a *App) { a.setTabBar(config.TabBarTop) }}
+	cmdTabBarBottom    = command{Title: "Tab Bar: Bottom", Run: func(a *App) { a.setTabBar(config.TabBarBottom) }}
+	cmdPaneComfortable = command{
+		Title: "Pane Style: Comfortable",
+		Run:   func(a *App) { a.setPaneStyle(config.PaneComfortable) },
+	}
+	cmdPaneCompact = command{Title: "Pane Style: Compact", Run: func(a *App) { a.setPaneStyle(config.PaneCompact) }}
 )
 
 // paletteCommands are those the command palette lists, before the tabs.
@@ -225,7 +234,8 @@ var paletteCommands = []*command{
 	&cmdFocusLeft, &cmdFocusRight, &cmdFocusUp, &cmdFocusDown,
 	&cmdGrowLeft, &cmdGrowRight, &cmdGrowUp, &cmdGrowDown,
 	&cmdBigger, &cmdSmaller, &cmdActualSize, &cmdLight, &cmdDark, &cmdSystem,
-	&cmdToggleSidebar, &cmdClearScroll, &cmdRestart, &cmdEndAll,
+	&cmdToggleSidebar, &cmdTabBarLeft, &cmdTabBarRight, &cmdTabBarTop, &cmdTabBarBottom,
+	&cmdPaneComfortable, &cmdPaneCompact, &cmdClearScroll, &cmdRestart, &cmdEndAll,
 }
 
 // commands are all of them.
@@ -313,6 +323,26 @@ func (a *App) menu() *mygo.Menu {
 			},
 		}
 	}
+	tabBar := func(label, v string) *mygo.MenuItem {
+		return &mygo.MenuItem{
+			Label:   label,
+			Type:    mygo.MenuItemRadio,
+			Checked: config.Prefs.TabBar() == v,
+			Click: func(*mygo.MenuItem, *mygo.Window) {
+				a.setTabBar(v)
+			},
+		}
+	}
+	paneStyle := func(label, v string) *mygo.MenuItem {
+		return &mygo.MenuItem{
+			Label:   label,
+			Type:    mygo.MenuItemRadio,
+			Checked: config.Prefs.Density() == v,
+			Click: func(*mygo.MenuItem, *mygo.Window) {
+				a.setPaneStyle(v)
+			},
+		}
+	}
 	return mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Label: "Shell", Submenu: []*mygo.MenuItem{
@@ -342,6 +372,16 @@ func (a *App) menu() *mygo.Menu {
 			item(&cmdPalette),
 			item(&cmdPalette2),
 			item(&cmdToggleSidebar),
+			{Label: "Tab Bar", Submenu: []*mygo.MenuItem{
+				tabBar("Left", config.TabBarLeft),
+				tabBar("Right", config.TabBarRight),
+				tabBar("Top", config.TabBarTop),
+				tabBar("Bottom", config.TabBarBottom),
+			}},
+			{Label: "Pane Style", Submenu: []*mygo.MenuItem{
+				paneStyle("Comfortable", config.PaneComfortable),
+				paneStyle("Compact", config.PaneCompact),
+			}},
 			mygo.Separator(),
 			item(&cmdZoom),
 			item(&cmdEqualize),

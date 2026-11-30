@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
@@ -223,6 +224,7 @@ func TestSidebarUI(t *testing.T) {
 	old := config.Prefs
 	t.Cleanup(func() { config.Prefs = old })
 	config.Prefs.SidebarCollapsed = false
+	config.Prefs.TabBarPosition = config.TabBarLeft
 
 	a, tt := newTestApp(t)
 	tt.Frame()
@@ -231,6 +233,33 @@ func TestSidebarUI(t *testing.T) {
 	}
 	if _, ok := tt.Find("Toggle Sidebar"); !ok {
 		t.Fatal("no sidebar toggle")
+	}
+	if n := countTabs(tt); n != 0 {
+		t.Fatalf("left mode rendered %d top tab strips", n)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); !ok {
+		t.Fatal("left mode missing session navigation")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar"); ok {
+		t.Fatal("left mode drew a top bar over the terminal")
+	}
+	plus, ok := tt.Find("New Session")
+	if !ok {
+		t.Fatal("New Session missing from the sidebar header")
+	}
+	cmd, ok := tt.Find("Command Palette")
+	if !ok {
+		t.Fatal("Command Palette missing from the sidebar footer")
+	}
+	host, ok := hostButton(tt)
+	if !ok {
+		t.Fatal("host icon missing from the sidebar footer")
+	}
+	if plus.Y > cmd.Y {
+		t.Errorf("New Session should sit in the header above ⌘: plus=%+v cmd=%+v", plus, cmd)
+	}
+	if abs(cmd.Y-host.Bounds.Y) > 16 {
+		t.Errorf("host and ⌘ should sit side by side in the footer: cmd=%+v host=%+v", cmd, host.Bounds)
 	}
 	if err := tt.Click("New Session"); err != nil {
 		t.Fatal(err)
@@ -274,6 +303,9 @@ func TestSidebarUI(t *testing.T) {
 	if _, ok := tt.Find("Sessions"); ok {
 		t.Fatal("collapsed sidebar still lists sessions")
 	}
+	if n := countTabs(tt); n != 0 {
+		t.Fatal("Cmd+B resurrected a top tab strip")
+	}
 
 	tt.Key(mods, ui.KeyB)
 	tt.Frame()
@@ -288,6 +320,310 @@ func TestSidebarUI(t *testing.T) {
 	}
 	if _, ok := tt.Find("Sessions"); !ok {
 		t.Fatal("expanded sidebar missing")
+	}
+}
+
+func countTabs(tt *ui.Tester) int {
+	n := 0
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleTabList && a.Name == "Tabs" {
+			n++
+		}
+	}
+	return n
+}
+
+func TestLayoutModesMutuallyExclusive(t *testing.T) {
+	_, tt := newTestApp(t)
+	tt.Frame()
+	modes := []struct {
+		pos      string
+		wantNav  bool
+		wantTabs bool
+	}{
+		{config.TabBarLeft, true, false},
+		{config.TabBarRight, true, false},
+		{config.TabBarTop, false, true},
+		{config.TabBarBottom, false, true},
+	}
+	for _, m := range modes {
+		config.Prefs.TabBarPosition = m.pos
+		config.Prefs.SidebarCollapsed = false
+		tt.Frame()
+		_, hasNav := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+		nTabs := countTabs(tt)
+		if hasNav != m.wantNav {
+			t.Errorf("%s: navigation=%v, want %v; texts %q", m.pos, hasNav, m.wantNav, tt.Texts())
+		}
+		if (nTabs > 0) != m.wantTabs {
+			t.Errorf("%s: %d tab lists, want tabs=%v", m.pos, nTabs, m.wantTabs)
+		}
+		if nTabs > 1 {
+			t.Errorf("%s: duplicated tab lists (%d)", m.pos, nTabs)
+		}
+		if hasNav && nTabs > 0 {
+			t.Errorf("%s: sidebar and tab strip both rendered", m.pos)
+		}
+		assertHostButton(t, tt, false)
+		term, ok := tt.AccessByRole(ui.RoleMain, "Terminal")
+		if !ok {
+			t.Errorf("%s: no terminal workspace", m.pos)
+			continue
+		}
+		if m.wantNav {
+			nav, _ := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+			if rectsOverlap(nav.Bounds, term.Bounds) {
+				t.Errorf("%s: sidebar %+v overlaps terminal %+v", m.pos, nav.Bounds, term.Bounds)
+			}
+			if _, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar"); ok {
+				t.Errorf("%s: top bar still sits above the terminal", m.pos)
+			}
+			if term.Bounds.Y > 1 {
+				t.Errorf("%s: terminal column should meet the top of the window, y=%v", m.pos, term.Bounds.Y)
+			}
+		}
+		if m.wantTabs {
+			tabs, ok := tt.AccessByRole(ui.RoleTabList, "Tabs")
+			if !ok {
+				t.Errorf("%s: missing tab strip", m.pos)
+				continue
+			}
+			if rectsOverlap(tabs.Bounds, term.Bounds) {
+				t.Errorf("%s: tab strip %+v overlaps terminal %+v", m.pos, tabs.Bounds, term.Bounds)
+			}
+			if m.pos == config.TabBarBottom && tabs.Bounds.Y+1 < term.Bounds.Y+term.Bounds.H {
+				t.Errorf("%s: tab strip not below terminal: tabs=%+v term=%+v", m.pos, tabs.Bounds, term.Bounds)
+			}
+			if m.pos == config.TabBarTop && tabs.Bounds.Y > term.Bounds.Y+1 {
+				t.Errorf("%s: tab strip not in titlebar above terminal: tabs=%+v term=%+v",
+					m.pos, tabs.Bounds, term.Bounds)
+			}
+		}
+	}
+}
+
+func TestPaneStyleComfortableCompact(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.PaneStyle = config.PaneComfortable
+	if paneInset() != gap || splitGap() != gap {
+		t.Fatalf("comfortable inset=%v split=%v", paneInset(), splitGap())
+	}
+	tt.Frame()
+	comfort := a.tab().Focus.bounds
+	comfortSplit, _ := tt.AccessByRole(ui.RoleSplitter, "Sidebar Width")
+	if comfort.W == 0 || comfort.H == 0 {
+		t.Fatalf("comfortable pane has no bounds %+v", comfort)
+	}
+	config.Prefs.PaneStyle = config.PaneCompact
+	if paneInset() != 0 || splitGap() != 1 {
+		t.Fatalf("compact inset=%v split=%v style=%q", paneInset(), splitGap(), config.Prefs.Density())
+	}
+	tt.Frame()
+	compact := a.tab().Focus.bounds
+	compactSplit, _ := tt.AccessByRole(ui.RoleSplitter, "Sidebar Width")
+	if compact.W == 0 || compact.H == 0 {
+		t.Fatalf("compact pane has no bounds %+v", compact)
+	}
+	if compactSplit.Bounds.W >= comfortSplit.Bounds.W && compactSplit.Bounds.W > 2 {
+		t.Errorf("compact splitter %+v should be thinner than %+v", compactSplit.Bounds, comfortSplit.Bounds)
+	}
+	if compact.W < comfort.W && compact.H < comfort.H {
+		t.Errorf("compact %+v shrank from comfortable %+v", compact, comfort)
+	}
+	nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+	if !ok {
+		t.Fatal("compact left mode lost the sidebar")
+	}
+	if rectsOverlap(nav.Bounds, compact) {
+		t.Errorf("compact sidebar %+v overlaps pane %+v", nav.Bounds, compact)
+	}
+	config.Prefs.PaneStyle = config.PaneComfortable
+	for _, pos := range []string{config.TabBarLeft, config.TabBarRight, config.TabBarTop, config.TabBarBottom} {
+		config.Prefs.TabBarPosition = pos
+		config.Prefs.PaneStyle = config.PaneCompact
+		tt.Frame()
+		if a.tab() == nil || a.tab().Focus == nil {
+			t.Fatalf("%s compact: lost the pane", pos)
+		}
+		config.Prefs.PaneStyle = config.PaneComfortable
+		tt.Frame()
+		if a.tab().Focus.bounds.W == 0 {
+			t.Fatalf("%s comfortable: empty pane bounds", pos)
+		}
+	}
+}
+
+func TestCmdBDoesNotSpawnTopTabs(t *testing.T) {
+	_, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	tt.Frame()
+	if n := countTabs(tt); n != 0 {
+		t.Fatal("default left mode has a tab strip")
+	}
+	mods := ui.Ctrl | ui.Shift
+	if runtime.GOOS == "darwin" {
+		mods = ui.Cmd
+	}
+	tt.Key(mods, ui.KeyB)
+	tt.Frame()
+	if !config.Prefs.SidebarCollapsed {
+		t.Fatal("Cmd+B did not collapse the sidebar")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); ok {
+		t.Fatal("collapsed sidebar still in the tree")
+	}
+	if n := countTabs(tt); n != 0 {
+		t.Fatal("collapsing the sidebar spawned a tab strip")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar"); ok {
+		t.Fatal("collapsing the sidebar spawned a top bar")
+	}
+	if _, ok := tt.Find("Toggle Sidebar"); !ok {
+		t.Fatal("collapsed chrome lost the sidebar toggle")
+	}
+	tt.Key(mods, ui.KeyB)
+	tt.Frame()
+	if config.Prefs.SidebarCollapsed {
+		t.Fatal("Cmd+B did not expand the sidebar")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); !ok {
+		t.Fatal("expanded sidebar missing")
+	}
+	if n := countTabs(tt); n != 0 {
+		t.Fatal("expanding the sidebar spawned a tab strip")
+	}
+}
+
+func TestSidebarProcessTiles(t *testing.T) {
+	a, tt := newTestApp(t)
+	p := a.tab().Focus
+	p.info.Program, p.info.Idle, p.info.Shell = "vim", false, "zsh"
+	a.split(false)
+	a.tabs[0].Name = "work"
+	tt.Frame()
+	if _, ok := tt.Find("Sessions"); !ok {
+		t.Fatal("sidebar missing while drawing tiles")
+	}
+	tree := a.sessionTree()
+	if !tree[0].Expanded || len(tree[0].Panes) != 2 {
+		t.Fatalf("expected stacked panes, got %+v", tree[0])
+	}
+	if paneProgram(p).TileBg != programs.Of("vim").TileBg {
+		t.Fatalf("session tile not process-aware: %+v", paneProgram(p))
+	}
+	if n := countTabs(tt); n != 0 {
+		t.Fatal("process tiles appeared on a duplicate tab strip")
+	}
+}
+
+func rectsOverlap(a, b ui.Rect) bool {
+	return a.W > 0 && b.W > 0 && a.H > 0 && b.H > 0 &&
+		a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H
+}
+
+func hostButton(tt *ui.Tester) (ui.AccessInfo, bool) {
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleButton && strings.HasPrefix(a.Name, "Host ") {
+			return a, true
+		}
+	}
+	return ui.AccessInfo{}, false
+}
+
+func assertHostButton(t *testing.T, tt *ui.Tester, popoverOpen bool) {
+	t.Helper()
+	if _, ok := hostButton(tt); !ok {
+		t.Errorf("missing compact host button; texts %q", tt.Texts())
+	}
+	if popoverOpen {
+		return
+	}
+	for _, text := range tt.Texts() {
+		switch text {
+		case "This Mac", "This PC", "This computer", "Chip", "Memory":
+			t.Errorf("host-info popover is open without a click: %q", text)
+		}
+	}
+}
+
+func TestHostCompactButton(t *testing.T) {
+	a, tt := newTestApp(t)
+	a.hello.Host = session.HostInfo{
+		Name:  "testhost",
+		Model: "MacBook Pro",
+		Chip:  "Apple M4",
+		OS:    "macOS",
+		User:  "johnny",
+	}
+	a.hello.PID = 42
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	tt.Frame()
+	btn, ok := hostButton(tt)
+	if !ok {
+		t.Fatalf("no host button; texts %q", tt.Texts())
+	}
+	if btn.Name != "Host testhost" {
+		t.Fatalf("host button %q", btn.Name)
+	}
+	if tt.HasText("MacBook Pro") {
+		t.Fatal("large host model text still in the chrome")
+	}
+	nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+	if !ok {
+		t.Fatal("no sidebar")
+	}
+	if btn.Bounds.Y < nav.Bounds.Y+nav.Bounds.H-48 {
+		t.Errorf("host button not at the sidebar bottom: btn=%+v nav=%+v", btn.Bounds, nav.Bounds)
+	}
+	if btn.Bounds.X > nav.Bounds.X+40 {
+		t.Errorf("host button not at the sidebar left: btn=%+v nav=%+v", btn.Bounds, nav.Bounds)
+	}
+	cmd, ok := tt.Find("Command Palette")
+	if !ok {
+		t.Fatal("⌘ missing from the sidebar footer")
+	}
+	if abs(cmd.Y-btn.Bounds.Y) > 16 {
+		t.Errorf("⌘ should sit beside the host icon: cmd=%+v host=%+v", cmd, btn.Bounds)
+	}
+	if _, hasBar := tt.AccessByRole(ui.RoleBanner, "Title Bar"); hasBar {
+		t.Fatal("left mode drew a top bar over the terminal")
+	}
+
+	if err := tt.Click("Host testhost"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("MacBook Pro") || !tt.HasText("Apple M4") || !tt.HasText(thisMachine()) {
+		t.Fatalf("popover missing host info; texts %q", tt.Texts())
+	}
+	panel, ok := tt.Find("MacBook Pro")
+	if !ok {
+		t.Fatal("no model row")
+	}
+	if panel.Y+panel.H > btn.Bounds.Y+4 {
+		t.Errorf("sidebar popover should open upward: panel=%+v btn=%+v", panel, btn.Bounds)
+	}
+
+	a.hostOpen = false
+	config.Prefs.TabBarPosition = config.TabBarTop
+	tt.Frame()
+	btn, ok = hostButton(tt)
+	if !ok {
+		t.Fatal("top mode missing compact host button")
+	}
+	if tt.HasText("MacBook Pro") {
+		t.Fatal("top mode still shows the large host text block")
+	}
+	if btn.Bounds.Y > 50 {
+		t.Errorf("top-mode host button should sit in the title bar, y=%v", btn.Bounds.Y)
+	}
+	if err := tt.Click("Host testhost"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("MacBook Pro") {
+		t.Fatalf("top-mode popover did not open; texts %q", tt.Texts())
 	}
 }
 

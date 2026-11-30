@@ -54,6 +54,8 @@ func newTestApp(t *testing.T) (*App, *ui.Tester) {
 	t.Cleanup(func() { config.Prefs = prevPrefs })
 	config.Prefs.SidebarCollapsed = false
 	config.Prefs.SidebarWidth = 0
+	config.Prefs.TabBarPosition = ""
+	config.Prefs.PaneStyle = ""
 	go session.Serve()
 	var client *session.Client
 	for range 100 {
@@ -274,6 +276,7 @@ func TestLabels(t *testing.T) {
 // must not hide it.
 func TestCloseButtons(t *testing.T) {
 	a, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarTop
 	first := a.tabs[0]
 	a.newTab(os.TempDir())
 	tt.Frame()

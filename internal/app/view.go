@@ -8,14 +8,15 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/johnny0x38e/gosthy/internal/config"
 	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
 const (
-	gap       = 8  // between panes, and around them
-	titleH    = 44 // the title bar
-	cardR     = 12 // the panes' corners
+	gap       = 8  // between panes, and around them, in comfortable style
+	titleH    = 44 // the title bar and the sidebar's top chrome
+	cardR     = 12 // the panes' corners in comfortable style
 	headerH   = 33 // the panes' headers
 	activeFor = 1500 * time.Millisecond
 )
@@ -27,16 +28,15 @@ func (a *App) view(c *ui.Context) {
 	a.focusedWin = a.win == nil || a.win.IsFocused()
 	c.Root().Background(k.BgBottom)
 	ui.Column(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { theme.PaintBackground(p, r, k) }).Children(func() {
-		a.titleBar(c, k)
-		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			a.sidebar(c, k)
-			ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(0, gap, gap, gap).Children(func() {
-				if t := a.tab(); t != nil {
-					a.tabContent(c, k, t)
-				}
-			})
-		})
+		a.layout(c, k)
 	})
+	if ownControls && a.sidebarVisible() && config.Prefs.TabBar() == config.TabBarLeft {
+		ui.Overlay(c, func() {
+			ui.Row(c).Absolute().Top(0).Left(0).Right(0).Height(titleH).
+				Padding(0, 10, 0, 0).Justify(ui.End).AlignItems(ui.Center).PassThrough().
+				Children(func() { a.windowControls(c, k) })
+		})
+	}
 	if a.err != "" {
 		a.errorBanner(c, k)
 	}
@@ -60,52 +60,130 @@ func (a *App) view(c *ui.Context) {
 // Windows, whose own would look like none of the rest of it.
 var ownControls = runtime.GOOS == "windows"
 
-// titleBar draws the title bar under the window's controls: the sidebar
-// toggle, this machine, the tabs, and the command palette and new-tab
-// buttons.
-func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
-	bar := c.TitleBar()
-	left := bar.Left
-	if left == 0 {
-		left = 12 // in full screen, or beside no controls
-	} else {
-		left += 14
+func (a *App) sidebarVisible() bool {
+	return config.Prefs.VerticalTabs() && !config.Prefs.SidebarCollapsed
+}
+
+func compactPanes() bool { return config.Prefs.Density() == config.PaneCompact }
+
+func splitGap() float32 {
+	if compactPanes() {
+		return 1
 	}
+	return gap
+}
+
+func paneRadius() float32 {
+	if compactPanes() {
+		return 0
+	}
+	return cardR
+}
+
+func paneInset() float32 {
+	if compactPanes() {
+		return 0
+	}
+	return gap
+}
+
+// chromeLeft is the padding that clears macOS traffic lights, or a small
+// inset when the window has none (full screen, tests, Linux).
+func chromeLeft(bar ui.TitleBar) float32 {
+	if bar.Left == 0 {
+		return 12
+	}
+	return bar.Left + 14
+}
+
+// layout chooses one of the mutually exclusive chrome paths: a left or
+// right session sidebar, or a horizontal tab strip at the top or bottom.
+func (a *App) layout(c *ui.Context, k *theme.Colors) {
+	switch config.Prefs.TabBar() {
+	case config.TabBarTop:
+		a.titleBar(c, k, true)
+		a.workspace(c, k)
+	case config.TabBarBottom:
+		a.titleBar(c, k, false)
+		a.workspace(c, k)
+		a.bottomTabs(c, k)
+	default:
+		a.splitLayout(c, k)
+	}
+}
+
+func (a *App) splitLayout(c *ui.Context, k *theme.Colors) {
+	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+		if config.Prefs.TabBar() == config.TabBarRight {
+			a.workspace(c, k)
+			if a.sidebarVisible() {
+				a.sidebar(c, k)
+			} else {
+				a.collapsedRail(c, k)
+			}
+		} else if a.sidebarVisible() {
+			a.sidebar(c, k)
+			a.workspace(c, k)
+		} else {
+			a.collapsedRail(c, k)
+			a.workspace(c, k)
+		}
+	})
+}
+
+func (a *App) workspace(c *ui.Context, k *theme.Colors) {
+	inset := paneInset()
+	top := inset
+	// Right mode: traffic lights stay on the left, over the terminal.
+	if config.Prefs.TabBar() == config.TabBarRight {
+		if b := c.TitleBar().Bottom; b > 0 {
+			top = max(inset, b+8)
+		}
+	}
+	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label("Terminal")
+	if top > 0 || inset > 0 {
+		col.Padding(top, inset, inset, inset)
+	}
+	col.Children(func() {
+		if t := a.tab(); t != nil {
+			a.tabContent(c, k, t)
+		}
+	})
+}
+
+func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
+	ui.Row(c).Height(titleH).Padding(0, 10).Gap(8).AlignItems(ui.Center).DragWindow().Children(func() {
+		a.tabStrip(c, k)
+		ui.Spacer(c)
+	})
+}
+
+// titleBar draws the window chrome under the system controls. includeTabs
+// puts the horizontal tab strip in this row (top mode). Left/right never
+// pass true: sessions live in the sidebar instead.
+func (a *App) titleBar(c *ui.Context, k *theme.Colors, includeTabs bool) {
+	bar := c.TitleBar()
 	ui.Row(c).
 		Height(titleH).
-		Padding(0, max(bar.Right, 10), 0, left).
+		Padding(0, max(bar.Right, 10), 0, chromeLeft(bar)).
 		Gap(14).
 		AlignItems(ui.Center).
 		DragWindow().
+		Role(ui.RoleBanner).
+		Label("Title Bar").
 		Children(func() {
-			if iconButton(
-				c,
-				k,
-				"panel-left",
-				"Toggle Sidebar",
-				30,
-				17,
-			).Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar)).
-				Clicked() {
-				a.toggleSidebar()
+			a.hostButton(c, k, false)
+			if includeTabs {
+				a.tabStrip(c, k)
+			} else if t := a.renaming; t != nil && !a.sidebarVisible() {
+				name, _ := t.label()
+				a.renameField(c, t, name)
 			}
-			a.hostChip(c, k)
-			a.tabStrip(c, k)
 			// The title bar between the tabs and the buttons, which drags the
 			// window, and a double click on which zooms it.
 			ui.Spacer(c).MinWidth(titleFree - 14)
 			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-				if iconButton(
-					c,
-					k,
-					"command",
-					"Command Palette",
-					30,
-					17,
-				).Tooltip(tip("Command Palette", &cmdPalette)).
-					Clicked() {
-					a.openPalette()
-				}
+				a.paletteButton(c, k, 30, 17)
 				if iconButton(c, k, "plus", "New Tab", 30, 19).Tooltip(tip("New Tab", &cmdNewTab)).Clicked() {
 					a.newTab(a.currentDir())
 				}
@@ -203,6 +281,14 @@ func iconButton(c *ui.Context, k *theme.Colors, name, label string, size, iconSi
 	return b
 }
 
+func (a *App) paletteButton(c *ui.Context, k *theme.Colors, size, iconSize float32) {
+	if iconButton(c, k, "command", "Command Palette", size, iconSize).
+		Tooltip(tip("Command Palette", &cmdPalette)).
+		Clicked() {
+		a.openPalette()
+	}
+}
+
 // tabContent lays out the panes of a tab, or the one zoomed.
 func (a *App) tabContent(c *ui.Context, k *theme.Colors, t *Tab) {
 	if t.Zoom != nil {
@@ -225,6 +311,8 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node) ui.Element {
 	}
 	box.MinWidth(0).MinHeight(0).AlignItems(ui.Stretch)
 	bounds := box.Bounds()
+	g := splitGap()
+	compact := compactPanes()
 	// The tree may change as its panes build, as a split: build the
 	// children it has now.
 	first, second, ratio := n.A, n.B, n.Ratio
@@ -232,15 +320,18 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node) ui.Element {
 		a.node(c, k, t, first).Grow(ratio).Basis(0).MinWidth(0).MinHeight(0)
 		div := ui.Box(c.Key("divider")).Role(ui.RoleSplitter).Label("Divider")
 		if n.Vertical {
-			div.Height(gap).Cursor(ui.CursorResizeRow)
+			div.Height(g).Cursor(ui.CursorResizeRow)
 		} else {
-			div.Width(gap).Cursor(ui.CursorResizeColumn)
+			div.Width(g).Cursor(ui.CursorResizeColumn)
+		}
+		if compact {
+			div.Background(k.TabSep)
 		}
 		if dx, dy, ok := div.Dragged(); ok {
-			total := bounds.W - gap
+			total := bounds.W - g
 			d := dx
 			if n.Vertical {
-				total, d = bounds.H-gap, dy
+				total, d = bounds.H-g, dy
 			}
 			if total > 0 {
 				n.Ratio = min(max(n.Ratio+d/total, 0.08), 0.92)
@@ -251,7 +342,7 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node) ui.Element {
 			n.Ratio = 0.5
 			a.changed()
 		}
-		if div.Hovered() || div.Dragging() || div.Pressed() {
+		if !compact && (div.Hovered() || div.Dragging() || div.Pressed()) {
 			div.Draw(func(p *ui.Painter, r ui.Rect) {
 				if n.Vertical {
 					p.Fill(ui.Rect{X: r.X + r.W/2 - 18, Y: r.Y + r.H/2 - 1.5, W: 36, H: 3}, k.IconMuted.Alpha(0.6), 1.5)
@@ -268,19 +359,30 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node) ui.Element {
 // paneCard draws a pane: a card with a header over its terminal.
 func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane) ui.Element {
 	focused := t.Focus == p
-	card := ui.Column(c.Key(p.ID)).Radius(cardR).Clip().MinWidth(0).MinHeight(0)
+	compact := compactPanes()
+	card := ui.Column(c.Key(p.ID)).Radius(paneRadius()).Clip().MinWidth(0).MinHeight(0)
 	bg, border, shadow := k.Card, k.CardBorder, k.Shadow
 	if focused {
 		bg, border, shadow = k.CardFocused, k.CardBorderFocused, k.ShadowFocused
 	}
-	card.Background(bg).Border(1, border).
-		Shadow(0, 1, 2, 0, shadow).
-		Shadow(0, 6, 22, -2, shadow)
+	card.Background(bg)
+	if compact {
+		if focused {
+			card.Border(1, border)
+		}
+	} else {
+		card.Border(1, border).
+			Shadow(0, 1, 2, 0, shadow).
+			Shadow(0, 6, 22, -2, shadow)
+	}
 	card.Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond})
 	hovered := card.Hovered()
 	card.Children(func() {
 		a.paneHeader(c, k, t, p, focused, hovered)
-		body := ui.Box(c).Grow(1).MinHeight(0).Padding(0, 5, 6, 5)
+		body := ui.Box(c).Grow(1).MinHeight(0)
+		if !compact {
+			body.Padding(0, 5, 6, 5)
+		}
 		body.Children(func() {
 			if p.term == nil {
 				return

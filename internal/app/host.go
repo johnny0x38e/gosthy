@@ -13,17 +13,15 @@ import (
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
-// hostChip shows this machine; a click shows more of it, and of the
-// session server. Gosthy is local-only, so this is never a remote host.
-func (a *App) hostChip(c *ui.Context, k *theme.Colors) {
+func (a *App) hostInfo() (name, model, glyph string) {
 	h := a.hello.Host
-	name, model := h.Name, h.Model
+	name, model = h.Name, h.Model
 	if name == "" {
 		n, err := os.Hostname()
 		ignore(err)
 		name = strings.TrimSuffix(n, ".local")
 	}
-	glyph := "mac-studio"
+	glyph = "mac-studio"
 	switch {
 	case strings.Contains(model, "MacBook"), h.Portable:
 		glyph = "laptop"
@@ -32,23 +30,26 @@ func (a *App) hostChip(c *ui.Context, k *theme.Colors) {
 	case model == "Linux":
 		glyph = "server"
 	}
-	chip := ui.Row(c).Gap(9).Padding(3, 8, 3, 6).Radius(9).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-		Role(ui.RoleButton).Label("Host " + name).MaxWidth(190).Shrink(0)
-	if chip.Hovered() || a.hostOpen {
-		chip.Background(k.Hover)
-	}
-	if chip.Clicked() {
+	return name, model, glyph
+}
+
+// hostButton is a compact icon that opens the host and session-server
+// popover. The large name/model chip is gone: Gosthy is local-only, so
+// that text only cluttered the chrome. above attaches the panel over the
+// button, for the sidebar's bottom-left corner.
+func (a *App) hostButton(c *ui.Context, k *theme.Colors, above bool) {
+	name, _, glyph := a.hostInfo()
+	b := iconButton(c, k, glyph, "Host "+name, 26, 16).Tooltip("Session server")
+	if b.Clicked() {
 		a.hostOpen = !a.hostOpen
 	}
-	chip.Children(func() {
-		ui.Icon(c, programs.Icon(glyph)).Size(19, 19).TextColor(k.TextMuted)
-		ui.Column(c).MinWidth(0).Children(func() {
-			ui.Text(c, name).FontSize(13.5).FontWeight(700).TextColor(k.Text.Alpha(0.85)).SingleLine().Ellipsis("…")
-			ui.Text(c, model).FontSize(11.5).TextColor(k.TextFaint).SingleLine().Ellipsis("…")
-		})
-	})
-	ui.PopoverBase(c, chip, &a.hostOpen, func(panel ui.Element) {
-		panel.Margin(8, 0, 0, 0).Width(300).Padding(14).Radius(14).Background(k.Panel).Border(1, k.PanelBorder).
+	ui.PopoverBase(c, b, &a.hostOpen, func(panel ui.Element) {
+		if above {
+			panel.AttachTo(b, ui.AnchorTopStart, ui.AnchorBottomStart).Margin(0, 0, 8, 0)
+		} else {
+			panel.Margin(8, 0, 0, 0)
+		}
+		panel.Width(300).Padding(14).Radius(14).Background(k.Panel).Border(1, k.PanelBorder).
 			Shadow(0, 12, 32, 0, k.ShadowFocused).Gap(12)
 		a.hostPanel(c, k, name, glyph)
 	})
