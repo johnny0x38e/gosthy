@@ -14,10 +14,18 @@ import (
 )
 
 const (
-	gap     = 8  // between panes, and around them, in comfortable style
-	titleH  = 52 // title bar, sidebar top chrome, compact top pane header
-	cardR   = 12 // the panes' corners in comfortable style
-	headerH = 33 // nested pane headers (not on the window's top edge)
+	gap    = 8  // between panes, and around them, in comfortable style
+	titleH = 52 // title bar, sidebar top chrome, compact top pane header
+	cardR  = 12 // the panes' corners in comfortable style
+
+	// tightScrollbarThumbW and tightScrollbarTrackW are the terminal and
+	// session-list scrollbars, in DIPs: a 5 DIP thumb in a 5.4 DIP track,
+	// 0.2 DIP from the view's right edge. mygo defaults to a 6 DIP thumb
+	// in a 12 DIP track (3 DIP inset).
+	tightScrollbarThumbW  float32 = 5
+	tightScrollbarTrackW  float32 = 5.4
+	terminalExtraRightPad         = 2
+	headerH                       = 33 // nested pane headers (not on the window's top edge)
 	// macOS close/min/zoom. TrafficLightPosition is the top-left of the
 	// NSButton *frame* (mygo darwin layoutTrafficLights setFrameOrigin).
 	// AppKit's NSWindowCloseButton is 14×16pt; the 12pt colored disc is
@@ -205,7 +213,12 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 	inset := paneInset()
 	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label("Terminal")
 	if inset > 0 {
-		col.Padding(inset)
+		left := inset
+		if config.Prefs.TabBar() == config.TabBarLeft {
+			// Keep the inset moving with the sidebar as it slides closed.
+			left -= (inset - 2) * (a.sidebarSlotW / sidebarWidth())
+		}
+		col.Padding(inset, inset, inset, left)
 	}
 	col.Children(func() {
 		if t := a.tab(); t != nil {
@@ -446,6 +459,24 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead 
 	return box
 }
 
+// tightScrollbarStyle is a 5 DIP thumb in a 5.4 DIP track, 0.2 DIP from
+// the container's right edge. mygo Resolve keeps these float32 values
+// (it only clamps ThumbWidth to TrackWidth) and thumbRect centers the
+// thumb, so the inset is (5.4-5)/2 = 0.2. Drag-grow does not apply
+// (ThumbWidth+2 > TrackWidth); hover only changes color.
+func tightScrollbarStyle() ui.ScrollbarStyle {
+	return ui.ScrollbarStyle{ThumbWidth: tightScrollbarThumbW, TrackWidth: tightScrollbarTrackW}
+}
+
+// tightScrollbarTheme is the window theme with tightScrollbarStyle, so
+// terminal.View's Resolve(p.Theme()) picks it up.
+func tightScrollbarTheme(c *ui.Context) *ui.Theme {
+	t := *c.Theme()
+	t.ScrollbarStyle.ThumbWidth = tightScrollbarThumbW
+	t.ScrollbarStyle.TrackWidth = tightScrollbarTrackW
+	return &t
+}
+
 // paneCard draws a pane: a card with a header over its terminal.
 func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, lead bool) ui.Element {
 	focused := t.Focus == p
@@ -480,18 +511,27 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 			if p.term == nil {
 				return
 			}
-			tv := terminal.View(c, p.term).Fill()
-			if a.focusReq == p && a.tab() == t {
-				tv.Focus()
-				a.focusReq = nil
+			rightMargin := float32(0)
+			if !compact {
+				// Extend the terminal and its scrollbar into 3 DIP of the body's right padding.
+				rightMargin = -3
 			}
-			if tv.Focused() && t.Focus != p {
-				t.setFocus(p)
-				a.changed()
-			}
-			if tv.Focused() {
-				p.attention = false
-			}
+			// MyGo pads both sides of the grid. Offset the extra left padding to keep column one in place.
+			ui.Themed(c, tightScrollbarTheme(c)).FillHeight().AlignSelf(ui.Stretch).Background(ui.Transparent).
+				Margin(0, rightMargin, 0, -terminalExtraRightPad).Children(func() {
+				tv := terminal.View(c, p.term).Fill()
+				if a.focusReq == p && a.tab() == t {
+					tv.Focus()
+					a.focusReq = nil
+				}
+				if tv.Focused() && t.Focus != p {
+					t.setFocus(p)
+					a.changed()
+				}
+				if tv.Focused() {
+					p.attention = false
+				}
+			})
 		})
 	})
 	p.bounds = card.Bounds()

@@ -202,9 +202,11 @@ func (a *App) newPane(dir string, cols, rows int) *Pane {
 
 // attach makes the pane's terminal, attached to its session.
 func (a *App) attach(p *Pane, cols, rows int) {
+	padding := terminal.Padding{X: 6 + terminalExtraRightPad, Y: 4}
 	if p.SID == "" {
 		term, err := terminal.New(terminal.Options{
 			Conn:          nopConn{},
+			Padding:       padding,
 			Transparent:   true,
 			NoExitMessage: true,
 			Font:          theme.TermFont,
@@ -231,6 +233,7 @@ func (a *App) attach(p *Pane, cols, rows int) {
 	}
 	term, err := terminal.New(terminal.Options{
 		Conn:          p.stream,
+		Padding:       padding,
 		Font:          theme.TermFont,
 		Theme:         theme.LightTerm,
 		DarkTheme:     theme.DarkTerm,
