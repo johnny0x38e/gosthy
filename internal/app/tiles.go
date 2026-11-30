@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	tileW     = 21
+	tileW     = 18
 	tileH     = 16
 	tileStep  = 5 // how far each tile behind peeks out
 	paneTileW = 16

@@ -15,22 +15,31 @@ import (
 
 const (
 	gap     = 8  // between panes, and around them, in comfortable style
-	titleH  = 44 // title bar and the sidebar's top chrome
+	titleH  = 52 // title bar, sidebar top chrome, compact top pane header
 	cardR   = 12 // the panes' corners in comfortable style
 	headerH = 33 // nested pane headers (not on the window's top edge)
-	// macOS close/min/zoom diameter. TrafficLightPosition is the top-left
-	// of the close button; Y = (titleH - trafficLightSize) / 2 centers
-	// them on the same line as AlignItems(Center) chrome of height titleH.
+	// macOS close/min/zoom. TrafficLightPosition is the top-left of the
+	// close-button frame (mygo darwin layoutTrafficLights). A 12px visual
+	// dot whose top is at Y is centered at Y + trafficLightSize/2.
 	trafficLightSize = 12
 	trafficLightX    = 16
-	chromeBtn        = 26 // hit box of sidebar, footer, and pane-header icons
+	chromeBtn        = 24 // hover pill of sidebar, footer, and pane-header icons
 	chromeIcon       = 15 // lucide glyph inside chromeBtn
 	activeFor        = 1500 * time.Millisecond
 )
 
+// chromeCenterY is the shared visual centerline of the traffic lights,
+// the sidebar top-row buttons, and every top pane header.
+func chromeCenterY() float32 { return float32(titleH) / 2 }
+
+// trafficLightY is TrafficLightPosition.Y: the top of the close button,
+// so the 12px dots sit on chromeCenterY.
+func trafficLightY() int { return int(chromeCenterY() - float32(trafficLightSize)/2) }
+
 // paneChromeH is the height of a pane header. Top panes in left/right
-// mode are sized so topInset + height/2 equals the traffic-light
-// centerline (titleH/2), matching the sidebar's AlignItems(Center) row.
+// mode satisfy topInset + height/2 == chromeCenterY, so Comfortable's
+// 8px card inset still shares the traffic-light line. A 24px hover pill
+// in the Comfortable 36px header has 6px clearance above and below.
 func paneChromeH(atTop bool) float32 {
 	if atTop && config.Prefs.VerticalTabs() {
 		return titleH - 2*workspaceTopPad()
@@ -108,11 +117,25 @@ func paneInset() float32 {
 	return gap
 }
 
-// sidebarPad is the horizontal inset of the session list, heading, and
-// footer. It matches TrafficLightPosition.X so those left edges share a
-// vertical guide with the macOS close button, and the same inset on the
-// right keeps the sidebar balanced.
-func sidebarPad() float32 { return trafficLightX }
+// sidebarPadWindow is the inset toward the window edge (traffic-light X
+// on the left sidebar). sidebarPadTerminal is the inset toward the
+// terminal card, matching the comfortable 8px pane inset.
+func sidebarPadWindow() float32   { return trafficLightX }
+func sidebarPadTerminal() float32 { return gap }
+
+func sidebarPadLeft() float32 {
+	if config.Prefs.TabBar() == config.TabBarRight {
+		return sidebarPadTerminal()
+	}
+	return sidebarPadWindow()
+}
+
+func sidebarPadRight() float32 {
+	if config.Prefs.TabBar() == config.TabBarRight {
+		return sidebarPadWindow()
+	}
+	return sidebarPadTerminal()
+}
 
 // chromeLeft is the padding that clears macOS traffic lights, or a small
 // inset when the window has none (full screen, tests, Linux).

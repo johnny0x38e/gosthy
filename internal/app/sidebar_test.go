@@ -720,9 +720,6 @@ func TestPaneHeaderWindowDrag(t *testing.T) {
 
 func TestSidebarSessionCardPadding(t *testing.T) {
 	_, tt := newTestApp(t)
-	if sidebarPad() != trafficLightX {
-		t.Fatalf("sidebarPad=%v, want trafficLightX=%v", sidebarPad(), trafficLightX)
-	}
 	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
 		config.Prefs.TabBarPosition = pos
 		config.Prefs.SidebarCollapsed = false
@@ -738,30 +735,51 @@ func TestSidebarSessionCardPadding(t *testing.T) {
 		}
 		left := card.Bounds.X - nav.Bounds.X
 		right := nav.Bounds.X + nav.Bounds.W - (card.Bounds.X + card.Bounds.W)
-		if abs(left-trafficLightX) > 2 {
-			t.Errorf("%s: session card left inset %v should match traffic lights at %v: card=%+v nav=%+v",
-				pos, left, trafficLightX, card.Bounds, nav.Bounds)
+		wantLeft, wantRight := sidebarPadLeft(), sidebarPadRight()
+		if abs(left-wantLeft) > 2 {
+			t.Errorf("%s: session card left inset %v, want %v (window/terminal pads): card=%+v nav=%+v",
+				pos, left, wantLeft, card.Bounds, nav.Bounds)
 		}
-		if abs(right-trafficLightX) > 2 {
-			t.Errorf("%s: session card right inset %v should match the traffic-light inset %v: card=%+v nav=%+v",
-				pos, right, trafficLightX, card.Bounds, nav.Bounds)
+		if abs(right-wantRight) > 2 {
+			t.Errorf("%s: session card right inset %v, want %v: card=%+v nav=%+v",
+				pos, right, wantRight, card.Bounds, nav.Bounds)
 		}
 		heading, ok := tt.AccessByRole(ui.RoleHeading, "Sessions")
 		if !ok {
 			t.Fatalf("%s: no Sessions heading", pos)
 		}
-		if abs((heading.Bounds.X-nav.Bounds.X)-trafficLightX) > 2 {
-			t.Errorf("%s: Sessions heading left inset %v should match traffic lights at %v",
-				pos, heading.Bounds.X-nav.Bounds.X, trafficLightX)
+		if abs((heading.Bounds.X-nav.Bounds.X)-wantLeft) > 2 {
+			t.Errorf("%s: Sessions heading left inset %v, want %v",
+				pos, heading.Bounds.X-nav.Bounds.X, wantLeft)
 		}
 		host, ok := hostButton(tt)
 		if !ok {
 			t.Fatalf("%s: no host button", pos)
 		}
-		if abs((host.Bounds.X-nav.Bounds.X)-trafficLightX) > 2 {
-			t.Errorf("%s: footer host left inset %v should match traffic lights at %v",
-				pos, host.Bounds.X-nav.Bounds.X, trafficLightX)
+		if abs((host.Bounds.X-nav.Bounds.X)-wantLeft) > 2 {
+			t.Errorf("%s: footer host left inset %v, want %v",
+				pos, host.Bounds.X-nav.Bounds.X, wantLeft)
 		}
+	}
+}
+
+func TestSidebarSessionPill(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = false
+	tt.Frame()
+	pill, ok := sessionRow(tt)
+	if !ok {
+		t.Fatal("no session pill")
+	}
+	if pill.Bounds.H < 30 || pill.Bounds.H > 36 {
+		t.Errorf("session pill height %v, want a compact single line ~32px: %+v", pill.Bounds.H, pill.Bounds)
+	}
+	if _, ok := tt.Find("Expand Panes"); ok {
+		t.Error("single-pane session reserved a chevron slot")
+	}
+	if line := sessionLine(a.tab()); line != "" && !tt.HasText(line) {
+		t.Errorf("missing inline session label %q in %q", line, tt.Texts())
 	}
 }
 
@@ -897,14 +915,24 @@ func TestPaneChromeCenterlineFormula(t *testing.T) {
 		t.Fatalf("comfortable top inset=%v, want %v", workspaceTopPad(), gap)
 	}
 	h := paneChromeH(true)
-	line := float32(titleH) / 2
+	line := chromeCenterY()
 	if d := abs(workspaceTopPad() + h/2 - line); d > 0.5 {
 		t.Errorf("topInset(%v)+header(%v)/2=%v, want traffic-light center %v",
 			workspaceTopPad(), h, workspaceTopPad()+h/2, line)
 	}
+	if h < chromeBtn+10 {
+		t.Errorf("comfortable header %v is too tight for a %v hover pill", h, chromeBtn)
+	}
+	if trafficLightY() != int(line-float32(trafficLightSize)/2) {
+		t.Errorf("TrafficLightPosition.Y=%v, want %v (top of 12px dots on center %v)",
+			trafficLightY(), int(line-float32(trafficLightSize)/2), line)
+	}
 	config.Prefs.PaneStyle = config.PaneCompact
 	if workspaceTopPad() != 0 || paneChromeH(true) != titleH {
 		t.Errorf("compact top=%v header=%v, want 0 / %v", workspaceTopPad(), paneChromeH(true), titleH)
+	}
+	if d := abs(paneChromeH(true)/2 - line); d > 0.5 {
+		t.Errorf("compact header center %v off chromeCenterY %v", paneChromeH(true)/2, line)
 	}
 }
 
@@ -916,10 +944,10 @@ func TestTopChromeCenterline(t *testing.T) {
 	tt.SetTitleBar(ui.TitleBar{
 		Height: titleH,
 		Left:   trafficLightX + 54,
-		Bottom: (titleH + trafficLightSize) / 2,
+		Bottom: float32(trafficLightY() + trafficLightSize),
 	})
 	const slack float32 = 2
-	line := float32(titleH) / 2
+	line := chromeCenterY()
 	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
 		for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
 			for _, collapsed := range []bool{false, true} {
