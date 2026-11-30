@@ -315,9 +315,29 @@ func tip(label string, cmd *command) string {
 	return label + "  " + cmd.Keys
 }
 
+// chromeIconSize is the drawn size of a lucide glyph in a chromeBtn hit
+// box. A shared 15pt box is the boxed split/panel icons (18×18 ink).
+// Landscape laptop/mac-studio sit in a shorter band; ⌘ and the zoom
+// arrows reach the viewBox corners and read large; lucide's × only
+// spans 12pt and reads thin.
+func chromeIconSize(name string) float32 {
+	switch name {
+	case "command":
+		return chromeIcon - 2
+	case "maximize-2", "minimize-2":
+		return chromeIcon - 1
+	case "laptop", "mac-studio":
+		return chromeIcon + 1
+	case "x":
+		return chromeIcon + 5
+	default:
+		return chromeIcon
+	}
+}
+
 // chromeButton is an iconButton at the shared chrome hit-box and glyph size.
 func chromeButton(c *ui.Context, k *theme.Colors, name, label string) ui.Element {
-	return iconButton(c, k, name, label, chromeBtn, chromeIcon)
+	return iconButton(c, k, name, label, chromeBtn, chromeIconSize(name))
 }
 
 // iconButton is a borderless button of an icon, with a face on hover;
