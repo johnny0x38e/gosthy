@@ -73,7 +73,12 @@ func TestSettingsJSONRoundTrip(t *testing.T) {
 	if err := os.MkdirAll(session.Dir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	Prefs = Settings{TabBarPosition: TabBarRight, PaneStyle: PaneComfortable, FontSize: DefaultFontSize, LineHeight: DefaultLineHeight}
+	Prefs = Settings{
+		TabBarPosition: TabBarRight,
+		PaneStyle:      PaneComfortable,
+		FontSize:       DefaultFontSize,
+		LineHeight:     DefaultLineHeight,
+	}
 	Save()
 	b, err := os.ReadFile(Path())
 	if err != nil {

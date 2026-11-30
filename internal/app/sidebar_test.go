@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"image/color"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -264,7 +265,7 @@ func TestSidebarUI(t *testing.T) {
 	if heading.Bounds.Y+2 < toggle.Y+toggle.H {
 		t.Errorf("Sessions should sit below the traffic-light row: heading=%+v toggle=%+v", heading.Bounds, toggle)
 	}
-	if card, ok := sessionRow(tt); ok && heading.Bounds.Y+heading.Bounds.H-2 > card.Bounds.Y {
+	if card, found := sessionRow(tt); found && heading.Bounds.Y+heading.Bounds.H-2 > card.Bounds.Y {
 		t.Errorf("Sessions should sit above the list: heading=%+v card=%+v", heading.Bounds, card.Bounds)
 	}
 	cmd, ok := tt.Find("Command Palette")
@@ -1024,7 +1025,10 @@ func TestChromeControlSize(t *testing.T) {
 	if !ok {
 		t.Fatal("missing host button")
 	}
-	names := []string{"Toggle Sidebar", "New Session", "Command Palette", "Split Right", "Split Down", "Zoom", "Close Pane"}
+	names := []string{
+		"Toggle Sidebar", "New Session", "Command Palette",
+		"Split Right", "Split Down", "Zoom", "Close Pane",
+	}
 	got := map[string]ui.Rect{
 		"Host": host.Bounds,
 	}
@@ -1074,5 +1078,47 @@ func TestToggleSidebarStationary(t *testing.T) {
 				t.Errorf("%s titlebar=%+v: toggle jumped from %+v to %+v", style, bar, exp, col)
 			}
 		}
+	}
+}
+
+func TestSidebarPaneChildChrome(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = false
+	a.split(false)
+	tt.Frame()
+	tt.Frame()
+	tree := a.sessionTree()
+	if len(tree) == 0 || len(tree[0].Panes) != 2 {
+		t.Fatalf("expected split panes, got %+v", tree)
+	}
+	active, idle := tree[0].Panes[0].Pane, tree[0].Panes[1].Pane
+	ar, ok := tt.Find(active.sidebarLabel())
+	if !ok {
+		t.Fatalf("missing active pane row; texts %q", tt.Texts())
+	}
+	ir, ok := tt.Find(idle.sidebarLabel())
+	if !ok {
+		t.Fatal("missing inactive pane row")
+	}
+	tt.Move(800, 400)
+	tt.Frame()
+	sample := func(r ui.Rect) color.RGBA {
+		img := tt.Image()
+		return img.RGBAAt(int(r.X+8), int(r.Y+r.H/2))
+	}
+	blueBias := func(c color.RGBA) int { return int(c.B) - int(c.R) }
+	ac, ic := sample(ar), sample(ir)
+	if d := blueBias(ac) - blueBias(ic); d > 12 {
+		t.Errorf("active pane row still has a blue selected fill: active=%v idle=%v", ac, ic)
+	}
+	tt.Move(ar.X+8, ar.Y+ar.H/2)
+	tt.Frame()
+	hovered := sample(ar)
+	if hovered == ac {
+		t.Errorf("hover did not tint the pane row: %v", hovered)
+	}
+	if blueBias(hovered)-blueBias(ic) > 12 {
+		t.Errorf("hover used a blue selected fill: hover=%v idle=%v", hovered, ic)
 	}
 }
