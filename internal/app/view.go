@@ -15,7 +15,7 @@ import (
 
 const (
 	gap     = 8  // between panes, and around them, in comfortable style
-	titleH  = 44 // title bar, sidebar top chrome, and top pane header
+	titleH  = 44 // title bar and the sidebar's top chrome
 	cardR   = 12 // the panes' corners in comfortable style
 	headerH = 33 // nested pane headers (not on the window's top edge)
 	// macOS close/min/zoom diameter. TrafficLightPosition is the top-left
@@ -29,23 +29,18 @@ const (
 )
 
 // paneChromeH is the height of a pane header. Top panes in left/right
-// mode share titleH with the sidebar header and the traffic lights so
-// every icon on that row sits on one vertical centerline.
+// mode are sized so topInset + height/2 equals the traffic-light
+// centerline (titleH/2), matching the sidebar's AlignItems(Center) row.
 func paneChromeH(atTop bool) float32 {
 	if atTop && config.Prefs.VerticalTabs() {
-		return titleH
+		return titleH - 2*workspaceTopPad()
 	}
 	return headerH
 }
 
-// workspaceTopPad is 0 in left/right mode so the inset card does not
-// drop the pane header below the sidebar and the traffic lights.
-func workspaceTopPad() float32 {
-	if config.Prefs.VerticalTabs() {
-		return 0
-	}
-	return paneInset()
-}
+// workspaceTopPad is the comfortable inset above the terminal card,
+// equal to the right and bottom insets.
+func workspaceTopPad() float32 { return paneInset() }
 
 func (a *App) view(c *ui.Context) {
 	a.services = c.Services()
@@ -165,7 +160,7 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 	inset := paneInset()
 	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label("Terminal")
 	if inset > 0 {
-		col.Padding(workspaceTopPad(), inset, inset, inset)
+		col.Padding(inset)
 	}
 	col.Children(func() {
 		if t := a.tab(); t != nil {

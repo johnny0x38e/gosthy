@@ -838,8 +838,8 @@ func TestCollapsedSidebarFillsWindow(t *testing.T) {
 	if pane.X < 6 {
 		t.Errorf("comfortable collapsed should keep a side inset: %+v", pane)
 	}
-	if pane.Y > 1 {
-		t.Errorf("comfortable collapsed pane should sit on the window top: %+v", pane)
+	if pane.Y < 6 {
+		t.Errorf("comfortable collapsed should keep a top inset: %+v", pane)
 	}
 	if pane.Y+pane.H > 620-6 {
 		t.Errorf("comfortable collapsed should keep a bottom inset: %+v", pane)
@@ -887,6 +887,26 @@ func TestCollapsedSidebarFillsWindow(t *testing.T) {
 }
 
 func midY(r ui.Rect) float32 { return r.Y + r.H/2 }
+
+func TestPaneChromeCenterlineFormula(t *testing.T) {
+	old := config.Prefs
+	t.Cleanup(func() { config.Prefs = old })
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.PaneStyle = config.PaneComfortable
+	if workspaceTopPad() != gap {
+		t.Fatalf("comfortable top inset=%v, want %v", workspaceTopPad(), gap)
+	}
+	h := paneChromeH(true)
+	line := float32(titleH) / 2
+	if d := abs(workspaceTopPad() + h/2 - line); d > 0.5 {
+		t.Errorf("topInset(%v)+header(%v)/2=%v, want traffic-light center %v",
+			workspaceTopPad(), h, workspaceTopPad()+h/2, line)
+	}
+	config.Prefs.PaneStyle = config.PaneCompact
+	if workspaceTopPad() != 0 || paneChromeH(true) != titleH {
+		t.Errorf("compact top=%v header=%v, want 0 / %v", workspaceTopPad(), paneChromeH(true), titleH)
+	}
+}
 
 func TestTopChromeCenterline(t *testing.T) {
 	a, tt := newTestApp(t)
@@ -950,8 +970,16 @@ func TestTopChromeCenterline(t *testing.T) {
 					}
 				}
 				pane := a.tab().Focus.bounds
-				if pane.Y > 1 {
-					t.Errorf("%s: pane header dropped below the window top: %+v", name, pane)
+				if style == config.PaneComfortable {
+					if pane.Y < 6 {
+						t.Errorf("%s: comfortable pane lost its top inset: %+v", name, pane)
+					}
+					if d := abs((pane.Y + paneChromeH(true)/2) - line); d > slack {
+						t.Errorf("%s: topInset+header/2=%v off traffic-light centerline %v",
+							name, pane.Y+paneChromeH(true)/2, line)
+					}
+				} else if pane.Y > 1 {
+					t.Errorf("%s: compact pane should sit flush on the window top: %+v", name, pane)
 				}
 			}
 		}
