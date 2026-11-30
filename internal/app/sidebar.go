@@ -203,14 +203,15 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 		a.sidebarSlotW = 0
 		return
 	}
-	target := float32(0)
+	open := float32(0)
 	if !config.Prefs.SidebarCollapsed {
-		target = sidebarWidth()
+		open = 1
 	}
+	full := sidebarWidth()
 	col := ui.Column(c.Key("sidebar")).MinWidth(0).MinHeight(0)
-	w := col.AnimateWith("w", target, sidebarSlide, ui.EaseOut)
+	w := full * col.AnimateWith("open", open, sidebarSlide, ui.EaseOut)
 	a.sidebarSlotW = w
-	col.Width(w).Clip()
+	col.Width(w).Shrink(0).Clip()
 	if config.Prefs.TabBar() == config.TabBarRight {
 		col.AlignItems(ui.End)
 	} else {
@@ -219,7 +220,6 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	if w < 0.5 {
 		return
 	}
-	full := sidebarWidth()
 	padBottom := paneInset()
 	if padBottom == 0 {
 		padBottom = 2
@@ -230,71 +230,69 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 			Padding(0, 0, padBottom, 0).Children(func() {
 			a.sidebarHeader(c, k)
 			listH := max(h-titleH-sidebarHeadingH-sidebarFooterH, 40)
-			ui.Scroll(c).Height(listH).Padding(0, sidebarPadRight(), 0, sidebarPadLeft()).Children(func() {
-				for i, t := range slices.Clone(a.tabs) {
-					a.sidebarSession(c, k, i, t)
-				}
-			})
+			rightPad := sidebarPadRight()
+			var thumbInset float32
+			if config.Prefs.TabBar() == config.TabBarLeft {
+				thumbInset = 2
+				rightPad += thumbInset + 1
+			}
+			ui.Scroll(c).Height(listH).
+				Padding(0, rightPad, 0, sidebarPadLeft()).
+				ScrollbarInsets(0, thumbInset, 0, 0).
+				ScrollbarStyle(tightScrollbarStyle()).
+				Children(func() {
+					for i, t := range slices.Clone(a.tabs) {
+						a.sidebarSession(c, k, i, t)
+					}
+				})
 			a.sidebarFooter(c, k)
 		})
 	})
 	if !config.Prefs.SidebarCollapsed && abs(w-full) < 1 {
-		a.sidebarSplit(c, k, col.Bounds())
+		a.sidebarSplit(c, k, w)
 	}
 }
 
-// sidebarSplit is an overlay handle centered on the terminal pane's
-// visible edge (comfortable inset, compact flush), not on the session
-// cards. Hovering the gap or that border resizes; hovering a card does not.
-func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, side ui.Rect) {
-	w := sidebarWidth()
-	edge := side.X + side.W
-	if side.W <= 0 {
-		edge = side.X + w
+// sidebarSplit sits above the split row so its hit area can span the
+// sidebar edge and the terminal inset without being clipped by either.
+func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, w float32) {
+	div := ui.Box(c.Key("sidebar-split")).
+		Absolute().Top(0).Bottom(0).
+		Cursor(ui.CursorResizeColumn).
+		Role(ui.RoleSplitter).
+		Label("Sidebar Width")
+	right := config.Prefs.TabBar() == config.TabBarRight
+	if right {
+		div.Right(w - gap/2).Width(gap + paneInset())
+	} else {
+		// Keep the resize handle outside the list's scrollbar track.
+		div.Left(w).Width(6)
 	}
-	inset := paneInset()
-	hit := float32(gap)
-	if inset > 0 {
-		hit = inset * 2
-	}
-	line := edge + inset
-	if config.Prefs.TabBar() == config.TabBarRight {
-		line = side.X - inset
-	}
-	x := line - hit/2
-	ui.Overlay(c, func() {
-		div := ui.Box(c.Key("sidebar-split")).
-			Absolute().
-			Left(x).
-			Top(side.Y).
-			Width(hit).
-			Height(max(side.H, 1)).
-			Cursor(ui.CursorResizeColumn).
-			Role(ui.RoleSplitter).
-			Label("Sidebar Width")
-		if compactPanes() {
-			div.Draw(func(p *ui.Painter, r ui.Rect) {
-				p.Fill(ui.Rect{X: r.X + r.W/2 - 0.5, Y: r.Y, W: 1, H: r.H}, k.TabSep, 0)
-			})
-		}
-		if dx, _, ok := div.Dragged(); ok {
-			if config.Prefs.TabBar() == config.TabBarRight {
-				a.setSidebarWidth(w - dx)
-			} else {
-				a.setSidebarWidth(w + dx)
+	if compactPanes() {
+		div.Draw(func(p *ui.Painter, r ui.Rect) {
+			x := r.X
+			if right {
+				x += r.W/2 - 0.5
 			}
-		}
-		if div.Dragging() {
+			p.Fill(ui.Rect{X: x, Y: r.Y, W: 1, H: r.H}, k.TabSep, 0)
+		})
+	}
+	if dx, _, pressed := div.Dragged(); pressed {
+		if dx != 0 {
+			if right {
+				dx = -dx
+			}
+			a.setSidebarWidth(sidebarWidth() + dx)
 			a.sidebarDrag = true
-		} else if a.sidebarDrag {
-			a.sidebarDrag = false
-			config.Save()
 		}
-		if div.DoubleClicked() {
-			config.Prefs.SidebarWidth = config.SidebarDefaultW
-			config.Save()
-		}
-	})
+	} else if a.sidebarDrag {
+		a.sidebarDrag = false
+		config.Save()
+	}
+	if div.DoubleClicked() {
+		config.Prefs.SidebarWidth = config.SidebarDefaultW
+		config.Save()
+	}
 }
 
 func (a *App) sidebarToggle(c *ui.Context, k *theme.Colors) {

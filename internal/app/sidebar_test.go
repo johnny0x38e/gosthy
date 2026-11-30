@@ -742,11 +742,14 @@ func TestSidebarSessionCardPadding(t *testing.T) {
 		left := card.Bounds.X - nav.Bounds.X
 		right := nav.Bounds.X + nav.Bounds.W - (card.Bounds.X + card.Bounds.W)
 		wantLeft, wantRight := sidebarPadLeft(), sidebarPadRight()
+		if pos == config.TabBarLeft {
+			wantRight += 3
+		}
 		if abs(left-wantLeft) > 2 {
 			t.Errorf("%s: session card left inset %v, want %v (window/terminal pads): card=%+v nav=%+v",
 				pos, left, wantLeft, card.Bounds, nav.Bounds)
 		}
-		if abs(right-wantRight) > 2 {
+		if abs(right-wantRight) > 0.01 {
 			t.Errorf("%s: session card right inset %v, want %v: card=%+v nav=%+v",
 				pos, right, wantRight, card.Bounds, nav.Bounds)
 		}
@@ -823,10 +826,31 @@ func TestSidebarResizeHandleAlignment(t *testing.T) {
 				t.Errorf("%s %s: resize handle sits on the session card: mid=%v card=%+v",
 					pos, style, mid, card.Bounds)
 			}
-			tt.Move(border, pane.Y+20)
-			if tt.Cursor() != ui.CursorResizeColumn {
-				t.Errorf("%s %s: expected resize cursor on the terminal edge x=%v, got %v",
-					pos, style, border, tt.Cursor())
+			nearSidebar := border + paneInset() + 1
+			if pos == config.TabBarLeft {
+				nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+				if !ok {
+					t.Fatal("no sidebar")
+				}
+				edge := nav.Bounds.X + nav.Bounds.W
+				wantGap := float32(2)
+				if style == config.PaneCompact {
+					wantGap = 0
+				}
+				if border-edge != wantGap || split.Bounds.X != edge {
+					t.Errorf("%s: sidebar edge %v, pane edge %v, splitter %+v", style, edge, border, split.Bounds)
+				}
+				tt.Move(edge-1, card.Bounds.Y+card.Bounds.H/2)
+				if tt.Cursor() == ui.CursorResizeColumn {
+					t.Errorf("%s: resize handle overlaps the session scrollbar", style)
+				}
+				nearSidebar = edge + 0.5
+			}
+			for _, x := range []float32{border, nearSidebar} {
+				tt.Move(x, pane.Y+20)
+				if tt.Cursor() != ui.CursorResizeColumn {
+					t.Errorf("%s %s: expected resize cursor at x=%v, got %v", pos, style, x, tt.Cursor())
+				}
 			}
 			inside := card.Bounds.X + card.Bounds.W - 16
 			if pos == config.TabBarRight {
@@ -837,6 +861,56 @@ func TestSidebarResizeHandleAlignment(t *testing.T) {
 				t.Errorf("%s %s: resize cursor still active inside the session card at x=%v", pos, style, inside)
 			}
 		}
+	}
+}
+
+func TestSidebarResizeDrag(t *testing.T) {
+	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
+		t.Run(pos, func(t *testing.T) {
+			_, tt := newTestApp(t)
+			config.Prefs.TabBarPosition = pos
+			tt.Frame()
+			nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+			if !ok {
+				t.Fatal("no sidebar")
+			}
+			split, ok := tt.AccessByRole(ui.RoleSplitter, "Sidebar Width")
+			if !ok {
+				t.Fatal("no sidebar splitter")
+			}
+			x, y := split.Bounds.X+split.Bounds.W/2, nav.Bounds.Y+nav.Bounds.H/2
+			direction := float32(1)
+			if pos == config.TabBarRight {
+				direction = -1
+			}
+			tt.Press(x, y)
+			for _, step := range []struct{ dx, width float32 }{
+				{20, config.SidebarDefaultW + 20},
+				{40, config.SidebarDefaultW + 40},
+				{300, config.SidebarMaxW},
+				{-100, config.SidebarMinW},
+			} {
+				tt.Move(x+direction*step.dx, y)
+				tt.Advance(sidebarSlide / 4)
+				nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+				if !ok || abs(nav.Bounds.W-step.width) > 0.5 || sidebarWidth() != step.width {
+					t.Fatalf("drag to %v: settings width %v, sidebar width %v, want %v",
+						step.dx, sidebarWidth(), nav.Bounds.W, step.width)
+				}
+			}
+			tt.Release(x-direction*100, y)
+			raw, err := os.ReadFile(config.Path())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved config.Settings
+			if err := json.Unmarshal(raw, &saved); err != nil {
+				t.Fatal(err)
+			}
+			if saved.SidebarWidth != config.SidebarMinW {
+				t.Errorf("saved width %v, want %v", saved.SidebarWidth, config.SidebarMinW)
+			}
+		})
 	}
 }
 
