@@ -13,7 +13,7 @@ import (
 
 const (
 	sidebarRowH     = 28
-	sidebarSessH    = 40
+	sidebarSessH    = 32 // Rex-style single-line session pill
 	sidebarHeadingH = 22 // "Sessions" section label under the traffic-light row
 	sidebarFooterH  = 36
 )
@@ -203,7 +203,6 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	if padBottom == 0 {
 		padBottom = 2
 	}
-	pad := sidebarPad()
 	col := ui.Column(c.Key("sidebar")).Width(w).MinWidth(0).MinHeight(0).
 		Padding(0, 0, padBottom, 0).
 		Role(ui.RoleNavigation).Label("Sessions")
@@ -211,7 +210,7 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	col.Children(func() {
 		a.sidebarHeader(c, k)
 		listH := max(h-titleH-sidebarHeadingH-sidebarFooterH, 40)
-		ui.Scroll(c).Height(listH).Padding(0, pad).Children(func() {
+		ui.Scroll(c).Height(listH).Padding(0, sidebarPadRight(), 0, sidebarPadLeft()).Children(func() {
 			for i, t := range slices.Clone(a.tabs) {
 				a.sidebarSession(c, k, i, t)
 			}
@@ -285,13 +284,13 @@ func (a *App) sidebarToggle(c *ui.Context, k *theme.Colors) {
 
 func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 	bar := c.TitleBar()
-	leftPad := sidebarPad()
+	leftPad := sidebarPadLeft()
 	if config.Prefs.TabBar() == config.TabBarLeft {
 		leftPad = chromeLeft(bar)
 	}
 	// Toggle and + share the traffic-light row. Sessions sits under it,
 	// as a section heading above the list.
-	ui.Row(c).Height(titleH).Padding(0, sidebarPad(), 0, leftPad).Gap(4).
+	ui.Row(c).Height(titleH).Padding(0, sidebarPadRight(), 0, leftPad).Gap(4).
 		AlignItems(ui.Center).DragWindow().Children(func() {
 		a.sidebarToggle(c, k)
 		if chromeButton(c, k, "plus", "New Session").Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
@@ -302,8 +301,7 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 			a.windowControls(c, k)
 		}
 	})
-	pad := sidebarPad()
-	ui.Row(c).Height(sidebarHeadingH).Padding(0, pad, 2, pad).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Height(sidebarHeadingH).Padding(0, sidebarPadRight(), 2, sidebarPadLeft()).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, "Sessions").
 			FontSize(11).
 			FontWeight(600).
@@ -319,33 +317,40 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 // host/server icon beside the command palette. The + button stays in the
 // top chrome row next to the sidebar toggle.
 func (a *App) sidebarFooter(c *ui.Context, k *theme.Colors) {
-	pad := sidebarPad()
-	ui.Row(c).Height(sidebarFooterH).Padding(0, pad, 4, pad).Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
+	ui.Row(c).Height(sidebarFooterH).Padding(0, sidebarPadRight(), 4, sidebarPadLeft()).Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
 		a.hostButton(c, k, true)
 		a.paletteButton(c, k)
 		ui.Spacer(c)
 	})
 }
 
+func sessionLine(t *Tab) string {
+	name, detail := t.label()
+	if name == "" {
+		name = "Shell"
+	}
+	if detail == "" {
+		return name
+	}
+	return name + " " + detail
+}
+
 func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 	active := i == a.active
 	expanded := a.sessionExpanded(t)
 	name, _ := t.label()
-	prog, dir := "", ""
-	if t.Focus != nil {
-		prog, dir = t.Focus.running()
-	}
-	box := ui.Column(c.Key(t.ID)).Radius(10).Padding(2, 2, 4, 2).Margin(0, 0, 2, 0).
+	box := ui.Column(c.Key(t.ID)).Margin(0, 0, 2, 0).
 		Role(ui.RoleListItem).Label(t.sidebarLabel())
-	if active {
-		box.Background(k.TabActive).Border(1, k.CardBorderFocused)
-	} else if box.Hovered() {
-		box.Background(k.Hover)
-	}
-	hovered := box.Hovered()
 	box.Children(func() {
-		row := ui.Row(c).Height(sidebarSessH).Padding(0, 6, 0, 4).Gap(6).AlignItems(ui.Center).
+		row := ui.Row(c).Height(sidebarSessH).Padding(0, 8, 0, 8).Gap(8).
+			AlignItems(ui.Center).Radius(sidebarSessH / 2).
 			Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(t.sidebarLabel())
+		if active {
+			row.Background(k.TabActive).Border(1, k.CardBorderFocused)
+		} else if row.Hovered() {
+			row.Background(k.Hover)
+		}
+		hovered := row.Hovered()
 		if row.Clicked() && a.renaming != t {
 			a.selectTab(i)
 		}
@@ -359,61 +364,37 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 				if expanded {
 					ch, label = "chevron-down", "Collapse Panes"
 				}
-				if iconButton(c, k, ch, label, 20, 12).Clicked() {
+				if iconButton(c, k, ch, label, 18, 12).Clicked() {
 					a.toggleSessionFold(t)
 				}
-			} else {
-				ui.Box(c).Size(20, 20)
 			}
 			a.tiles(c, k, t)
 			if a.renaming == t && a.sidebarVisible() {
 				a.renameField(c, t, name)
 				return
 			}
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				title := name
-				if title == "" {
-					title = prog
-				}
-				ui.Text(c, title).FontSize(12.5).FontWeight(600).TextColor(k.Text).SingleLine().Ellipsis("…")
-				sub := dir
-				if prog != "" && prog != title {
-					if dir != "" {
-						sub = prog + "  " + dir
-					} else {
-						sub = prog
-					}
-				}
-				if sub != "" {
-					ui.Text(c, sub).FontSize(11).TextColor(k.TextFaint).SingleLine().Ellipsis("…")
-				}
-			})
+			ui.Text(c, sessionLine(t)).
+				FontSize(12.5).
+				FontWeight(600).
+				TextColor(k.Text).
+				SingleLine().
+				Ellipsis("…").
+				Grow(1).
+				MinWidth(0)
 			if t.Focus != nil {
 				a.activityBadge(c, k, t.Focus)
 			} else if t.attention() {
 				ui.Box(c).Size(7, 7).Radius(4).Background(k.Attention)
 			}
 			if hovered && a.renaming != t {
-				if iconButton(
-					c,
-					k,
-					"pencil",
-					"Rename Session",
-					22,
-					12,
-				).Tooltip(tip("Rename Session", &cmdRenameTab)).
+				if iconButton(c, k, "pencil", "Rename Session", 20, 12).
+					Tooltip(tip("Rename Session", &cmdRenameTab)).
 					Clicked() {
 					a.startRenameTab(t)
 				}
 				if len(a.tabs) > 1 {
-					if iconButton(
-						c,
-						k,
-						"x",
-						"Close Session",
-						22,
-						13,
-					).Tooltip(tip("Close Session", &cmdCloseTab)).
+					if iconButton(c, k, "x", "Close Session", 20, 12).
+						Tooltip(tip("Close Session", &cmdCloseTab)).
 						Clicked() {
 						a.later(c, func() { a.closeTab(t) })
 					}

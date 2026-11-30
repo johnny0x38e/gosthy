@@ -308,9 +308,10 @@ func TestCloseButtons(t *testing.T) {
 		t.Fatal("the left pane has the focus")
 	}
 	b := left.bounds
-	tt.Move(b.X+60, b.Y+headerH/2)
+	rowH := paneChromeH(true)
+	tt.Move(b.X+60, b.Y+rowH/2)
 	tt.Frame()
-	cx, cy := b.X+b.W-8-13, b.Y+headerH/2 // the last button of the header
+	cx, cy := b.X+b.W-8-chromeBtn/2, b.Y+rowH/2 // the last button of the header
 	tt.Press(cx, cy)
 	tt.Frame()
 	tt.Release(cx, cy)
