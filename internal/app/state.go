@@ -90,7 +90,7 @@ type App struct {
 	// terminal.
 	focusReq *Pane
 
-	// The command palette, the host's popover and the tab being renamed.
+	// The command palette, the host popover and the tab being renamed.
 	paletteOpen  bool
 	paletteQuery string
 	paletteSel   int

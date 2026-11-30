@@ -11,6 +11,30 @@ func (a *App) setAppearance(v string) {
 	config.Save()
 }
 
+func (a *App) setTabBar(pos string) {
+	pos = config.NormalizeTabBar(pos)
+	if pos == "" {
+		pos = config.TabBarLeft
+	}
+	if config.Prefs.TabBarPosition == pos {
+		return
+	}
+	config.Prefs.TabBarPosition = pos
+	config.Save()
+}
+
+func (a *App) setPaneStyle(style string) {
+	style = config.NormalizePaneStyle(style)
+	if style == "" {
+		style = config.PaneComfortable
+	}
+	if config.Prefs.PaneStyle == style {
+		return
+	}
+	config.Prefs.PaneStyle = style
+	config.Save()
+}
+
 // setFontSize changes the size of the terminals' text, in every pane.
 func (a *App) setFontSize(size float32) {
 	size = min(max(size, 8), 32)
