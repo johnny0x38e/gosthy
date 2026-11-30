@@ -87,6 +87,10 @@ func paneInset() float32 {
 	return gap
 }
 
+// sidebarPad is the horizontal inset of the session list, equal on both
+// sides so the cards sit evenly between the window edge and the terminal.
+func sidebarPad() float32 { return gap }
+
 // chromeLeft is the padding that clears macOS traffic lights, or a small
 // inset when the window has none (full screen, tests, Linux).
 func chromeLeft(bar ui.TitleBar) float32 {
@@ -114,35 +118,26 @@ func (a *App) layout(c *ui.Context, k *theme.Colors) {
 
 func (a *App) splitLayout(c *ui.Context, k *theme.Colors) {
 	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		if config.Prefs.TabBar() == config.TabBarRight {
+		right := config.Prefs.TabBar() == config.TabBarRight
+		if !a.sidebarVisible() {
 			a.workspace(c, k)
-			if a.sidebarVisible() {
-				a.sidebar(c, k)
-			} else {
-				a.collapsedRail(c, k)
-			}
-		} else if a.sidebarVisible() {
-			a.sidebar(c, k)
-			a.workspace(c, k)
-		} else {
-			a.collapsedRail(c, k)
-			a.workspace(c, k)
+			return
 		}
+		if right {
+			a.workspace(c, k)
+			a.sidebar(c, k)
+			return
+		}
+		a.sidebar(c, k)
+		a.workspace(c, k)
 	})
 }
 
 func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 	inset := paneInset()
-	top := inset
-	// Right mode: traffic lights stay on the left, over the terminal.
-	if config.Prefs.TabBar() == config.TabBarRight {
-		if b := c.TitleBar().Bottom; b > 0 {
-			top = max(inset, b+8)
-		}
-	}
 	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label("Terminal")
-	if top > 0 || inset > 0 {
-		col.Padding(top, inset, inset, inset)
+	if inset > 0 {
+		col.Padding(inset)
 	}
 	col.Children(func() {
 		if t := a.tab(); t != nil {
@@ -292,16 +287,18 @@ func (a *App) paletteButton(c *ui.Context, k *theme.Colors, size, iconSize float
 // tabContent lays out the panes of a tab, or the one zoomed.
 func (a *App) tabContent(c *ui.Context, k *theme.Colors, t *Tab) {
 	if t.Zoom != nil {
-		a.paneCard(c, k, t, t.Zoom).Grow(1)
+		a.paneCard(c, k, t, t.Zoom, true, true).Grow(1)
 		return
 	}
-	a.node(c, k, t, t.Root).Grow(1)
+	a.node(c, k, t, t.Root, true, true).Grow(1)
 }
 
-// node lays out a node of the tree of splits.
-func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node) ui.Element {
+// node lays out a node of the tree of splits. atTop is a pane that meets
+// the top of the workspace; lead is the leftmost of those, which carries
+// the traffic-light inset and the sidebar toggle when the list is hidden.
+func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead bool) ui.Element {
 	if n.Pane != nil {
-		return a.paneCard(c, k, t, n.Pane)
+		return a.paneCard(c, k, t, n.Pane, atTop, lead)
 	}
 	var box ui.Element
 	if n.Vertical {
@@ -317,7 +314,7 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node) ui.Element {
 	// children it has now.
 	first, second, ratio := n.A, n.B, n.Ratio
 	box.Children(func() {
-		a.node(c, k, t, first).Grow(ratio).Basis(0).MinWidth(0).MinHeight(0)
+		a.node(c, k, t, first, atTop, lead).Grow(ratio).Basis(0).MinWidth(0).MinHeight(0)
 		div := ui.Box(c.Key("divider")).Role(ui.RoleSplitter).Label("Divider")
 		if n.Vertical {
 			div.Height(g).Cursor(ui.CursorResizeRow)
@@ -351,13 +348,13 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node) ui.Element {
 				}
 			})
 		}
-		a.node(c, k, t, second).Grow(1 - ratio).Basis(0).MinWidth(0).MinHeight(0)
+		a.node(c, k, t, second, atTop && !n.Vertical, false).Grow(1 - ratio).Basis(0).MinWidth(0).MinHeight(0)
 	})
 	return box
 }
 
 // paneCard draws a pane: a card with a header over its terminal.
-func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane) ui.Element {
+func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, lead bool) ui.Element {
 	focused := t.Focus == p
 	compact := compactPanes()
 	card := ui.Column(c.Key(p.ID)).Radius(paneRadius()).Clip().MinWidth(0).MinHeight(0)
@@ -378,7 +375,7 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane) ui.Eleme
 	card.Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond})
 	hovered := card.Hovered()
 	card.Children(func() {
-		a.paneHeader(c, k, t, p, focused, hovered)
+		a.paneHeader(c, k, t, p, focused, hovered, atTop, lead)
 		body := ui.Box(c).Grow(1).MinHeight(0)
 		if !compact {
 			body.Padding(0, 5, 6, 5)
@@ -409,46 +406,87 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane) ui.Eleme
 	return card
 }
 
+// paneLead is the left chrome of a top-left pane when traffic lights sit
+// over the terminal: collapsed left/right, or an expanded right sidebar.
+func (a *App) paneLead(c *ui.Context, lead bool) (pad float32, toggle bool) {
+	pad = 12
+	if !lead || !config.Prefs.VerticalTabs() {
+		return pad, false
+	}
+	collapsed := !a.sidebarVisible()
+	right := config.Prefs.TabBar() == config.TabBarRight
+	if !collapsed && !right {
+		return pad, false
+	}
+	return max(pad, chromeLeft(c.TitleBar())-paneInset()), collapsed
+}
+
 // paneHeader draws a pane's program, title and directory, its activity,
-// and its buttons.
-func (a *App) paneHeader(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, focused, hovered bool) {
+// and its buttons. The empty spacer after the title drags the window when
+// this is a top pane in left/right mode (there is no title bar above it).
+func (a *App) paneHeader(
+	c *ui.Context,
+	k *theme.Colors,
+	t *Tab,
+	p *Pane,
+	focused, hovered, atTop, lead bool,
+) {
 	name, detail := p.label()
 	prog := programs.Of(p.info.Program)
 	if p.info.Idle || p.info.Program == "" {
 		prog = programs.Of(p.info.Shell)
 	}
-	h := ui.Row(c).Height(headerH).Padding(0, 8, 0, 12).Gap(7).AlignItems(ui.Center).MinWidth(0)
-	if h.DoubleClicked() {
-		t.setFocus(p)
-		a.toggleZoom()
-	}
-	if h.Clicked() {
-		t.setFocus(p)
-		a.focusReq = p
-	}
+	pad, showToggle := a.paneLead(c, lead)
+	h := ui.Row(c).Height(headerH).Padding(0, 8, 0, pad).Gap(7).AlignItems(ui.Center).MinWidth(0)
 	h.Children(func() {
-		ui.Icon(c, programs.Icon(prog.Glyph)).Size(14.5, 14.5).TextColor(k.Text)
-		ui.Row(c).Grow(1).MinWidth(0).Gap(5).AlignItems(ui.Center).ClipX().Children(func() {
-			ui.Text(c, name).
-				FontSize(12.5).
-				FontWeight(600).
-				TextColor(k.Text).
-				SingleLine().
-				Ellipsis("…").
-				Shrink(0).
-				MaxWidthPercent(80)
-			if detail != "" {
-				ui.Text(c, detail).
+		if showToggle {
+			a.sidebarToggle(c, k)
+		}
+		title := ui.Row(c).Gap(7).AlignItems(ui.Center).ClipX().Shrink(1).MinWidth(0)
+		if title.DoubleClicked() {
+			t.setFocus(p)
+			a.toggleZoom()
+		}
+		if title.Clicked() {
+			t.setFocus(p)
+			a.focusReq = p
+		}
+		title.Children(func() {
+			ui.Icon(c, programs.Icon(prog.Glyph)).Size(14.5, 14.5).TextColor(k.Text)
+			ui.Row(c).Gap(5).AlignItems(ui.Center).ClipX().Shrink(1).MinWidth(0).Children(func() {
+				ui.Text(c, name).
 					FontSize(12.5).
-					FontWeight(500).
-					TextColor(k.Text.Alpha(0.86)).
+					FontWeight(600).
+					TextColor(k.Text).
 					SingleLine().
 					Ellipsis("…").
-					Shrink(1).
-					MinWidth(0)
-			}
-			a.activityBadge(c, k, p)
+					Shrink(0)
+				if detail != "" {
+					ui.Text(c, detail).
+						FontSize(12.5).
+						FontWeight(500).
+						TextColor(k.Text.Alpha(0.86)).
+						SingleLine().
+						Ellipsis("…").
+						Shrink(1).
+						MinWidth(0)
+				}
+				a.activityBadge(c, k, p)
+			})
 		})
+		drag := ui.Box(c.Key("drag")).Grow(1).MinWidth(24).MinHeight(0)
+		if atTop && config.Prefs.VerticalTabs() {
+			drag.DragWindow().Role(ui.RoleGroup).Label("Move Window")
+		} else {
+			if drag.DoubleClicked() {
+				t.setFocus(p)
+				a.toggleZoom()
+			}
+			if drag.Clicked() {
+				t.setFocus(p)
+				a.focusReq = p
+			}
+		}
 		show := focused || hovered
 		ui.Row(c).Gap(1).AlignItems(ui.Center).Opacity(map[bool]float32{true: 1, false: 0}[show]).Children(func() {
 			if !show {
