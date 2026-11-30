@@ -153,8 +153,10 @@ func RegisterFonts() {
 	}
 }
 
-// TermFont is the terminals' typeface. Load applies the user's size to it.
-var TermFont = terminal.Font{Family: "JetBrains Mono, SF Mono, Menlo, monospace", Size: 11.6, LineHeight: 1.0}
+// TermFont is the terminals' typeface. Load applies the user's size and
+// line height to it. Size 13 and LineHeight 1 match mygo's terminal.Font
+// defaults (those fields are 13 and 1 when zero).
+var TermFont = terminal.Font{Family: "JetBrains Mono, SF Mono, Menlo, monospace", Size: 13, LineHeight: 1}
 
 // LightTerm and DarkTerm are the terminals' palettes on the panes' paper.
 var LightTerm = &terminal.Theme{

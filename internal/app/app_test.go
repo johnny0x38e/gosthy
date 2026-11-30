@@ -357,3 +357,20 @@ func TestPaletteScrolls(t *testing.T) {
 		t.Error("the keys chose a row out of sight")
 	}
 }
+
+func TestActualSizeResetsFont(t *testing.T) {
+	a, _ := newTestApp(t)
+	prev := theme.TermFont
+	t.Cleanup(func() { theme.TermFont = prev })
+	a.setFontSize(18)
+	if theme.TermFont.Size != 18 {
+		t.Fatalf("Bigger Text path: size=%v", theme.TermFont.Size)
+	}
+	cmdActualSize.Run(a)
+	if theme.TermFont.Size != config.DefaultFontSize {
+		t.Errorf("⌘0 size=%v, want %v", theme.TermFont.Size, config.DefaultFontSize)
+	}
+	if theme.TermFont.LineHeight != config.DefaultLineHeight {
+		t.Errorf("⌘0 line height=%v, want %v", theme.TermFont.LineHeight, config.DefaultLineHeight)
+	}
+}

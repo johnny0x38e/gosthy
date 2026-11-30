@@ -19,6 +19,10 @@ type Settings struct {
 	// Appearance is "light", "dark", or "" to follow the system.
 	Appearance string  `json:"appearance,omitempty"`
 	FontSize   float32 `json:"fontSize,omitempty"`
+	// LineHeight is the terminal row height as a multiple of the font's
+	// own line height, as mygo/plugins/terminal.Font.LineHeight: 1 is
+	// flush, matching Size when both are left at their defaults.
+	LineHeight float32 `json:"lineHeight,omitempty"`
 	// SidebarCollapsed hides the session list; SidebarWidth is its width
 	// in pixels when it is shown.
 	SidebarCollapsed bool    `json:"sidebarCollapsed,omitempty"`
@@ -33,10 +37,11 @@ type Settings struct {
 }
 
 const (
-	DefaultFontSize float32 = 11.6
-	SidebarDefaultW float32 = 232
-	SidebarMinW     float32 = 176
-	SidebarMaxW     float32 = 420
+	DefaultFontSize   float32 = 13
+	DefaultLineHeight float32 = 1
+	SidebarDefaultW   float32 = 232
+	SidebarMinW       float32 = 176
+	SidebarMaxW       float32 = 420
 
 	TabBarLeft   = "left"
 	TabBarRight  = "right"
@@ -60,9 +65,7 @@ func Load() {
 			Prefs = Settings{}
 		}
 	}
-	if Prefs.FontSize < 6 || Prefs.FontSize > 40 {
-		Prefs.FontSize = DefaultFontSize
-	}
+	Prefs.applyTypographyDefaults()
 	if Prefs.SidebarWidth != 0 && (Prefs.SidebarWidth < SidebarMinW || Prefs.SidebarWidth > SidebarMaxW) {
 		Prefs.SidebarWidth = SidebarDefaultW
 	}
@@ -94,6 +97,17 @@ func ApplyAppearance() {
 		mygo.Theme.SetSource(mygo.ThemeDark)
 	default:
 		mygo.Theme.SetSource(mygo.ThemeSystem)
+	}
+}
+
+// applyTypographyDefaults fills FontSize and LineHeight when they are
+// missing or out of range. LineHeight ≤ 0 is mygo's "use 1".
+func (s *Settings) applyTypographyDefaults() {
+	if s.FontSize < 6 || s.FontSize > 40 {
+		s.FontSize = DefaultFontSize
+	}
+	if s.LineHeight <= 0 {
+		s.LineHeight = DefaultLineHeight
 	}
 }
 
