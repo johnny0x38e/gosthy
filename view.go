@@ -25,10 +25,13 @@ func (a *App) view(c *ui.Context) {
 	c.Root().Background(k.bgBottom)
 	ui.Column(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { paintBackground(p, r, k) }).Children(func() {
 		a.titleBar(c, k)
-		ui.Column(c).Grow(1).MinHeight(0).Padding(0, gap, gap, gap).Children(func() {
-			if t := a.tab(); t != nil {
-				a.tabContent(c, k, t)
-			}
+		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+			a.sidebar(c, k)
+			ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Padding(0, gap, gap, gap).Children(func() {
+				if t := a.tab(); t != nil {
+					a.tabContent(c, k, t)
+				}
+			})
 		})
 	})
 	if a.err != "" {
@@ -65,6 +68,9 @@ func (a *App) titleBar(c *ui.Context, k *colors) {
 		left += 14
 	}
 	ui.Row(c).Height(titleH).Padding(0, max(bar.Right, 10), 0, left).Gap(14).AlignItems(ui.Center).DragWindow().Children(func() {
+		if iconButton(c, k, "panel-left", "Toggle Sidebar", 30, 17).Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar)).Clicked() {
+			a.toggleSidebar()
+		}
 		a.hostChip(c, k)
 		a.tabStrip(c, k)
 		// The title bar between the tabs and the buttons, which drags the

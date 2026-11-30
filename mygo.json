@@ -1,8 +1,8 @@
 {
-  "name": "GoRex",
-  "identifier": "dev.gorex.app",
+  "name": "Gosthy",
+  "identifier": "dev.gosthy.app",
   "version": "0.1.0",
-  "copyright": "A replica of Superlogical's Rex, built with MyGo",
+  "copyright": "Gosthy, a local persistent terminal, built with MyGo",
   "out": "build",
   "macos": { "minimumSystemVersion": "13.0" }
 }

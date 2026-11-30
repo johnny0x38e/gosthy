@@ -1,7 +1,7 @@
-// GoRex is a terminal of tabs and split panes, after Superlogical's Rex,
-// in MyGo's native UI. Its shells run in a session server of their own,
-// so that they outlive the app: quit it, open it again, and every tab and
-// pane is back as it was, its programs still running.
+// Gosthy is a local-only terminal of sessions and split panes, in MyGo's
+// native UI. Its shells run in a session server of their own, so that they
+// outlive the app: quit it, open it again, and every session and pane is
+// back as it was, its programs still running.
 //
 //	go tool mygo dev    the app, rebuilt as the code changes
 //	go run . -server    the session server alone, in the foreground
@@ -17,7 +17,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"gorex/internal/rex"
+	"github.com/johnny0x38e/gosthy/internal/rex"
 )
 
 func main() {
@@ -31,11 +31,11 @@ func main() {
 		return
 	}
 	// The state of the sessions lives in the app's data directory, which
-	// the server it starts takes from GOREX_DIR: "GoRex", or "GoRex Dev"
+	// the server it starts takes from GOSTHY_DIR: "Gosthy", or "Gosthy Dev"
 	// under mygo dev, which keeps the installed app's sessions apart.
-	if os.Getenv("GOREX_DIR") == "" {
+	if os.Getenv("GOSTHY_DIR") == "" {
 		if dir, err := mygo.App.Path(mygo.PathUserData); err == nil {
-			os.Setenv("GOREX_DIR", dir)
+			os.Setenv("GOSTHY_DIR", dir)
 		}
 	}
 	registerFonts()
@@ -66,7 +66,7 @@ func (a *App) open() {
 	client, err := rex.Connect()
 	if err != nil {
 		log.Print(err)
-		mygo.Dialog.Error("GoRex could not start its session server", err.Error())
+		mygo.Dialog.Error("Gosthy could not start its session server", err.Error())
 		mygo.App.Quit()
 		return
 	}
@@ -80,20 +80,20 @@ func (a *App) open() {
 			a.hello, err = client.Hello()
 		} else {
 			log.Print(err)
-			mygo.Dialog.Error("GoRex could not restart its session server", err.Error())
+			mygo.Dialog.Error("Gosthy could not restart its session server", err.Error())
 			mygo.App.Quit()
 			return
 		}
 	}
 	if err == nil && a.hello.Version != rex.ProtocolVersion {
-		a.err = "The session server is of another version of GoRex: quit and end all sessions to restart it."
+		a.err = "The session server is of another version of Gosthy: quit and end all sessions to restart it."
 	}
 	a.reset()
 	opts := mygo.WindowOptions{
-		Title:                "GoRex",
+		Title:                "Gosthy",
 		Width:                1000,
 		Height:               620,
-		MinWidth:             560,
+		MinWidth:             640,
 		MinHeight:            340,
 		StateKey:             "main",
 		TitleBarStyle:        mygo.TitleBarHidden,
@@ -156,6 +156,7 @@ func (a *App) reset() {
 	a.tabs, a.active, a.focusReq = nil, 0, nil
 	a.paletteOpen, a.hostOpen, a.renaming = false, false, nil
 	a.saveDue, a.quitting, a.lastSnapshot, a.title = false, false, "", ""
+	a.sidebarFolded, a.sidebarDrag = nil, false
 }
 
 // staleServer reports whether the server runs another build of the app

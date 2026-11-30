@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"gorex/internal/rex"
+	"github.com/johnny0x38e/gosthy/internal/rex"
 )
 
 // settings are the user's choices, kept in settings.json beside the
@@ -16,6 +16,10 @@ type settings struct {
 	// Appearance is "light", "dark", or "" to follow the system.
 	Appearance string  `json:"appearance,omitempty"`
 	FontSize   float32 `json:"fontSize,omitempty"`
+	// SidebarCollapsed hides the session list; SidebarWidth is its width
+	// in pixels when it is shown.
+	SidebarCollapsed bool    `json:"sidebarCollapsed,omitempty"`
+	SidebarWidth     float32 `json:"sidebarWidth,omitempty"`
 }
 
 const defaultFontSize = 11.6
@@ -30,6 +34,9 @@ func loadSettings() {
 	}
 	if prefs.FontSize < 6 || prefs.FontSize > 40 {
 		prefs.FontSize = defaultFontSize
+	}
+	if prefs.SidebarWidth != 0 && (prefs.SidebarWidth < sidebarMinW || prefs.SidebarWidth > sidebarMaxW) {
+		prefs.SidebarWidth = sidebarDefaultW
 	}
 	termFont.Size = prefs.FontSize
 	applyAppearance()

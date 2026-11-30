@@ -105,7 +105,7 @@ func (a *App) tabItem(c *ui.Context, k *colors, i int, t *Tab, width float32) {
 	hovered := e.Hovered()
 	e.Children(func() {
 		a.tiles(c, k, t)
-		if a.renaming == t {
+		if a.renaming == t && prefs.SidebarCollapsed {
 			a.renameField(c, t, name)
 			return
 		}

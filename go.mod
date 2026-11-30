@@ -1,4 +1,4 @@
-module gorex
+module github.com/johnny0x38e/gosthy
 
 go 1.27.1
 

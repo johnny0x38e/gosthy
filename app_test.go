@@ -12,7 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"gorex/internal/rex"
+	"github.com/johnny0x38e/gosthy/internal/rex"
 )
 
 // testShell is the shell of the tests: its prompt ends with prompt, and
@@ -34,7 +34,7 @@ func testDir(t *testing.T) string {
 	if runtime.GOOS == "windows" {
 		base = ""
 	}
-	dir, err := os.MkdirTemp(base, "gorex")
+	dir, err := os.MkdirTemp(base, "gosthy")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,8 +46,12 @@ func testDir(t *testing.T) string {
 func newTestApp(t *testing.T) (*App, *ui.Tester) {
 	t.Helper()
 	dir := testDir(t)
-	t.Setenv("GOREX_DIR", dir)
+	t.Setenv("GOSTHY_DIR", dir)
 	t.Setenv("SHELL", testShell.path)
+	prevPrefs := prefs
+	t.Cleanup(func() { prefs = prevPrefs })
+	prefs.SidebarCollapsed = false
+	prefs.SidebarWidth = 0
 	go rex.Serve()
 	var client *rex.Client
 	for i := 0; i < 100; i++ {
