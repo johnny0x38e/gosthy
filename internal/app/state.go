@@ -106,9 +106,11 @@ type App struct {
 	title        string
 
 	// sidebarFolded hides a session's pane tree; sidebarDrag is a resize
-	// of the sidebar in progress.
+	// of the sidebar in progress. sidebarSlotW is the animated width of
+	// the left/right session list (0 when collapsed at rest).
 	sidebarFolded map[int]bool
 	sidebarDrag   bool
+	sidebarSlotW  float32
 
 	// posted are changes to make in the next frame, from terminals of a
 	// view without a window, as in tests.

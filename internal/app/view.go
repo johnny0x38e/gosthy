@@ -168,6 +168,9 @@ func chromeLeft(bar ui.TitleBar) float32 {
 // layout chooses one of the mutually exclusive chrome paths: a left or
 // right session sidebar, or a horizontal tab strip at the top or bottom.
 func (a *App) layout(c *ui.Context, k *theme.Colors) {
+	if !config.Prefs.VerticalTabs() {
+		a.sidebarSlotW = 0
+	}
 	switch config.Prefs.TabBar() {
 	case config.TabBarTop:
 		a.titleBar(c, k, true)
@@ -183,11 +186,11 @@ func (a *App) layout(c *ui.Context, k *theme.Colors) {
 
 func (a *App) splitLayout(c *ui.Context, k *theme.Colors) {
 	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		right := config.Prefs.TabBar() == config.TabBarRight
-		if !a.sidebarVisible() {
+		if !config.Prefs.VerticalTabs() {
 			a.workspace(c, k)
 			return
 		}
+		right := config.Prefs.TabBar() == config.TabBarRight
 		if right {
 			a.workspace(c, k)
 			a.sidebar(c, k)
@@ -329,7 +332,7 @@ func chromeIconSize(name string) float32 {
 	case "laptop", "mac-studio":
 		return chromeIcon + 1
 	case "x":
-		return chromeIcon + 5
+		return chromeIcon + 2
 	default:
 		return chromeIcon
 	}
@@ -518,7 +521,10 @@ func (a *App) paneLead(c *ui.Context, lead bool) (pad float32, toggle bool) {
 	if !collapsed {
 		return max(pad, headerPad), false
 	}
-	return max(headerPad, 0), true
+	// Hold the toggle in the pane header only once the sliding sidebar
+	// has clipped it; until then it stays in the sidebar at the same X.
+	edge := chromeLeft(c.TitleBar()) + chromeBtn - 0.5
+	return max(headerPad, 0), a.sidebarSlotW < edge
 }
 
 // paneHeader draws a pane's program, title and directory, its activity,
