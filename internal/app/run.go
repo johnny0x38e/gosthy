@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+	"path/filepath"
 	"runtime"
 	"time"
 
@@ -150,5 +151,11 @@ func (a *App) reset() {
 
 func staleServer(h session.Hello) bool {
 	exe, at := session.Executable()
-	return h.Exe != exe || !h.ExeTime.Equal(at)
+	// Spawn may run the server from a helper named "Gosthy Server", whose
+	// path differs from the GUI executable (Gosthy.app/Contents/MacOS/Gosthy).
+	same := h.Exe == exe || session.IsProcessName(filepath.Base(h.Exe))
+	if same {
+		return !h.ExeTime.Equal(at)
+	}
+	return true
 }

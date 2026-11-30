@@ -10,12 +10,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"maps"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -320,7 +322,8 @@ func newID() string {
 }
 
 // Spawn starts a server in the background, as a process of its own that
-// outlives the app: the executable run with -server.
+// outlives the app: the executable run with -server, named ProcessName so
+// pgrep shows "Gosthy Server" even when the GUI binary is Gosthy (Gosthy.app).
 func Spawn() error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -328,6 +331,10 @@ func Spawn() error {
 	}
 	if mkdirErr := os.MkdirAll(Dir(), 0o700); mkdirErr != nil {
 		return mkdirErr
+	}
+	exe, err = namedExecutable(exe)
+	if err != nil {
+		return err
 	}
 	logf, err := os.OpenFile(filepath.Join(Dir(), "server.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
@@ -346,4 +353,77 @@ func Spawn() error {
 		return err
 	}
 	return cmd.Process.Release()
+}
+
+// namedExecutable returns src when it is already ProcessName, otherwise a
+// helper of that name in Dir (a hard link when the volume allows, else a
+// copy whose mtime matches src so stale-server checks still work).
+func namedExecutable(src string) (string, error) {
+	if IsProcessName(filepath.Base(src)) {
+		return src, nil
+	}
+	dest := filepath.Join(Dir(), processFile())
+	if err := publishExecutable(src, dest); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+func processFile() string {
+	if runtime.GOOS == "windows" {
+		return ProcessName + ".exe"
+	}
+	return ProcessName
+}
+
+func publishExecutable(src, dest string) error {
+	srcInfo, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if destInfo, statErr := os.Stat(dest); statErr == nil {
+		if os.SameFile(srcInfo, destInfo) {
+			return nil
+		}
+		if destInfo.Size() == srcInfo.Size() && destInfo.ModTime().Equal(srcInfo.ModTime()) {
+			return nil
+		}
+	}
+	_ = os.Remove(dest)
+	if err := os.Link(src, dest); err == nil {
+		return nil
+	}
+	return copyExecutable(src, dest, srcInfo.ModTime())
+}
+
+func copyExecutable(src, dest string, mtime time.Time) error {
+	tmp := dest + ".tmp"
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	if err != nil {
+		return err
+	}
+	_, copyErr := io.Copy(out, in)
+	closeErr := out.Close()
+	if copyErr != nil {
+		os.Remove(tmp)
+		return copyErr
+	}
+	if closeErr != nil {
+		os.Remove(tmp)
+		return closeErr
+	}
+	if err := os.Chtimes(tmp, mtime, mtime); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, dest); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }

@@ -359,6 +359,26 @@ func TestPaletteScrolls(t *testing.T) {
 	}
 }
 
+func TestStaleServer(t *testing.T) {
+	exe, at := session.Executable()
+	if staleServer(session.Hello{Exe: exe, ExeTime: at}) {
+		t.Fatal("same executable")
+	}
+	if !staleServer(session.Hello{Exe: exe, ExeTime: at.Add(time.Second)}) {
+		t.Fatal("different mtime")
+	}
+	helper := filepath.Join(os.TempDir(), session.ProcessName)
+	if staleServer(session.Hello{Exe: helper, ExeTime: at}) {
+		t.Fatal("named helper with same mtime")
+	}
+	if !staleServer(session.Hello{Exe: helper, ExeTime: at.Add(time.Second)}) {
+		t.Fatal("named helper with different mtime")
+	}
+	if !staleServer(session.Hello{Exe: "/Applications/GoRex.app/Contents/MacOS/GoRex", ExeTime: at}) {
+		t.Fatal("legacy gorex executable should be treated as another build")
+	}
+}
+
 func TestActualSizeResetsFont(t *testing.T) {
 	a, _ := newTestApp(t)
 	prev := theme.TermFont

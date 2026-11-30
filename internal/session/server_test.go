@@ -106,3 +106,64 @@ func TestDir(t *testing.T) {
 		t.Fatalf("default Dir %q", d)
 	}
 }
+
+func TestIsProcessName(t *testing.T) {
+	if !IsProcessName(ProcessName) {
+		t.Fatalf("IsProcessName(%q) = false", ProcessName)
+	}
+	if n := len(ProcessName); n > 15 {
+		t.Fatalf("ProcessName %q is %d bytes; macOS p_comm keeps 15", ProcessName, n)
+	}
+	if !strings.Contains(ProcessName, " ") {
+		t.Fatalf("ProcessName %q should contain a space", ProcessName)
+	}
+	for _, name := range []string{"Gosthy", "Gosthy Dev", "gosthy", "gorex", "GoRex", "GOSTHY"} {
+		if IsProcessName(name) {
+			t.Errorf("IsProcessName(%q) = true", name)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		if !IsProcessName(ProcessName + ".exe") {
+			t.Fatal("windows .exe")
+		}
+	} else if IsProcessName(ProcessName + ".exe") {
+		t.Fatal("unix .exe")
+	}
+}
+
+func TestNamedExecutable(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOSTHY_DIR", dir)
+
+	src := filepath.Join(dir, "Gosthy")
+	if runtime.GOOS == "windows" {
+		src += ".exe"
+	}
+	body := []byte("helper-src")
+	if err := os.WriteFile(src, body, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := namedExecutable(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ProcessName
+	if runtime.GOOS == "windows" {
+		want += ".exe"
+	}
+	if got == src || filepath.Base(got) != want || !IsProcessName(filepath.Base(got)) {
+		t.Fatalf("namedExecutable %q from %q, want base %q", got, src, want)
+	}
+	data, err := os.ReadFile(got)
+	if err != nil || !bytes.Equal(data, body) {
+		t.Fatalf("helper contents %q %v", data, err)
+	}
+	again, err := namedExecutable(src)
+	if err != nil || again != got {
+		t.Fatalf("again %q %v", again, err)
+	}
+	same, err := namedExecutable(got)
+	if err != nil || same != got {
+		t.Fatalf("already named %q %v", same, err)
+	}
+}

@@ -1,5 +1,6 @@
 {
   "name": "Gosthy",
+  "slug": "gosthy",
   "identifier": "dev.gosthy.app",
   "version": "0.1.0",
   "copyright": "Gosthy, a local persistent terminal, built with MyGo",
@@ -8,6 +9,11 @@
   "resourcesExclude": ["AppIcon.icon", "AppIcon.icon/**"],
   "macos": {
     "minimumSystemVersion": "13.0",
-    "icon": "resources/AppIcon.icon"
+    "icon": "resources/AppIcon.icon",
+    "dmgTitle": "Gosthy"
+  },
+  "linux": {
+    "webview": false,
+    "command": ["gosthy"]
   }
 }
