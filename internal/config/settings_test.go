@@ -73,7 +73,7 @@ func TestSettingsJSONRoundTrip(t *testing.T) {
 	if err := os.MkdirAll(session.Dir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	Prefs = Settings{TabBarPosition: TabBarRight, PaneStyle: PaneComfortable, FontSize: DefaultFontSize}
+	Prefs = Settings{TabBarPosition: TabBarRight, PaneStyle: PaneComfortable, FontSize: DefaultFontSize, LineHeight: DefaultLineHeight}
 	Save()
 	b, err := os.ReadFile(Path())
 	if err != nil {
@@ -82,5 +82,32 @@ func TestSettingsJSONRoundTrip(t *testing.T) {
 	var saved Settings
 	if json.Unmarshal(b, &saved) != nil || saved.TabBarPosition != TabBarRight || saved.PaneStyle != PaneComfortable {
 		t.Fatalf("saved %s", b)
+	}
+	if saved.FontSize != 13 || saved.LineHeight != 1 {
+		t.Fatalf("saved typography font=%v line=%v, want 13 / 1", saved.FontSize, saved.LineHeight)
+	}
+}
+
+func TestDefaultTypography(t *testing.T) {
+	if DefaultFontSize != 13 {
+		t.Fatalf("DefaultFontSize=%v, want 13", DefaultFontSize)
+	}
+	if DefaultLineHeight != 1 {
+		t.Fatalf("DefaultLineHeight=%v, want 1", DefaultLineHeight)
+	}
+	var zero Settings
+	zero.applyTypographyDefaults()
+	if zero.FontSize != 13 || zero.LineHeight != 1 {
+		t.Fatalf("empty settings font=%v line=%v, want 13 / 1", zero.FontSize, zero.LineHeight)
+	}
+	ok := Settings{FontSize: 16, LineHeight: 1.2}
+	ok.applyTypographyDefaults()
+	if ok.FontSize != 16 || ok.LineHeight != 1.2 {
+		t.Fatalf("kept custom typography font=%v line=%v", ok.FontSize, ok.LineHeight)
+	}
+	bad := Settings{FontSize: 2, LineHeight: -1}
+	bad.applyTypographyDefaults()
+	if bad.FontSize != 13 || bad.LineHeight != 1 {
+		t.Fatalf("invalid typography font=%v line=%v, want 13 / 1", bad.FontSize, bad.LineHeight)
 	}
 }

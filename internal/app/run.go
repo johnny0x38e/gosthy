@@ -30,6 +30,7 @@ func Run() error {
 	theme.RegisterFonts()
 	config.Load()
 	theme.TermFont.Size = config.Prefs.FontSize
+	theme.TermFont.LineHeight = config.Prefs.LineHeight
 	a := &App{}
 	mygo.App.SetMenu(a.menu())
 	mygo.App.WhenReady(a.open)
