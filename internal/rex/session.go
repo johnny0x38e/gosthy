@@ -100,7 +100,12 @@ func newSession(id string, o CreateOptions) (*session, error) {
 	// The emulator's Conn reads nothing, and what it would answer programs
 	// is dropped: the windows' terminals answer them.
 	pr, pw := io.Pipe()
-	vt, err := terminal.New(terminal.Options{Conn: discard{pr}, Scrollback: scrollback, OnBell: func() { s.bells.Add(1) }})
+	vt, err := terminal.New(terminal.Options{
+		Conn:          discard{pr},
+		Scrollback:    scrollback,
+		NoExitMessage: true, // keep "[Disconnected]" out of attach snapshots
+		OnBell:        func() { s.bells.Add(1) },
+	})
 	if err != nil {
 		p.hangup()
 		return nil, err
