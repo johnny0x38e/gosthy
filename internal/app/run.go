@@ -85,7 +85,8 @@ func (a *App) open() {
 		MinHeight:            340,
 		StateKey:             "main",
 		TitleBarStyle:        mygo.TitleBarHidden,
-		TrafficLightPosition: &mygo.Point{X: 16, Y: 15},
+		TrafficLightPosition: &mygo.Point{X: trafficLightX, Y: (titleH - trafficLightSize) / 2},
+		TitleBarHeight:       titleH,
 		BackgroundColor:      "light-dark(#efe1e6, #231e27)",
 		Content:              ui.View(a.view),
 	}

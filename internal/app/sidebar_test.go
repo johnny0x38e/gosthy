@@ -231,9 +231,6 @@ func TestSidebarUI(t *testing.T) {
 	if _, ok := tt.Find("Sessions"); !ok {
 		t.Fatalf("no sidebar; texts %q", tt.Texts())
 	}
-	if _, ok := tt.Find("Toggle Sidebar"); !ok {
-		t.Fatal("no sidebar toggle")
-	}
 	if n := countTabs(tt); n != 0 {
 		t.Fatalf("left mode rendered %d top tab strips", n)
 	}
@@ -246,6 +243,29 @@ func TestSidebarUI(t *testing.T) {
 	plus, ok := tt.Find("New Session")
 	if !ok {
 		t.Fatal("New Session missing from the sidebar header")
+	}
+	toggle, ok := tt.Find("Toggle Sidebar")
+	if !ok {
+		t.Fatal("no sidebar toggle")
+	}
+	if abs(midY(toggle)-midY(plus)) > 1.5 {
+		t.Errorf("toggle and + should share the traffic-light row: toggle=%+v plus=%+v", toggle, plus)
+	}
+	if plus.X < toggle.X+toggle.W-1 {
+		t.Errorf("+ should sit after the toggle: toggle=%+v plus=%+v", toggle, plus)
+	}
+	if plus.X > toggle.X+toggle.W+12 {
+		t.Errorf("toggle and + should sit next to each other: toggle=%+v plus=%+v", toggle, plus)
+	}
+	heading, ok := tt.AccessByRole(ui.RoleHeading, "Sessions")
+	if !ok {
+		t.Fatal("Sessions heading missing from the sidebar")
+	}
+	if heading.Bounds.Y+2 < toggle.Y+toggle.H {
+		t.Errorf("Sessions should sit below the traffic-light row: heading=%+v toggle=%+v", heading.Bounds, toggle)
+	}
+	if card, ok := sessionRow(tt); ok && heading.Bounds.Y+heading.Bounds.H-2 > card.Bounds.Y {
+		t.Errorf("Sessions should sit above the list: heading=%+v card=%+v", heading.Bounds, card.Bounds)
 	}
 	cmd, ok := tt.Find("Command Palette")
 	if !ok {
@@ -668,13 +688,14 @@ func TestPaneHeaderWindowDrag(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no terminal", pos)
 		}
-		if drag.Bounds.H < headerH-4 {
+		rowH := paneChromeH(true)
+		if drag.Bounds.H < rowH-4 {
 			t.Errorf("%s: window-drag spacer has no height (presses miss it): %+v", pos, drag.Bounds)
 		}
 		if drag.Bounds.W < 24 {
 			t.Errorf("%s: window-drag spacer is too narrow: %+v", pos, drag.Bounds)
 		}
-		if drag.Bounds.Y+drag.Bounds.H < term.Bounds.Y || drag.Bounds.Y > term.Bounds.Y+headerH+paneInset()+8 {
+		if drag.Bounds.Y+drag.Bounds.H < term.Bounds.Y || drag.Bounds.Y > term.Bounds.Y+rowH+workspaceTopPad()+8 {
 			t.Errorf("%s: drag spacer not in the top pane header: drag=%+v term=%+v", pos, drag.Bounds, term.Bounds)
 		}
 		if _, ok := tt.Find("Split Right"); !ok {
@@ -785,14 +806,21 @@ func TestCollapsedSidebarFillsWindow(t *testing.T) {
 		t.Errorf("comfortable collapsed left a rail: term=%+v", term.Bounds)
 	}
 	pane := a.tab().Focus.bounds
-	if pane.X < 6 || pane.Y < 6 {
-		t.Errorf("comfortable collapsed should keep the pane inset: %+v", pane)
+	if pane.X < 6 {
+		t.Errorf("comfortable collapsed should keep a side inset: %+v", pane)
+	}
+	if pane.Y > 1 {
+		t.Errorf("comfortable collapsed pane should sit on the window top: %+v", pane)
+	}
+	if pane.Y+pane.H > 620-6 {
+		t.Errorf("comfortable collapsed should keep a bottom inset: %+v", pane)
 	}
 	toggle, ok := tt.Find("Toggle Sidebar")
 	if !ok {
 		t.Fatal("collapsed header lost the sidebar toggle")
 	}
-	if toggle.Y < pane.Y-2 || toggle.Y > pane.Y+headerH {
+	rowH := paneChromeH(true)
+	if toggle.Y < pane.Y-2 || toggle.Y > pane.Y+rowH {
 		t.Errorf("toggle should sit in the top pane header: toggle=%+v pane=%+v", toggle, pane)
 	}
 	if toggle.X < 60 {
@@ -802,7 +830,7 @@ func TestCollapsedSidebarFillsWindow(t *testing.T) {
 	if !ok {
 		t.Fatal("collapsed header lost the window-drag spacer")
 	}
-	if drag.Bounds.H < headerH-4 || drag.Bounds.X < toggle.X {
+	if drag.Bounds.H < rowH-4 || drag.Bounds.X < toggle.X {
 		t.Errorf("drag spacer should fill the header after the toggle: drag=%+v toggle=%+v", drag.Bounds, toggle)
 	}
 
@@ -826,5 +854,107 @@ func TestCollapsedSidebarFillsWindow(t *testing.T) {
 	}
 	if _, ok := tt.Find("Toggle Sidebar"); !ok {
 		t.Fatal("collapsed right lost the sidebar toggle")
+	}
+}
+
+func midY(r ui.Rect) float32 { return r.Y + r.H/2 }
+
+func TestTopChromeCenterline(t *testing.T) {
+	a, tt := newTestApp(t)
+	// Hidden-title-bar geometry: 12px traffic lights whose top sits at
+	// (titleH - trafficLightSize) / 2, so their vertical center is
+	// titleH / 2 — the AlignItems(Center) line of every titleH chrome row.
+	tt.SetTitleBar(ui.TitleBar{
+		Height: titleH,
+		Left:   trafficLightX + 54,
+		Bottom: (titleH + trafficLightSize) / 2,
+	})
+	const slack float32 = 2
+	line := float32(titleH) / 2
+	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
+		for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
+			for _, collapsed := range []bool{false, true} {
+				name := pos + "/" + style
+				if collapsed {
+					name += "/collapsed"
+				}
+				config.Prefs.TabBarPosition = pos
+				config.Prefs.PaneStyle = style
+				config.Prefs.SidebarCollapsed = collapsed
+				tt.Frame()
+				tt.Frame()
+				toggle, ok := tt.Find("Toggle Sidebar")
+				if !ok {
+					t.Fatalf("%s: missing Toggle Sidebar; texts %q", name, tt.Texts())
+				}
+				split, ok := tt.Find("Split Right")
+				if !ok {
+					t.Fatalf("%s: missing Split Right; texts %q", name, tt.Texts())
+				}
+				if d := abs(midY(toggle) - midY(split)); d > slack {
+					t.Errorf("%s: toggle midY=%v split midY=%v (Δ=%v)", name, midY(toggle), midY(split), d)
+				}
+				if d := abs(midY(toggle) - line); d > slack {
+					t.Errorf("%s: toggle midY=%v off traffic-light centerline %v (Δ=%v)", name, midY(toggle), line, d)
+				}
+				if d := abs(midY(split) - line); d > slack {
+					t.Errorf("%s: split midY=%v off traffic-light centerline %v (Δ=%v)", name, midY(split), line, d)
+				}
+				if !collapsed {
+					plus, ok := tt.Find("New Session")
+					if !ok {
+						t.Fatalf("%s: missing New Session", name)
+					}
+					if d := abs(midY(plus) - line); d > slack {
+						t.Errorf("%s: plus midY=%v off centerline %v (Δ=%v)", name, midY(plus), line, d)
+					}
+					if d := abs(midY(plus) - midY(split)); d > slack {
+						t.Errorf("%s: plus midY=%v split midY=%v (Δ=%v)", name, midY(plus), midY(split), d)
+					}
+					heading, ok := tt.AccessByRole(ui.RoleHeading, "Sessions")
+					if !ok {
+						t.Fatalf("%s: missing Sessions heading", name)
+					}
+					if heading.Bounds.Y+2 < toggle.Y+toggle.H {
+						t.Errorf("%s: Sessions heading still on the traffic-light row: heading=%+v toggle=%+v",
+							name, heading.Bounds, toggle)
+					}
+				}
+				pane := a.tab().Focus.bounds
+				if pane.Y > 1 {
+					t.Errorf("%s: pane header dropped below the window top: %+v", name, pane)
+				}
+			}
+		}
+	}
+}
+
+func TestChromeControlSize(t *testing.T) {
+	_, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = false
+	tt.Frame()
+	host, ok := hostButton(tt)
+	if !ok {
+		t.Fatal("missing host button")
+	}
+	names := []string{"Toggle Sidebar", "New Session", "Command Palette", "Split Right", "Split Down", "Zoom", "Close Pane"}
+	got := map[string]ui.Rect{
+		"Host": host.Bounds,
+	}
+	for _, name := range names {
+		r, ok := tt.Find(name)
+		if !ok {
+			t.Fatalf("missing %s; texts %q", name, tt.Texts())
+		}
+		got[name] = r
+	}
+	for name, r := range got {
+		if abs(r.W-chromeBtn) > 1 || abs(r.H-chromeBtn) > 1 {
+			t.Errorf("%s hit box %+v, want %vx%v", name, r, chromeBtn, chromeBtn)
+		}
+		if abs(r.W-host.Bounds.W) > 1 || abs(r.H-host.Bounds.H) > 1 {
+			t.Errorf("%s hit box %+v differs from host %+v", name, r, host.Bounds)
+		}
 	}
 }

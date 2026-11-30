@@ -12,8 +12,10 @@ import (
 )
 
 const (
-	sidebarRowH  = 28
-	sidebarSessH = 40
+	sidebarRowH     = 28
+	sidebarSessH    = 40
+	sidebarHeadingH = 22 // "Sessions" section label under the traffic-light row
+	sidebarFooterH  = 36
 )
 
 // paneBranch is a pane as it appears in the sidebar tree, with its depth
@@ -208,7 +210,7 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	h := col.Bounds().H
 	col.Children(func() {
 		a.sidebarHeader(c, k)
-		listH := max(h-titleH-36, 40)
+		listH := max(h-titleH-sidebarHeadingH-sidebarFooterH, 40)
 		ui.Scroll(c).Height(listH).Padding(0, pad).Children(func() {
 			for i, t := range slices.Clone(a.tabs) {
 				a.sidebarSession(c, k, i, t)
@@ -274,14 +276,8 @@ func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, side ui.Rect) {
 }
 
 func (a *App) sidebarToggle(c *ui.Context, k *theme.Colors) {
-	if iconButton(
-		c,
-		k,
-		"panel-left",
-		"Toggle Sidebar",
-		26,
-		15,
-	).Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar)).
+	if chromeButton(c, k, "panel-left", "Toggle Sidebar").
+		Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar)).
 		Clicked() {
 		a.toggleSidebar()
 	}
@@ -293,28 +289,40 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 	if config.Prefs.TabBar() == config.TabBarLeft {
 		leftPad = chromeLeft(bar)
 	}
+	// Toggle and + share the traffic-light row. Sessions sits under it,
+	// as a section heading above the list.
 	ui.Row(c).Height(titleH).Padding(0, sidebarPad(), 0, leftPad).Gap(4).
 		AlignItems(ui.Center).DragWindow().Children(func() {
 		a.sidebarToggle(c, k)
-		ui.Text(c, "Sessions").FontSize(12).FontWeight(600).TextColor(k.TextMuted).Grow(1).MinWidth(0).
-			SingleLine().Ellipsis("…")
-		if iconButton(c, k, "plus", "New Session", 26, 15).Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
+		if chromeButton(c, k, "plus", "New Session").Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
 			a.newTab(a.currentDir())
 		}
+		ui.Spacer(c)
 		if ownControls && config.Prefs.TabBar() == config.TabBarRight {
 			a.windowControls(c, k)
 		}
+	})
+	pad := sidebarPad()
+	ui.Row(c).Height(sidebarHeadingH).Padding(0, pad, 2, pad).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, "Sessions").
+			FontSize(11).
+			FontWeight(600).
+			TextColor(k.TextMuted).
+			SingleLine().
+			Ellipsis("…").
+			Role(ui.RoleHeading).
+			Level(2)
 	})
 }
 
 // sidebarFooter is the bottom-left of the session sidebar: the compact
 // host/server icon beside the command palette. The + button stays in the
-// header next to Sessions.
+// top chrome row next to the sidebar toggle.
 func (a *App) sidebarFooter(c *ui.Context, k *theme.Colors) {
 	pad := sidebarPad()
-	ui.Row(c).Height(36).Padding(0, pad, 4, pad).Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
+	ui.Row(c).Height(sidebarFooterH).Padding(0, pad, 4, pad).Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
 		a.hostButton(c, k, true)
-		a.paletteButton(c, k, 26, 15)
+		a.paletteButton(c, k)
 		ui.Spacer(c)
 	})
 }
