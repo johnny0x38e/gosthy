@@ -113,9 +113,11 @@ func paneInset() float32 {
 	return gap
 }
 
-// sidebarPad is the horizontal inset of the session list, equal on both
-// sides so the cards sit evenly between the window edge and the terminal.
-func sidebarPad() float32 { return gap }
+// sidebarPad is the horizontal inset of the session list, heading, and
+// footer. It matches TrafficLightPosition.X so those left edges share a
+// vertical guide with the macOS close button, and the same inset on the
+// right keeps the sidebar balanced.
+func sidebarPad() float32 { return trafficLightX }
 
 // chromeLeft is the padding that clears macOS traffic lights, or a small
 // inset when the window has none (full screen, tests, Linux).
