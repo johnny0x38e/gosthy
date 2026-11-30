@@ -668,6 +668,12 @@ func TestPaneHeaderWindowDrag(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no terminal", pos)
 		}
+		if drag.Bounds.H < headerH-4 {
+			t.Errorf("%s: window-drag spacer has no height (presses miss it): %+v", pos, drag.Bounds)
+		}
+		if drag.Bounds.W < 24 {
+			t.Errorf("%s: window-drag spacer is too narrow: %+v", pos, drag.Bounds)
+		}
 		if drag.Bounds.Y+drag.Bounds.H < term.Bounds.Y || drag.Bounds.Y > term.Bounds.Y+headerH+paneInset()+8 {
 			t.Errorf("%s: drag spacer not in the top pane header: drag=%+v term=%+v", pos, drag.Bounds, term.Bounds)
 		}
@@ -727,21 +733,26 @@ func TestSidebarResizeHandleAlignment(t *testing.T) {
 				t.Fatalf("%s %s: no sidebar splitter", pos, style)
 			}
 			mid := split.Bounds.X + split.Bounds.W/2
-			gapMid := (card.Bounds.X + card.Bounds.W + pane.X) / 2
+			border := pane.X
 			if pos == config.TabBarRight {
-				gapMid = (pane.X + pane.W + card.Bounds.X) / 2
+				border = pane.X + pane.W
 			}
-			if abs(mid-gapMid) > 8 {
-				t.Errorf("%s %s: resize handle %+v is not on the card/pane gap (mid=%v gap=%v card=%+v pane=%+v)",
-					pos, style, split.Bounds, mid, gapMid, card.Bounds, pane)
+			if abs(mid-border) > 6 {
+				t.Errorf("%s %s: resize handle %+v is not on the terminal edge (mid=%v border=%v card=%+v pane=%+v)",
+					pos, style, split.Bounds, mid, border, card.Bounds, pane)
 			}
-			if pos == config.TabBarLeft && mid < card.Bounds.X+card.Bounds.W-4 {
-				t.Errorf("%s %s: resize handle sits inside the session card: mid=%v card=%+v",
+			if pos == config.TabBarLeft && mid < card.Bounds.X+card.Bounds.W {
+				t.Errorf("%s %s: resize handle sits on the session card: mid=%v card=%+v",
 					pos, style, mid, card.Bounds)
 			}
-			tt.Move(mid, split.Bounds.Y+20)
+			if pos == config.TabBarRight && mid > card.Bounds.X {
+				t.Errorf("%s %s: resize handle sits on the session card: mid=%v card=%+v",
+					pos, style, mid, card.Bounds)
+			}
+			tt.Move(border, pane.Y+20)
 			if tt.Cursor() != ui.CursorResizeColumn {
-				t.Errorf("%s %s: expected resize cursor on the boundary, got %v", pos, style, tt.Cursor())
+				t.Errorf("%s %s: expected resize cursor on the terminal edge x=%v, got %v",
+					pos, style, border, tt.Cursor())
 			}
 			inside := card.Bounds.X + card.Bounds.W - 16
 			if pos == config.TabBarRight {
@@ -791,8 +802,8 @@ func TestCollapsedSidebarFillsWindow(t *testing.T) {
 	if !ok {
 		t.Fatal("collapsed header lost the window-drag spacer")
 	}
-	if drag.Bounds.X < toggle.X {
-		t.Errorf("drag spacer should sit after the toggle: drag=%+v toggle=%+v", drag.Bounds, toggle)
+	if drag.Bounds.H < headerH-4 || drag.Bounds.X < toggle.X {
+		t.Errorf("drag spacer should fill the header after the toggle: drag=%+v toggle=%+v", drag.Bounds, toggle)
 	}
 
 	config.Prefs.PaneStyle = config.PaneCompact

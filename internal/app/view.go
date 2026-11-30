@@ -437,7 +437,15 @@ func (a *App) paneHeader(
 		prog = programs.Of(p.info.Shell)
 	}
 	pad, showToggle := a.paneLead(c, lead)
+	// DragWindow belongs on this row, as on titleBar and the sidebar
+	// header: empty space then hits a handle of Height(headerH). A
+	// zero-height spacer would miss the press, and card.Pressed() would
+	// take it as a click.
+	dragChrome := atTop && config.Prefs.VerticalTabs()
 	h := ui.Row(c).Height(headerH).Padding(0, 8, 0, pad).Gap(7).AlignItems(ui.Center).MinWidth(0)
+	if dragChrome {
+		h.DragWindow()
+	}
 	h.Children(func() {
 		if showToggle {
 			a.sidebarToggle(c, k)
@@ -474,15 +482,17 @@ func (a *App) paneHeader(
 				a.activityBadge(c, k, p)
 			})
 		})
-		drag := ui.Box(c.Key("drag")).Grow(1).MinWidth(24).MinHeight(0)
-		if atTop && config.Prefs.VerticalTabs() {
-			drag.DragWindow().Role(ui.RoleGroup).Label("Move Window")
+		fill := ui.Spacer(c).MinWidth(24).Height(headerH)
+		if dragChrome {
+			// Same handle as the row: a press on this strip must not fall
+			// through to the pane card's Pressed() click.
+			fill.DragWindow().Role(ui.RoleGroup).Label("Move Window")
 		} else {
-			if drag.DoubleClicked() {
+			if fill.DoubleClicked() {
 				t.setFocus(p)
 				a.toggleZoom()
 			}
-			if drag.Clicked() {
+			if fill.Clicked() {
 				t.setFocus(p)
 				a.focusReq = p
 			}
