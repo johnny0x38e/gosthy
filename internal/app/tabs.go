@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -9,6 +9,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/programs"
+	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
 const (
@@ -23,7 +27,7 @@ const (
 // tabStrip draws the tabs, in a track as wide as they are, which shrinks
 // with them when the title bar has no room for them all. The track is part
 // of the title bar: its edges and the gaps between tabs drag the window.
-func (a *App) tabStrip(c *ui.Context, k *colors) {
+func (a *App) tabStrip(c *ui.Context, k *theme.Colors) {
 	widths := make([]float32, len(a.tabs))
 	total := float32(4 + max(len(a.tabs)-1, 0)) // the padding and separators
 	for i, t := range a.tabs {
@@ -31,7 +35,7 @@ func (a *App) tabStrip(c *ui.Context, k *colors) {
 		total += widths[i]
 	}
 	track := ui.Row(c).Basis(total).Shrink(1).MinWidth(0).Height(tabH+4).Padding(2).Radius((tabH+4)/2).
-		Background(k.track).Border(0.5, k.trackBorder).AlignItems(ui.Center).ClipX().
+		Background(k.Track).Border(0.5, k.TrackBorder).AlignItems(ui.Center).ClipX().
 		DragWindow().Role(ui.RoleTabList).Label("Tabs")
 	tabs := slices.Clone(a.tabs)
 	track.Children(func() {
@@ -39,7 +43,7 @@ func (a *App) tabStrip(c *ui.Context, k *colors) {
 			if i > 0 {
 				sep := ui.Box(c).Size(1, 16).Shrink(0)
 				if i != a.active && i-1 != a.active {
-					sep.Background(k.tabSep)
+					sep.Background(k.TabSep)
 				}
 			}
 			a.tabItem(c, k, i, t, widths[i])
@@ -70,16 +74,16 @@ func tabLabel(name, detail string, nameColor, detailColor ui.Color) []ui.Span {
 const titleFree = 56
 
 // tabItem draws a tab: the tiles of its panes' programs and its label.
-func (a *App) tabItem(c *ui.Context, k *colors, i int, t *Tab, width float32) {
+func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float32) {
 	active := i == a.active
 	e := ui.Row(c.Key(t.ID)).Height(tabH).Basis(width).Shrink(1).MinWidth(64).
 		Padding(0, 10, 0, 6).Gap(9).AlignItems(ui.Center).Radius(tabH / 2).Role(ui.RoleTab).Selected(active)
 	name, detail := t.label()
 	e.Label(name + " " + detail)
 	if active {
-		e.Background(k.tabActive).Shadow(0, 1, 2, 0, k.shadow).Shadow(0, 2, 8, 0, k.shadow)
+		e.Background(k.TabActive).Shadow(0, 1, 2, 0, k.Shadow).Shadow(0, 2, 8, 0, k.Shadow)
 	} else if e.Hovered() {
-		e.Background(k.hover)
+		e.Background(k.Hover)
 	}
 	e.Transition(ui.ElementTransition{Colors: true, Position: true, Duration: 160 * time.Millisecond})
 	e.Drag(t)
@@ -87,7 +91,7 @@ func (a *App) tabItem(c *ui.Context, k *colors, i int, t *Tab, width float32) {
 		a.moveTab(dragged, i)
 	}
 	if _, over := ui.DragOver[*Tab](e); over {
-		e.Border(1.5, k.busy.Alpha(0.6))
+		e.Border(1.5, k.Busy.Alpha(0.6))
 	}
 	if e.Dragging() {
 		e.Opacity(0.4)
@@ -105,13 +109,13 @@ func (a *App) tabItem(c *ui.Context, k *colors, i int, t *Tab, width float32) {
 	hovered := e.Hovered()
 	e.Children(func() {
 		a.tiles(c, k, t)
-		if a.renaming == t && prefs.SidebarCollapsed {
+		if a.renaming == t && config.Prefs.SidebarCollapsed {
 			a.renameField(c, t, name)
 			return
 		}
-		nameColor, detailColor := k.text, k.textFaint
+		nameColor, detailColor := k.Text, k.TextFaint
 		if !active {
-			nameColor = k.textMuted
+			nameColor = k.TextMuted
 		}
 		label := ui.Box(c).Grow(1).MinWidth(0).Height(18)
 		label.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -123,9 +127,9 @@ func (a *App) tabItem(c *ui.Context, k *colors, i int, t *Tab, width float32) {
 				a.later(c, func() { a.closeTab(t) })
 			}
 		} else if t.attention() {
-			ui.Box(c).Size(7, 7).Radius(4).Background(k.attention).Margin(0, 5, 0, 0)
+			ui.Box(c).Size(7, 7).Radius(4).Background(k.Attention).Margin(0, 5, 0, 0)
 		} else if a.tabBusy(c, t) {
-			activityDot(c, k.busy, 5.5)
+			activityDot(c, k.Busy, 5.5)
 		}
 	})
 }
@@ -226,7 +230,7 @@ func (a *App) tabMenu(m *ui.Menu, t *Tab) {
 
 // tiles draws the tiles of a tab's programs: the focused pane's in front,
 // the others peeking out behind it.
-func (a *App) tiles(c *ui.Context, k *colors, t *Tab) {
+func (a *App) tiles(c *ui.Context, k *theme.Colors, t *Tab) {
 	panes := t.panes()
 	front := t.Focus
 	var back []*Pane
@@ -252,20 +256,20 @@ func (a *App) tiles(c *ui.Context, k *colors, t *Tab) {
 	})
 }
 
-func paneProgram(p *Pane) program {
+func paneProgram(p *Pane) programs.Program {
 	if p.info.Idle || p.info.Program == "" {
-		return programOf(p.info.Shell)
+		return programs.Of(p.info.Shell)
 	}
-	return programOf(p.info.Program)
+	return programs.Of(p.info.Program)
 }
 
 // drawTile draws a program's tile: a rounded card of its color with a
 // light rim, and its glyph when it is in front.
-func drawTile(p *ui.Painter, k *colors, r ui.Rect, prog program, glyph bool) {
+func drawTile(p *ui.Painter, k *theme.Colors, r ui.Rect, prog programs.Program, glyph bool) {
 	const rad = 4.5
 	p.Shadow(r, rad, 0, 0.5, 1.5, 0, ui.RGBA(0, 0, 0, 0.18))
 	rim := ui.Rect{X: r.X - 1, Y: r.Y - 1, W: r.W + 2, H: r.H + 2}
-	p.Fill(rim, k.tileRim, rad+1)
+	p.Fill(rim, k.TileRim, rad+1)
 	p.Fill(r, prog.TileBg, rad)
 	if prog.TileBorder {
 		p.Stroke(r, ui.RGBA(0, 0, 0, 0.12), rad, 0.5)
@@ -284,7 +288,7 @@ func drawTile(p *ui.Painter, k *colors, r ui.Rect, prog program, glyph bool) {
 		g = prog.Glyph
 	}
 	s := float32(11)
-	p.Icon(icon(g), ui.Rect{X: r.X + (r.W-s)/2, Y: r.Y + (r.H-s)/2, W: s, H: s}, prog.TileFg)
+	p.Icon(programs.Icon(g), ui.Rect{X: r.X + (r.W-s)/2, Y: r.Y + (r.H-s)/2, W: s, H: s}, prog.TileFg)
 }
 
 // fadeText draws spans on a line, fading the end out when they do not

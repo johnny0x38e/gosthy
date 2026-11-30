@@ -1,29 +1,28 @@
-package main
+// Package programs is how processes show: names, glyphs, and tab tiles.
+package programs
 
 import (
-	"embed"
 	"path"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-)
 
-//go:embed assets/icons/*.svg assets/brands/*.svg
-var assets embed.FS
+	"github.com/johnny0x38e/gosthy/assets"
+)
 
 var svgs = map[string]*ui.SVG{}
 
-// icon returns an embedded SVG: "x" from the icons, "brand:git" from the
+// Icon returns an embedded SVG: "x" from the icons, "brand:git" from the
 // brands.
-func icon(name string) *ui.SVG {
+func Icon(name string) *ui.SVG {
 	if s, ok := svgs[name]; ok {
 		return s
 	}
-	file := "assets/icons/" + name + ".svg"
+	file := "icons/" + name + ".svg"
 	if b, ok := strings.CutPrefix(name, "brand:"); ok {
-		file = "assets/brands/" + b + ".svg"
+		file = "brands/" + b + ".svg"
 	}
-	data, err := assets.ReadFile(file)
+	data, err := assets.FS.ReadFile(file)
 	if err != nil {
 		panic(err)
 	}
@@ -32,9 +31,9 @@ func icon(name string) *ui.SVG {
 	return s
 }
 
-// program is how a program shows: its name, its glyph in headers, and the
+// Program is how a program shows: its name, its glyph in headers, and the
 // tile of tabs.
-type program struct {
+type Program struct {
 	Name string
 	// Glyph is the icon of the pane's header, in the color of the text.
 	Glyph string
@@ -49,7 +48,7 @@ type program struct {
 }
 
 var (
-	shellTile = program{
+	shellTile = Program{
 		Glyph:     "square-terminal",
 		TileGlyph: "terminal",
 		TileBg:    ui.Hex("#1d2420"),
@@ -57,7 +56,7 @@ var (
 		Shell:     true,
 	}
 
-	programs = map[string]program{
+	catalog = map[string]Program{
 		"codex": {
 			Name:       "Codex",
 			Glyph:      "brand:openai",
@@ -144,18 +143,18 @@ var (
 )
 
 func init() {
-	programs["python3"] = programs["python"]
-	programs["ipython"] = programs["python"]
-	programs["view"] = programs["vim"]
-	programs["vi"] = programs["vim"]
-	programs["less"] = program{Name: "Pager", Glyph: "file-code", TileBg: ui.Hex("#475569"), TileFg: ui.Hex("#ffffff")}
-	programs["man"] = programs["less"]
+	catalog["python3"] = catalog["python"]
+	catalog["ipython"] = catalog["python"]
+	catalog["view"] = catalog["vim"]
+	catalog["vi"] = catalog["vim"]
+	catalog["less"] = Program{Name: "Pager", Glyph: "file-code", TileBg: ui.Hex("#475569"), TileFg: ui.Hex("#ffffff")}
+	catalog["man"] = catalog["less"]
 }
 
-// programOf returns how a program shows, by the name of its process.
-func programOf(name string) program {
+// Of returns how a program shows, by the name of its process.
+func Of(name string) Program {
 	name = strings.TrimPrefix(path.Base(name), "-")
-	if p, ok := programs[strings.ToLower(name)]; ok {
+	if p, ok := catalog[strings.ToLower(name)]; ok {
 		return p
 	}
 	if shells[name] {
@@ -163,13 +162,11 @@ func programOf(name string) program {
 		p.Name = name
 		return p
 	}
-	// Any other program: its own name, on a tile of a color of its own.
-	p := program{Name: name, Glyph: "square-terminal", TileGlyph: "terminal", TileFg: ui.Hex("#ffffff")}
+	p := Program{Name: name, Glyph: "square-terminal", TileGlyph: "terminal", TileFg: ui.Hex("#ffffff")}
 	p.TileBg = hashColor(name)
 	return p
 }
 
-// hashColor picks a color for a name, the same every time.
 func hashColor(s string) ui.Color {
 	palette := []string{"#6d5bd0", "#2f80ed", "#0f9d8a", "#d9822b", "#c2417d", "#3a7d44", "#8a5a44", "#4e5d94"}
 	h := uint32(2166136261)

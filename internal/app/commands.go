@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -8,6 +8,10 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/programs"
+	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
 // command is an action of the menus and the command palette.
@@ -180,21 +184,21 @@ var (
 		Accel: "CmdOrCtrl+=",
 		Keys:  "⌘+",
 		Other: shortcut{ui.Ctrl, ui.KeyEqual},
-		Run:   func(a *App) { a.setFontSize(termFont.Size + 1) },
+		Run:   func(a *App) { a.setFontSize(theme.TermFont.Size + 1) },
 	}
 	cmdSmaller = command{
 		Title: "Smaller Text",
 		Accel: "CmdOrCtrl+-",
 		Keys:  "⌘−",
 		Other: shortcut{ui.Ctrl, ui.KeyMinus},
-		Run:   func(a *App) { a.setFontSize(termFont.Size - 1) },
+		Run:   func(a *App) { a.setFontSize(theme.TermFont.Size - 1) },
 	}
 	cmdActualSize = command{
 		Title: "Actual Size",
 		Accel: "CmdOrCtrl+0",
 		Keys:  "⌘0",
 		Other: shortcut{ui.Ctrl, ui.Key0},
-		Run:   func(a *App) { a.setFontSize(defaultFontSize) },
+		Run:   func(a *App) { a.setFontSize(config.DefaultFontSize) },
 	}
 	cmdLight  = command{Title: "Appearance: Light", Run: func(a *App) { a.setAppearance("light") }}
 	cmdDark   = command{Title: "Appearance: Dark", Run: func(a *App) { a.setAppearance("dark") }}
@@ -303,7 +307,7 @@ func (a *App) menu() *mygo.Menu {
 		return &mygo.MenuItem{
 			Label:   label,
 			Type:    mygo.MenuItemRadio,
-			Checked: prefs.Appearance == v,
+			Checked: config.Prefs.Appearance == v,
 			Click: func(*mygo.MenuItem, *mygo.Window) {
 				a.setAppearance(v)
 			},
@@ -585,7 +589,7 @@ func fuzzy(s, q string) bool {
 }
 
 // palette draws the command palette, over the window.
-func (a *App) palette(c *ui.Context, k *colors) {
+func (a *App) palette(c *ui.Context, k *theme.Colors) {
 	if !a.paletteOpen {
 		return
 	}
@@ -596,17 +600,17 @@ func (a *App) palette(c *ui.Context, k *colors) {
 	// query move it, and only then, so that the wheel scrolls the list.
 	reveal := false
 	ui.DialogBase(c, &a.paletteOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(k.backdrop).Justify(ui.Start).Padding(78, 0, 0, 0)
-		panel.Width(560).MaxHeight(440).Radius(16).Background(k.panel).Border(1, k.panelBorder).
+		backdrop.Background(k.Backdrop).Justify(ui.Start).Padding(78, 0, 0, 0)
+		panel.Width(560).MaxHeight(440).Radius(16).Background(k.Panel).Border(1, k.PanelBorder).
 			Shadow(0, 24, 60, -8, ui.RGBA(0, 0, 0, 0.28)).Shadow(0, 2, 6, 0, ui.RGBA(0, 0, 0, 0.06)).Clip()
 		ui.Row(c).
 			Padding(12, 16).
 			Gap(10).
 			AlignItems(ui.Center).
 			BorderWidth(0, 0, 1, 0).
-			BorderColor(k.panelBorder).
+			BorderColor(k.PanelBorder).
 			Children(func() {
-				ui.Icon(c, icon("search")).Size(17, 17).TextColor(k.textFaint)
+				ui.Icon(c, programs.Icon("search")).Size(17, 17).TextColor(k.TextFaint)
 				in := ui.TextInputBase(c, &a.paletteQuery).
 					Grow(1).
 					FontSize(15).
@@ -629,7 +633,7 @@ func (a *App) palette(c *ui.Context, k *colors) {
 		listH := float32(min(max(len(items), 1)*34+12, 384))
 		ui.Scroll(c).Height(listH).Padding(6).Children(func() {
 			if len(items) == 0 {
-				ui.Text(c, "No matches").FontSize(13).TextColor(k.textFaint).Padding(14)
+				ui.Text(c, "No matches").FontSize(13).TextColor(k.TextFaint).Padding(14)
 			}
 			for i, it := range items {
 				row := ui.Row(c.Key(i)).
@@ -640,23 +644,23 @@ func (a *App) palette(c *ui.Context, k *colors) {
 					AlignItems(ui.Center).
 					Cursor(ui.CursorPointer)
 				if i == a.paletteSel {
-					row.Background(k.panelSel)
+					row.Background(k.PanelSel)
 					if reveal {
 						row.ScrollIntoView()
 					}
 				} else if row.Hovered() {
-					row.Background(k.hover)
+					row.Background(k.Hover)
 				}
 				if row.Clicked() {
 					a.paletteOpen = false
 					it.run()
 				}
 				row.Children(func() {
-					ui.Icon(c, icon(it.glyph)).Size(15, 15).TextColor(k.textMuted)
+					ui.Icon(c, programs.Icon(it.glyph)).Size(15, 15).TextColor(k.TextMuted)
 					ui.Text(c, it.title).
 						FontSize(13.5).
 						FontWeight(500).
-						TextColor(k.text).
+						TextColor(k.Text).
 						SingleLine().
 						Ellipsis("…").
 						Shrink(0.3).
@@ -664,7 +668,7 @@ func (a *App) palette(c *ui.Context, k *colors) {
 					if it.detail != "" {
 						ui.Text(c, it.detail).
 							FontSize(13).
-							TextColor(k.textFaint).
+							TextColor(k.TextFaint).
 							SingleLine().
 							Ellipsis("…").
 							Shrink(1).
@@ -674,10 +678,10 @@ func (a *App) palette(c *ui.Context, k *colors) {
 					if it.keys != "" {
 						ui.Text(c, it.keys).
 							FontSize(12).
-							TextColor(k.textFaint).
+							TextColor(k.TextFaint).
 							Padding(2, 7).
 							Radius(6).
-							Background(k.hover).
+							Background(k.Hover).
 							Shrink(0)
 					}
 				})
