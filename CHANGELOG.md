@@ -41,6 +41,12 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
 
 #### Changed
 
+- Session daemon process name is `Gosthy Server` (`pgrep -l "Gosthy Server"`).
+  The macOS app bundle stays `Gosthy.app`. An old `gorex` daemon from a
+  pre-rebrand build can keep running on its own socket; quit those sessions or
+  `pkill -x gorex`.
+- `mygo.json` sets `slug` to `gosthy`, `linux.command` to `gosthy`, and
+  `macos.dmgTitle` to `Gosthy`.
 - New geometric macOS app icon: Dark (carbon + acid-lime), Light (porcelain +
   forest-emerald), and Clear/Tinted Liquid Glass appearances in
   `resources/AppIcon.icon` (Icon Composer, compiled by MyGo via `xcrun actool`
@@ -94,6 +100,11 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
 
 #### 变更
 
+- 会话守护进程名为 `Gosthy Server`（`pgrep -l "Gosthy Server"`）。macOS 应用包
+  仍为 `Gosthy.app`。更名前留下的 `gorex` 守护进程可能仍在旧套接字上运行：结束其
+  会话，或执行 `pkill -x gorex`。
+- `mygo.json` 将 `slug` 设为 `gosthy`，`linux.command` 设为 `gosthy`，
+  `macos.dmgTitle` 设为 `Gosthy`。
 - 新的几何风格 macOS 应用图标：深色（碳黑 + 酸橙）、浅色（瓷白 + 森林绿）以及
   Clear/Tinted Liquid Glass 外观，位于 `resources/AppIcon.icon`（Icon Composer，
   MyGo 在 Xcode 26+ 上通过 `xcrun actool` 编译），`resources/icon.png` 为

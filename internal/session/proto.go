@@ -13,11 +13,34 @@ import (
 	"hash/fnv"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"time"
 )
 
 // ProtocolVersion changes whenever the wire protocol does.
 const ProtocolVersion = 1
+
+// ProcessName is the session server process name, as pgrep and Activity
+// Monitor show it. MyGo names the GUI executable after mygo.json "name"
+// ("Gosthy"), which keeps the macOS bundle Gosthy.app; Spawn runs a helper
+// of this name so the daemon is "Gosthy Server". It is 13 bytes, which fits
+// in macOS p_comm (15 visible characters; the 16th is the trailing NUL).
+const ProcessName = "Gosthy Server"
+
+// IsProcessName reports whether base is the session server's process name.
+// On Unix that is exactly "Gosthy Server" (pgrep is case-sensitive; the GUI
+// binary in Gosthy.app is "Gosthy"). On Windows the .exe suffix and letter
+// case are ignored.
+func IsProcessName(base string) bool {
+	if runtime.GOOS == "windows" {
+		if ext := filepath.Ext(base); strings.EqualFold(ext, ".exe") {
+			base = strings.TrimSuffix(base, ext)
+		}
+		return strings.EqualFold(base, ProcessName)
+	}
+	return base == ProcessName
+}
 
 // Request is a line of the control connection, from the client.
 type Request struct {
