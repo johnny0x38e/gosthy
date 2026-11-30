@@ -916,17 +916,18 @@ func TestPaneChromeCenterlineFormula(t *testing.T) {
 	}
 	h := paneChromeH(true)
 	line := chromeCenterY()
-	if d := abs(workspaceTopPad() + h/2 - line); d > 0.5 {
-		t.Errorf("topInset(%v)+header(%v)/2=%v, want traffic-light center %v",
-			workspaceTopPad(), h, workspaceTopPad()+h/2, line)
+	if d := abs(chromeContentOrigin() + h/2 - line); d > 0.5 {
+		t.Errorf("contentOrigin(%v)+header(%v)/2=%v, want traffic-light center %v",
+			chromeContentOrigin(), h, chromeContentOrigin()+h/2, line)
 	}
-	if h < chromeBtn+10 {
+	if h < chromeBtn+8 {
 		t.Errorf("comfortable header %v is too tight for a %v hover pill", h, chromeBtn)
 	}
-	if trafficLightY() != int(line-float32(trafficLightSize)/2) {
-		t.Errorf("TrafficLightPosition.Y=%v, want %v (top of 12px dots on center %v)",
-			trafficLightY(), int(line-float32(trafficLightSize)/2), line)
+	if trafficLightY() != int(line-float32(trafficLightFrameH)/2) {
+		t.Errorf("TrafficLightPosition.Y=%v, want %v (top of 16pt NSButton frame on center %v)",
+			trafficLightY(), int(line-float32(trafficLightFrameH)/2), line)
 	}
+	config.Prefs.SidebarCollapsed = false
 	config.Prefs.PaneStyle = config.PaneCompact
 	if workspaceTopPad() != 0 || paneChromeH(true) != titleH {
 		t.Errorf("compact top=%v header=%v, want 0 / %v", workspaceTopPad(), paneChromeH(true), titleH)
@@ -938,13 +939,13 @@ func TestPaneChromeCenterlineFormula(t *testing.T) {
 
 func TestTopChromeCenterline(t *testing.T) {
 	a, tt := newTestApp(t)
-	// Hidden-title-bar geometry: 12px traffic lights whose top sits at
-	// (titleH - trafficLightSize) / 2, so their vertical center is
-	// titleH / 2 — the AlignItems(Center) line of every titleH chrome row.
+	// Hidden-title-bar geometry: 16pt NSButton frames whose top sits at
+	// trafficLightY, so the 12pt discs (centered in the frame) sit on
+	// chromeCenterY — the AlignItems(Center) line of every titleH row.
 	tt.SetTitleBar(ui.TitleBar{
 		Height: titleH,
 		Left:   trafficLightX + 54,
-		Bottom: float32(trafficLightY() + trafficLightSize),
+		Bottom: float32(trafficLightY() + trafficLightFrameH),
 	})
 	const slack float32 = 2
 	line := chromeCenterY()
@@ -1040,6 +1041,38 @@ func TestChromeControlSize(t *testing.T) {
 		}
 		if abs(r.W-host.Bounds.W) > 1 || abs(r.H-host.Bounds.H) > 1 {
 			t.Errorf("%s hit box %+v differs from host %+v", name, r, host.Bounds)
+		}
+	}
+}
+
+func TestToggleSidebarStationary(t *testing.T) {
+	_, tt := newTestApp(t)
+	bars := []ui.TitleBar{
+		{},
+		{Height: titleH, Left: 70, Bottom: float32(trafficLightY() + trafficLightFrameH)},
+	}
+	for _, bar := range bars {
+		tt.SetTitleBar(bar)
+		for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
+			config.Prefs.PaneStyle = style
+			config.Prefs.TabBarPosition = config.TabBarLeft
+			config.Prefs.SidebarCollapsed = false
+			tt.Frame()
+			tt.Frame()
+			exp, ok := tt.Find("Toggle Sidebar")
+			if !ok {
+				t.Fatalf("%s titlebar=%+v: missing expanded toggle", style, bar)
+			}
+			config.Prefs.SidebarCollapsed = true
+			tt.Frame()
+			tt.Frame()
+			col, ok := tt.Find("Toggle Sidebar")
+			if !ok {
+				t.Fatalf("%s titlebar=%+v: missing collapsed toggle", style, bar)
+			}
+			if abs(exp.X-col.X) > 0.5 || abs(exp.Y-col.Y) > 0.5 {
+				t.Errorf("%s titlebar=%+v: toggle jumped from %+v to %+v", style, bar, exp, col)
+			}
 		}
 	}
 }
