@@ -4,6 +4,7 @@ package session
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -94,9 +95,13 @@ func newSession(id string, o CreateOptions) (*session, error) {
 	// The emulator's Conn reads nothing, and what it would answer programs
 	// is dropped: the windows' terminals answer them.
 	pr, pw := io.Pipe()
+	limit := scrollback
+	if o.Scrollback > 0 {
+		limit = o.Scrollback
+	}
 	vt, err := terminal.New(terminal.Options{
 		Conn:          discard{pr},
-		Scrollback:    scrollback,
+		Scrollback:    limit,
 		NoExitMessage: true, // keep "[Disconnected]" out of attach snapshots
 		OnBell:        func() { s.bells.Add(1) },
 	})
@@ -219,7 +224,8 @@ func (s *session) drop(a *attached) {
 // attach attaches a connection: it gets a snapshot of the session's
 // screen and scrollback at its size, then what the session prints, and
 // what it sends is typed.
-func (s *session) attach(conn net.Conn, input io.Reader, cols, rows int) {
+func (s *session) attach(conn net.Conn, input io.Reader, request Attach) {
+	cols, rows := request.Cols, request.Rows
 	a := &attached{conn: conn, out: make(chan []byte, 2048)}
 	s.resizeMu.Lock()
 	s.mu.Lock()
@@ -233,7 +239,11 @@ func (s *session) attach(conn net.Conn, input io.Reader, cols, rows int) {
 	// Reconnect can resume after a partial escape sequence. Cancel it and
 	// reset the screen and its history before replaying the snapshot.
 	prefix := "{\"ok\":true}\n\x18\x1b[?1049l\x1b[3J\x1bc\x1b]2;" + s.vt.Title() + "\x07"
-	a.out <- append([]byte(prefix), s.vt.Snapshot()...)
+	snapshot := append([]byte(prefix), s.vt.Snapshot()...)
+	if shape := request.CursorShape; shape == 1 || shape == 3 || shape == 5 {
+		snapshot = fmt.Appendf(snapshot, "\x1b[%d q", shape)
+	}
+	a.out <- snapshot
 	s.clients[a] = struct{}{}
 	s.mu.Unlock()
 	go a.writer()

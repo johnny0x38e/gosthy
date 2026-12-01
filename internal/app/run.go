@@ -31,10 +31,12 @@ func Run() error {
 	}
 	theme.RegisterFonts()
 	config.Load()
+	theme.TermFont.Family = theme.TermFamily(config.Prefs.TermFontFamily)
 	theme.TermFont.Size = config.Prefs.FontSize
 	theme.TermFont.LineHeight = config.Prefs.LineHeight
 	a := &App{}
-	mygo.App.SetMenu(a.menu())
+	a.menuBar = a.menu()
+	mygo.App.SetMenu(a.menuBar)
 	mygo.App.WhenReady(a.open)
 	mygo.App.OnActivate(func(hasVisibleWindows bool) {
 		if !hasVisibleWindows && a.win == nil {
@@ -70,6 +72,7 @@ func (a *App) open() {
 	}
 	a.client, a.hello, a.err = client, hello, ""
 	a.reset()
+	a.applyWindowDefaults()
 	opts := mygo.WindowOptions{
 		Title:                "Gosthy",
 		Width:                1000,
@@ -77,10 +80,13 @@ func (a *App) open() {
 		MinWidth:             640,
 		MinHeight:            340,
 		StateKey:             "main",
+		AutoHideMenuBar:      true, // the custom chrome stays clear; Alt shows the menu
 		TitleBarStyle:        mygo.TitleBarHidden,
-		TrafficLightPosition: &mygo.Point{X: trafficLightX, Y: trafficLightY()},
+		TrafficLightPosition: &mygo.Point{X: trafficLightX, Y: int(trafficLightY(mainChromeH(), trafficLightFrameH))},
 		TitleBarHeight:       titleH,
-		BackgroundColor:      "light-dark(#efe1e6, #231e27)",
+		Vibrancy:             mygo.VibrancyGlass,
+		VibrancyTint:         a.windowTint(),
+		BackgroundColor:      a.windowBackground(),
 		Content:              ui.View(a.view),
 	}
 	if ownControls {
@@ -89,8 +95,9 @@ func (a *App) open() {
 	}
 	win := mygo.NewWindow(opts)
 	a.win = win
+	watchMainTrafficLights(win)
 	if !a.restore() {
-		a.newTab(homeDir())
+		a.newTab(a.startDir())
 	}
 	a.changed()
 	go a.poll(win, client)
@@ -186,6 +193,31 @@ func (a *App) saveNow() {
 	select {
 	case <-done:
 	case <-time.After(time.Second):
+	}
+}
+
+// syncWindowChrome gives both windows the current appearance's background,
+// Liquid Glass and tint. A window keeps the appearance it was made in until
+// told again; without this, a settings window opened in light stays light in
+// dark.
+func (a *App) syncWindowChrome() {
+	for _, win := range []*mygo.Window{a.win, a.settingsWin} {
+		if win == nil {
+			continue
+		}
+		win.SetVibrancy(mygo.VibrancyGlass)
+		ignore(win.SetVibrancyTint(a.windowTint()))
+		ignore(win.SetBackgroundColor(a.windowBackground()))
+		win.Invalidate()
+	}
+}
+
+// applyWindowDefaults sets the state a new main window opens with: the
+// sidebar follows its default, not the state of the last window.
+func (a *App) applyWindowDefaults() {
+	config.Prefs.SidebarCollapsed = config.Prefs.SidebarDefaultCollapsed
+	if a.settingsWin != nil {
+		a.settingsWin.Invalidate()
 	}
 }
 

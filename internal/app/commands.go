@@ -30,6 +30,13 @@ type command struct {
 }
 
 var (
+	cmdSettings = command{
+		Title: "Settings…",
+		Accel: "CmdOrCtrl+,",
+		Keys:  "⌘,",
+		Other: shortcut{ui.Ctrl, ui.KeyComma},
+		Run:   func(a *App) { a.openSettings() },
+	}
 	cmdNewTab = command{
 		Title: "New Tab",
 		Accel: "CmdOrCtrl+T",
@@ -37,11 +44,15 @@ var (
 		Other: ctrlShift(ui.KeyT),
 		Run:   func(a *App) { a.newTab(a.currentDir()) },
 	}
-	cmdSplitRight = command{
-		Title: "Split Right",
+	cmdSplit = command{
+		Title: "Split",
 		Accel: "CmdOrCtrl+D",
 		Keys:  "⌘D",
 		Other: ctrlShift(ui.KeyD),
+		Run:   func(a *App) { a.split(config.Prefs.SplitIsDown()) },
+	}
+	cmdSplitRight = command{
+		Title: "Split Right",
 		Run:   func(a *App) { a.split(false) },
 	}
 	cmdSplitDown = command{
@@ -229,13 +240,13 @@ var (
 
 // paletteCommands are those the command palette lists, before the tabs.
 var paletteCommands = []*command{
-	&cmdNewTab, &cmdSplitRight, &cmdSplitDown, &cmdZoom, &cmdEqualize, &cmdClosePane, &cmdCloseTab,
+	&cmdNewTab, &cmdSplit, &cmdSplitRight, &cmdSplitDown, &cmdZoom, &cmdEqualize, &cmdClosePane, &cmdCloseTab,
 	&cmdNextTab, &cmdPrevTab, &cmdRenameTab,
 	&cmdFocusLeft, &cmdFocusRight, &cmdFocusUp, &cmdFocusDown,
 	&cmdGrowLeft, &cmdGrowRight, &cmdGrowUp, &cmdGrowDown,
 	&cmdBigger, &cmdSmaller, &cmdActualSize, &cmdLight, &cmdDark, &cmdSystem,
 	&cmdToggleSidebar, &cmdTabBarLeft, &cmdTabBarRight, &cmdTabBarTop, &cmdTabBarBottom,
-	&cmdPaneComfortable, &cmdPaneCompact, &cmdClearScroll, &cmdRestart, &cmdEndAll,
+	&cmdPaneComfortable, &cmdPaneCompact, &cmdClearScroll, &cmdRestart, &cmdEndAll, &cmdSettings,
 }
 
 // commands are all of them.
@@ -287,7 +298,7 @@ func (s shortcut) String() string {
 		key = map[ui.Key]string{
 			ui.KeyEnter: "Enter", ui.KeyPageUp: "PageUp", ui.KeyPageDown: "PageDown",
 			ui.KeyLeft: "Left", ui.KeyRight: "Right", ui.KeyUp: "Up", ui.KeyDown: "Down",
-			ui.KeyEqual: "=", ui.KeyMinus: "-",
+			ui.KeyEqual: "=", ui.KeyMinus: "-", ui.KeyComma: ",",
 		}[k]
 	}
 	return strings.Join(append(parts, key), "+")
@@ -315,6 +326,7 @@ func (a *App) menu() *mygo.Menu {
 	}
 	appearance := func(label, v string) *mygo.MenuItem {
 		return &mygo.MenuItem{
+			ID:      "appearance:" + v,
 			Label:   label,
 			Type:    mygo.MenuItemRadio,
 			Checked: config.Prefs.Appearance == v,
@@ -325,6 +337,7 @@ func (a *App) menu() *mygo.Menu {
 	}
 	tabBar := func(label, v string) *mygo.MenuItem {
 		return &mygo.MenuItem{
+			ID:      "tab-bar:" + v,
 			Label:   label,
 			Type:    mygo.MenuItemRadio,
 			Checked: config.Prefs.TabBar() == v,
@@ -335,6 +348,7 @@ func (a *App) menu() *mygo.Menu {
 	}
 	paneStyle := func(label, v string) *mygo.MenuItem {
 		return &mygo.MenuItem{
+			ID:      "pane-style:" + v,
 			Label:   label,
 			Type:    mygo.MenuItemRadio,
 			Checked: config.Prefs.Density() == v,
@@ -343,11 +357,30 @@ func (a *App) menu() *mygo.Menu {
 			},
 		}
 	}
+	settings := item(&cmdSettings)
+	settings.ID = "settings"
+	appMenu := &mygo.MenuItem{Label: "Gosthy", Submenu: []*mygo.MenuItem{
+		settings, mygo.Separator(), {Role: mygo.RoleQuit},
+	}}
+	if runtime.GOOS == "darwin" {
+		appMenu = &mygo.MenuItem{Role: mygo.RoleAppMenu, Submenu: []*mygo.MenuItem{
+			{Role: mygo.RoleAbout},
+			mygo.Separator(),
+			settings,
+			mygo.Separator(),
+			{Role: mygo.RoleServices},
+			mygo.Separator(),
+			{Role: mygo.RoleHide}, {Role: mygo.RoleHideOthers}, {Role: mygo.RoleUnhide},
+			mygo.Separator(),
+			{Role: mygo.RoleQuit},
+		}}
+	}
 	return mygo.NewMenu([]*mygo.MenuItem{
-		{Role: mygo.RoleAppMenu},
+		appMenu,
 		{Label: "Shell", Submenu: []*mygo.MenuItem{
 			item(&cmdNewTab),
 			mygo.Separator(),
+			item(&cmdSplit),
 			item(&cmdSplitRight),
 			item(&cmdSplitDown),
 			mygo.Separator(),
@@ -433,6 +466,14 @@ func (a *App) do(fn func()) {
 // run runs a command of the menus, on the main thread. New Tab opens the
 // window again when it was closed.
 func (a *App) run(cmd *command) {
+	if cmd == &cmdSettings {
+		mygo.RunOnMain(a.openSettings)
+		return
+	}
+	if cmd == &cmdClosePane && a.settingsWin != nil && a.settingsWin.IsFocused() {
+		a.settingsWin.Close()
+		return
+	}
 	if a.win == nil {
 		if cmd == &cmdNewTab {
 			mygo.RunOnMain(a.open)
@@ -518,6 +559,10 @@ func (a *App) restartFocused() {
 }
 
 func (a *App) quitAndEnd() {
+	if a.client == nil {
+		mygo.App.Quit()
+		return
+	}
 	a.quitting = true
 	for _, t := range a.tabs {
 		for _, p := range t.panes() {

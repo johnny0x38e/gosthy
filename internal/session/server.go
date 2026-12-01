@@ -213,7 +213,7 @@ func (s *Server) handle(conn net.Conn) {
 			conn.Write([]byte(attachEndedReply))
 			return
 		}
-		ss.attach(conn, r, a.Cols, a.Rows)
+		ss.attach(conn, r, a)
 		return
 	}
 	s.control(conn, r, first)

@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"maps"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/johnny0x38e/gosthy/internal/config"
 	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/session"
 	"github.com/johnny0x38e/gosthy/internal/theme"
@@ -78,11 +80,21 @@ type Pane struct {
 
 // App is the state of Gosthy's window.
 type App struct {
-	win     *mygo.Window
-	opening bool
-	client  *session.Client
-	hello   session.Hello
-	err     string
+	win               *mygo.Window
+	settingsWin       *mygo.Window
+	settingsPage      int
+	settingsFont      string
+	settingsMonoOnly  bool
+	systemFonts       []ui.FontFamily
+	palettes          [2]theme.Palette
+	importedPalettes  []theme.ImportedPalette
+	presets           [2]string
+	editingThemeFiles bool
+	menuBar           *mygo.Menu
+	opening           bool
+	client            *session.Client
+	hello             session.Hello
+	err               string
 
 	tabs   []*Tab
 	active int
@@ -188,7 +200,11 @@ func (a *App) newPane(dir string, cols, rows int) *Pane {
 	if cols <= 0 {
 		cols, rows = 80, 24
 	}
-	info, err := a.client.Create(session.CreateOptions{Dir: dir, Cols: cols, Rows: rows})
+	info, err := a.client.Create(session.CreateOptions{
+		Dir: dir, Cols: cols, Rows: rows,
+		Command:    config.Prefs.ShellCommand(),
+		Scrollback: config.Prefs.ScrollbackBytes(),
+	})
 	if err != nil {
 		log.Printf("creating a session: %v", err)
 		a.err = err.Error()
@@ -205,23 +221,31 @@ func (a *App) newPane(dir string, cols, rows int) *Pane {
 // attach makes the pane's terminal, attached to its session.
 func (a *App) attach(p *Pane, cols, rows int) {
 	padding := terminal.Padding{X: 6 + terminalExtraRightPad, Y: 4}
+	lightTheme, darkTheme := a.paletteFor(false).Theme, a.paletteFor(true).Theme
+	font := theme.TermFont
+	font.Family = theme.TermFamily(config.Prefs.TermFontFamily)
+	cursor := theme.TermCursor(config.Prefs.TermCursor)
+	scrollback := config.Prefs.ScrollbackBytes()
 	if p.SID == "" {
 		term, err := terminal.New(terminal.Options{
 			Conn:          nopConn{},
 			Padding:       padding,
 			Transparent:   true,
 			NoExitMessage: true,
-			Font:          theme.TermFont,
-			Theme:         theme.LightTerm,
-			DarkTheme:     theme.DarkTerm,
+			Font:          font,
+			Theme:         lightTheme,
+			DarkTheme:     darkTheme,
+			Cursor:        cursor,
+			Scrollback:    scrollback,
 		})
 		if err == nil {
+			term.Feed([]byte(fmt.Sprintf("\x1b[%d q", theme.CursorShape(cursor))))
 			term.Feed([]byte("\x1b[31mCould not start a session: " + a.err + "\x1b[0m\r\n"))
 			p.term = term
 		}
 		return
 	}
-	stream := a.client.Stream(p.SID, cols, rows)
+	stream := a.client.StreamWithCursor(p.SID, cols, rows, theme.CursorShape(cursor))
 	p.stream = stream
 	stream.OnData = func(int) { p.lastData.Store(time.Now().UnixNano()) }
 	// The terminal's callbacks change the state on the main thread, in
@@ -237,11 +261,13 @@ func (a *App) attach(p *Pane, cols, rows int) {
 	term, err := terminal.New(terminal.Options{
 		Conn:          stream,
 		Padding:       padding,
-		Font:          theme.TermFont,
-		Theme:         theme.LightTerm,
-		DarkTheme:     theme.DarkTerm,
+		Font:          font,
+		Theme:         lightTheme,
+		DarkTheme:     darkTheme,
 		Transparent:   true,
 		NoExitMessage: true,
+		Cursor:        cursor,
+		Scrollback:    scrollback,
 		OnTitle: func(title string) {
 			update(func() { p.title = title })
 		},
@@ -307,14 +333,15 @@ func (a *App) newTab(dir string) {
 	a.changed()
 }
 
-// currentDir returns the directory new panes open in: the focused pane's.
+// currentDir returns the directory new panes open in: the focused pane's,
+// or the default directory when no pane names one.
 func (a *App) currentDir() string {
 	if t := a.tab(); t != nil && t.Focus != nil {
 		if d := t.Focus.info.Dir; d != "" {
 			return d
 		}
 	}
-	return homeDir()
+	return a.startDir()
 }
 
 // split splits the focused pane, the new pane right of it or below it.
@@ -344,6 +371,9 @@ func (a *App) split(vertical bool) {
 	t.setFocus(p)
 	a.focusReq = p
 	a.changed()
+	if config.Prefs.SplitEqualize {
+		a.equalize()
+	}
 }
 
 // closePane closes a pane and ends its session.
@@ -776,7 +806,7 @@ func (a *App) restore() bool {
 			} else {
 				dir := s.Dir
 				if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-					dir = homeDir()
+					dir = a.startDir()
 				}
 				p = a.newPane(dir, s.Cols, s.Rows)
 				p.restored = true

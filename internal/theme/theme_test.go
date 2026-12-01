@@ -1,6 +1,11 @@
 package theme
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/plugins/terminal"
+)
 
 func TestTermFontDefaults(t *testing.T) {
 	if TermFont.Size != 13 {
@@ -11,20 +16,51 @@ func TestTermFontDefaults(t *testing.T) {
 	}
 }
 
-func TestComfortableCardMidpoint(t *testing.T) {
-	// Midpoint between the old 72%/100% bevel (A≈184/255) and the
-	// 22%/34% hairline (A≈56/87). Dark focused sat at 14% then 8%.
-	if a := lightColors.CardBorder.A; a < 100 || a > 140 {
-		t.Errorf("light idle border A=%d, want ~120 (0.47)", a)
+func TestTermFamiliesAndCursors(t *testing.T) {
+	if NormalizeTermFamily("") != TermFamilyJetBrains || NormalizeTermFamily(" Arial ") != "Arial" {
+		t.Error("empty families should use JetBrains Mono and installed families should keep their names")
 	}
-	if a := lightColors.CardBorderFocused.A; a < 150 || a > 190 {
-		t.Errorf("light focused border A=%d, want ~171 (0.67)", a)
+	if NormalizeTermFamily("system") != TermFamilySystem {
+		t.Errorf("NormalizeTermFamily(system)=%q", NormalizeTermFamily("system"))
 	}
-	if a := darkColors.CardBorderFocused.A; a < 24 || a > 36 {
-		t.Errorf("dark focused border A=%d, want ~28 (0.11)", a)
+	system := TermFamily(TermFamilySystem)
+	if system == TermFamily("") || !strings.Contains(system, "monospace") {
+		t.Errorf("system family %q should name the monospaced fallbacks", system)
 	}
-	if lightColors.CardBorderFocused.A <= lightColors.CardBorder.A {
-		t.Errorf("focused edge should stay a step stronger than idle: idle A=%d focused A=%d",
-			lightColors.CardBorder.A, lightColors.CardBorderFocused.A)
+	if NormalizeTermCursor("") != TermCursorBlock || NormalizeTermCursor("BAR") != TermCursorBar {
+		t.Errorf("cursor normalization: %q / %q", NormalizeTermCursor(""), NormalizeTermCursor("BAR"))
+	}
+	if TermCursor(TermCursorUnderline) != terminal.CursorUnderline {
+		t.Error("Underline should map to mygo's underline cursor")
+	}
+	if TermCursor("nope") != terminal.CursorBlock {
+		t.Error("unknown cursors should fall back to the block cursor")
+	}
+}
+
+func TestTermPalettes(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		dark bool
+		want *terminal.Theme
+	}{
+		{"", false, LightTerm},
+		{"", true, DarkTerm},
+		{TermPaletteFollow, true, DarkTerm},
+		{TermPaletteLight, true, LightTerm},
+		{TermPaletteDark, false, DarkTerm},
+		{"Missing terminal palette", true, DarkTerm},
+	} {
+		if got := ResolvePalette(tc.name, tc.dark).Theme; got != tc.want {
+			t.Errorf("palette %q (dark=%v): got %p, want %p", tc.name, tc.dark, got, tc.want)
+		}
+	}
+}
+
+func TestComfortableCardBorders(t *testing.T) {
+	for _, k := range []*Colors{&lightColors, &darkColors} {
+		if k.CardBorderFocused.A <= k.CardBorder.A || k.CardBorderFocused.A > 40 {
+			t.Errorf("pane edges: idle alpha %d, focused alpha %d", k.CardBorder.A, k.CardBorderFocused.A)
+		}
 	}
 }
