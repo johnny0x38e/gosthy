@@ -23,10 +23,12 @@ type Settings struct {
 	// own line height, as mygo/plugins/terminal.Font.LineHeight: 1 is
 	// flush, matching Size when both are left at their defaults.
 	LineHeight float32 `json:"lineHeight,omitempty"`
-	// SidebarCollapsed hides the session list; SidebarWidth is its width
-	// in pixels when it is shown.
-	SidebarCollapsed bool    `json:"sidebarCollapsed,omitempty"`
-	SidebarWidth     float32 `json:"sidebarWidth,omitempty"`
+	// SidebarCollapsed hides the session list in this window;
+	// SidebarDefaultCollapsed is the state a new main window starts in.
+	// SidebarWidth is the list's width in pixels when it is shown.
+	SidebarCollapsed        bool    `json:"sidebarCollapsed,omitempty"`
+	SidebarDefaultCollapsed bool    `json:"sidebarDefaultCollapsed,omitempty"`
+	SidebarWidth            float32 `json:"sidebarWidth,omitempty"`
 	// TabBarPosition is where sessions show: "left", "right", "top", or
 	// "bottom". Empty follows TabBarLeft. Left and right are a vertical
 	// session sidebar; top and bottom are a horizontal tab strip. The two
@@ -34,14 +36,44 @@ type Settings struct {
 	TabBarPosition string `json:"tabBarPosition,omitempty"`
 	// PaneStyle is "comfortable" or "compact". Empty follows PaneComfortable.
 	PaneStyle string `json:"paneStyle,omitempty"`
+	// Material is "classic" or "glass". Empty follows MaterialClassic.
+	Material string `json:"material,omitempty"`
+	// PaneMaterial is "classic", "glass", or empty to follow Material.
+	PaneMaterial   string  `json:"paneMaterial,omitempty"`
+	GlassIntensity float64 `json:"glassIntensity"`
+	// TermPalette is the legacy preference for both appearances.
+	TermPalette         string `json:"termPalette,omitempty"`
+	TermPaletteLight    string `json:"termPaletteLight,omitempty"`
+	TermPaletteDark     string `json:"termPaletteDark,omitempty"`
+	FollowTerminalTheme bool   `json:"followTerminalTheme,omitzero"`
+	ShowAllTermFonts    bool   `json:"showAllTermFonts,omitzero"`
+	// TermFontFamily is a font family name. Empty uses JetBrains Mono.
+	TermFontFamily string `json:"termFontFamily,omitempty"`
+	// TermCursor is "Block", "Bar", or "Underline". Empty uses Block.
+	TermCursor string `json:"termCursor,omitempty"`
+	// TermScrollbackMB is the terminal's scrollback in mebibytes. Zero uses
+	// DefaultTermScrollback.
+	TermScrollbackMB int `json:"termScrollbackMB,omitempty"`
+	// TermShell is the program new sessions run instead of the login shell.
+	TermShell string `json:"termShell,omitempty"`
+	// TermDir is where sessions start when no focused pane names a
+	// directory, as a new window does. Empty uses the home directory.
+	TermDir string `json:"termDir,omitempty"`
+	// SplitDirection is where the primary Split command puts the new pane:
+	// "right" or "down". Empty follows SplitRight.
+	SplitDirection string `json:"splitDirection,omitempty"`
+	// SplitEqualize equalizes every pane in the tab after a split.
+	SplitEqualize bool `json:"splitEqualize,omitempty"`
 }
 
 const (
-	DefaultFontSize   float32 = 13
-	DefaultLineHeight float32 = 1
-	SidebarDefaultW   float32 = 232
-	SidebarMinW       float32 = 176
-	SidebarMaxW       float32 = 420
+	DefaultFontSize       float32 = 13
+	DefaultLineHeight     float32 = 1
+	DefaultTermScrollback         = 8 // MiB
+	MaxTermScrollback             = 64
+	SidebarDefaultW       float32 = 232
+	SidebarMinW           float32 = 176
+	SidebarMaxW           float32 = 420
 
 	TabBarLeft   = "left"
 	TabBarRight  = "right"
@@ -50,6 +82,13 @@ const (
 
 	PaneComfortable = "comfortable"
 	PaneCompact     = "compact"
+
+	SplitRight = "right"
+	SplitDown  = "down"
+
+	MaterialClassic       = "classic"
+	MaterialGlass         = "glass"
+	DefaultGlassIntensity = 45
 )
 
 // Prefs is the loaded settings of this process.
@@ -60,18 +99,38 @@ func Path() string { return filepath.Join(session.Dir(), "settings.json") }
 
 // Load reads settings.json, applying defaults and the current appearance.
 func Load() {
+	Prefs = loadSettings()
+	ApplyAppearance()
+}
+
+func loadSettings() Settings {
+	defaults := Settings{GlassIntensity: DefaultGlassIntensity}
+	settings := defaults
 	if b, readErr := os.ReadFile(Path()); readErr == nil {
-		if err := json.Unmarshal(b, &Prefs); err != nil {
-			Prefs = Settings{}
+		if err := json.Unmarshal(b, &settings); err != nil {
+			settings = defaults
 		}
 	}
-	Prefs.applyTypographyDefaults()
-	if Prefs.SidebarWidth != 0 && (Prefs.SidebarWidth < SidebarMinW || Prefs.SidebarWidth > SidebarMaxW) {
-		Prefs.SidebarWidth = SidebarDefaultW
+	settings.applyTypographyDefaults()
+	if settings.SidebarWidth != 0 && (settings.SidebarWidth < SidebarMinW || settings.SidebarWidth > SidebarMaxW) {
+		settings.SidebarWidth = SidebarDefaultW
 	}
-	Prefs.TabBarPosition = NormalizeTabBar(Prefs.TabBarPosition)
-	Prefs.PaneStyle = NormalizePaneStyle(Prefs.PaneStyle)
-	ApplyAppearance()
+	settings.TabBarPosition = NormalizeTabBar(settings.TabBarPosition)
+	settings.PaneStyle = NormalizePaneStyle(settings.PaneStyle)
+	settings.SplitDirection = NormalizeSplitDirection(settings.SplitDirection)
+	settings.Material = NormalizeMaterial(settings.Material)
+	settings.PaneMaterial = NormalizePaneMaterial(settings.PaneMaterial)
+	settings.GlassIntensity = min(max(settings.GlassIntensity, 0), 100)
+	if settings.TermPalette != "Follow appearance" {
+		if settings.TermPaletteLight == "" {
+			settings.TermPaletteLight = settings.TermPalette
+		}
+		if settings.TermPaletteDark == "" {
+			settings.TermPaletteDark = settings.TermPalette
+		}
+	}
+	settings.TermPalette = ""
+	return settings
 }
 
 // Save writes settings.json.
@@ -111,6 +170,27 @@ func (s *Settings) applyTypographyDefaults() {
 	}
 }
 
+// ScrollbackMB is the terminal scrollback in effect, in mebibytes.
+func (s Settings) ScrollbackMB() int {
+	if s.TermScrollbackMB < 1 {
+		return DefaultTermScrollback
+	}
+	return min(s.TermScrollbackMB, MaxTermScrollback)
+}
+
+// ScrollbackBytes is the terminal scrollback in effect, in bytes.
+func (s Settings) ScrollbackBytes() int { return s.ScrollbackMB() << 20 }
+
+// ShellCommand is the program new sessions run, or nil for the login
+// shell. The value is one program, not a command line.
+func (s Settings) ShellCommand() []string {
+	shell := strings.TrimSpace(s.TermShell)
+	if shell == "" {
+		return nil
+	}
+	return []string{shell}
+}
+
 // NormalizeTabBar returns a stored tab-bar position: a known value, or
 // empty for the default (left). Unknown strings fall back to empty.
 func NormalizeTabBar(s string) string {
@@ -132,6 +212,50 @@ func NormalizePaneStyle(s string) string {
 		return ""
 	}
 }
+
+// NormalizeMaterial returns a stored material: "glass", else "classic".
+func NormalizeMaterial(s string) string {
+	if strings.EqualFold(strings.TrimSpace(s), MaterialGlass) {
+		return MaterialGlass
+	}
+	return MaterialClassic
+}
+
+// NormalizePaneMaterial returns an explicit material or empty to follow the window.
+func NormalizePaneMaterial(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	switch s {
+	case MaterialClassic, MaterialGlass:
+		return s
+	default:
+		return ""
+	}
+}
+
+// Glass reports that the window uses Liquid Glass.
+func (s Settings) Glass() bool { return NormalizeMaterial(s.Material) == MaterialGlass }
+
+func (s Settings) PaneGlass() bool {
+	if s.PaneMaterial == "" {
+		return s.Glass()
+	}
+	return s.PaneMaterial == MaterialGlass
+}
+
+// NormalizeSplitDirection returns a stored split direction: "down", else
+// "right".
+func NormalizeSplitDirection(s string) string {
+	if strings.EqualFold(strings.TrimSpace(s), SplitDown) {
+		return SplitDown
+	}
+	return SplitRight
+}
+
+// SplitDir is the split direction in effect.
+func (s Settings) SplitDir() string { return NormalizeSplitDirection(s.SplitDirection) }
+
+// SplitIsDown reports that the primary Split command splits downward.
+func (s Settings) SplitIsDown() bool { return s.SplitDir() == SplitDown }
 
 // TabBar is the tab-bar position in effect, defaulting to left.
 func (s Settings) TabBar() string {

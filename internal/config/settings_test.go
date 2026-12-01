@@ -3,10 +3,63 @@ package config
 import (
 	"encoding/json"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/johnny0x38e/gosthy/internal/session"
 )
+
+func TestLoadGlassIntensity(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	for _, tc := range []struct {
+		data                   string
+		want                   float64
+		windowGlass, paneGlass bool
+	}{
+		{`{"material":"glass","termPalette":"Gosthy Dark"}`, DefaultGlassIntensity, true, true},
+		{`{"material":"glass","glassIntensity":0}`, 0, true, true},
+		{`{"material":"glass","paneMaterial":"Classic","glassIntensity":150}`, 100, true, false},
+		{`{"material":"classic","paneMaterial":" Glass "}`, DefaultGlassIntensity, false, true},
+		{`{"material":"glass","paneMaterial":"unsupported"}`, DefaultGlassIntensity, true, true},
+	} {
+		if err := os.WriteFile(Path(), []byte(tc.data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		settings := loadSettings()
+		if settings.GlassIntensity != tc.want {
+			t.Errorf("loaded %s: got intensity %.0f, want %.0f", tc.data, settings.GlassIntensity, tc.want)
+		}
+		if settings.Glass() != tc.windowGlass || settings.PaneGlass() != tc.paneGlass {
+			t.Errorf("loaded %s: window glass=%v, pane glass=%v", tc.data, settings.Glass(), settings.PaneGlass())
+		}
+		if tc.data == `{"material":"glass","termPalette":"Gosthy Dark"}` &&
+			(settings.TermPaletteLight != "Gosthy Dark" || settings.TermPaletteDark != "Gosthy Dark") {
+			t.Errorf("legacy palette was not preserved: %+v", settings)
+		}
+	}
+}
+
+func TestTerminalSessionPreferences(t *testing.T) {
+	s := Settings{}
+	if s.ScrollbackMB() != DefaultTermScrollback || s.ScrollbackBytes() != DefaultTermScrollback<<20 {
+		t.Errorf("default scrollback: %d MB, %d bytes", s.ScrollbackMB(), s.ScrollbackBytes())
+	}
+	s.TermScrollbackMB = 16
+	if s.ScrollbackMB() != 16 || s.ScrollbackBytes() != 16<<20 {
+		t.Errorf("16 MB scrollback: %d MB, %d bytes", s.ScrollbackMB(), s.ScrollbackBytes())
+	}
+	s.TermScrollbackMB = MaxTermScrollback + 1
+	if s.ScrollbackMB() != MaxTermScrollback {
+		t.Errorf("clamped scrollback %d MB, want %d", s.ScrollbackMB(), MaxTermScrollback)
+	}
+	if s.ShellCommand() != nil {
+		t.Errorf("empty shell command: %v", s.ShellCommand())
+	}
+	s.TermShell = "  /bin/zsh  "
+	if want := []string{"/bin/zsh"}; !reflect.DeepEqual(s.ShellCommand(), want) {
+		t.Errorf("shell command %v, want %v", s.ShellCommand(), want)
+	}
+}
 
 func TestNormalizeTabBarAndPaneStyle(t *testing.T) {
 	cases := []struct {

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 
@@ -15,7 +17,7 @@ import (
 
 const (
 	gap    = 8  // between panes, and around them, in comfortable style
-	titleH = 52 // title bar, sidebar top chrome, compact top pane header
+	titleH = 52 // title bar and bottom tab strip
 	cardR  = 12 // the panes' corners in comfortable style
 
 	// tightScrollbarThumbW and tightScrollbarTrackW are the terminal and
@@ -25,51 +27,41 @@ const (
 	tightScrollbarThumbW  float32 = 5
 	tightScrollbarTrackW  float32 = 5.4
 	terminalExtraRightPad         = 2
-	headerH                       = 33 // nested pane headers (not on the window's top edge)
-	// macOS close/min/zoom. TrafficLightPosition is the top-left of the
-	// NSButton *frame* (mygo darwin layoutTrafficLights setFrameOrigin).
-	// AppKit's NSWindowCloseButton is 14×16pt; the 12pt colored disc is
-	// centered in that 16pt-tall frame, so the disc center is Y + 8.
-	// trafficLightYNudge is a +1pt drop measured on a 2x Retina screenshot:
-	// discs sat at 24.75pt vs icons at 25.50pt; +1 puts discs at 25.75pt.
-	trafficLightSize   = 12
-	trafficLightFrameH = 16
-	trafficLightX      = 16
-	trafficLightYNudge = 1
-	chromeBtn          = 24 // hover pill of sidebar, footer, and pane-header icons
-	chromeIcon         = 15 // lucide glyph inside chromeBtn
-	activeFor          = 1500 * time.Millisecond
+	headerH                       = 33 // pane headers away from the window edge
+	compactChromeH                = 39
+	trafficLightFrameH            = 16 // initial estimate, before AppKit lays out the buttons
+	trafficLightNudge     float32 = 0  // disc centering, measured from the rendered title row
+	trafficLightX                 = 16
+	chromeBtn                     = 24 // hover pill of sidebar, footer, and pane-header icons
+	chromeIcon                    = 15 // lucide glyph inside chromeBtn
+	paneHeaderGap                 = 7
+	activeFor                     = 1500 * time.Millisecond
 )
 
-// chromeCenterY is the shared visual centerline of the traffic lights,
-// the sidebar top-row buttons, and every top pane header.
-func chromeCenterY() float32 { return float32(titleH) / 2 }
-
-// trafficLightY is TrafficLightPosition.Y: the top of the close-button
-// frame. Header and icon rows stay on chromeCenterY; this is only the
-// native lights, nudged down so the 12pt discs meet those icons.
-func trafficLightY() int {
-	return int(chromeCenterY()-float32(trafficLightFrameH)/2) + trafficLightYNudge
-}
-
-// chromeContentOrigin is the window-space origin of a top pane header's
-// content box: comfortable inset + the card's 1px layout border (mygo is
-// border-box, children start inside the border). Collapsed compact uses
-// the focused pane's 1px border the same way.
-func chromeContentOrigin() float32 {
-	o := workspaceTopPad()
-	if !compactPanes() || config.Prefs.SidebarCollapsed {
-		o++
+// mainChromeH sets the window-relative centerline of the top row.
+func mainChromeH() float32 {
+	position := config.Prefs.TabBar()
+	switch {
+	case position == config.TabBarTop:
+		return titleH
+	case compactPanes():
+		return compactChromeH
+	case position == config.TabBarBottom:
+		return headerH + 2*paneInset()
+	default:
+		return titleH
 	}
-	return o
 }
 
-// paneChromeH is the height of a pane header. Top panes in left/right
-// mode satisfy contentOrigin + height/2 == chromeCenterY, so a 24px
-// hover pill shares the traffic-light line inside the inset card.
+// trafficLightY gives the top of the AppKit button frame for a title row.
+func trafficLightY(chromeHeight float32) float32 {
+	return (chromeHeight - trafficLightFrameH) / 2
+}
+
+// paneChromeH keeps the top pane headers on the window's centerline.
 func paneChromeH(atTop bool) float32 {
-	if atTop && config.Prefs.VerticalTabs() {
-		return titleH - 2*chromeContentOrigin()
+	if atTop && config.Prefs.TabBar() != config.TabBarTop {
+		return mainChromeH() - 2*paneInset()
 	}
 	return headerH
 }
@@ -81,15 +73,15 @@ func workspaceTopPad() float32 { return paneInset() }
 func (a *App) view(c *ui.Context) {
 	a.services = c.Services()
 	a.runPosted()
-	k := theme.ColorsOf(c)
+	k := a.windowColors(c)
 	a.focusedWin = a.win == nil || a.win.IsFocused()
-	c.Root().Background(k.BgBottom)
-	ui.Column(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) { theme.PaintBackground(p, r, k) }).Children(func() {
+	styleWindowBackground(c, a.win, k.Bg)
+	ui.Column(c).Fill().Children(func() {
 		a.layout(c, k)
 	})
-	if ownControls && a.sidebarVisible() && config.Prefs.TabBar() == config.TabBarLeft {
+	if a.separateWindowControls() {
 		ui.Overlay(c, func() {
-			ui.Row(c).Absolute().Top(0).Left(0).Right(0).Height(titleH).
+			ui.Row(c).Absolute().Top(0).Left(0).Right(0).Height(mainChromeH()).
 				Padding(0, 10, 0, 0).Justify(ui.End).AlignItems(ui.Center).PassThrough().
 				Children(func() { a.windowControls(c, k) })
 		})
@@ -181,10 +173,9 @@ func (a *App) layout(c *ui.Context, k *theme.Colors) {
 	}
 	switch config.Prefs.TabBar() {
 	case config.TabBarTop:
-		a.titleBar(c, k, true)
+		a.titleBar(c, k)
 		a.workspace(c, k)
 	case config.TabBarBottom:
-		a.titleBar(c, k, false)
 		a.workspace(c, k)
 		a.bottomTabs(c, k)
 	default:
@@ -213,12 +204,17 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 	inset := paneInset()
 	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label("Terminal")
 	if inset > 0 {
-		left := inset
-		if config.Prefs.TabBar() == config.TabBarLeft {
+		top, bottom, left := inset, inset, inset
+		switch config.Prefs.TabBar() {
+		case config.TabBarTop:
+			top = 0
+		case config.TabBarBottom:
+			bottom = 0
+		case config.TabBarLeft:
 			// Keep the inset moving with the sidebar as it slides closed.
 			left -= (inset - 2) * (a.sidebarSlotW / sidebarWidth())
 		}
-		col.Padding(inset, inset, inset, left)
+		col.Padding(top, inset, bottom, left)
 	}
 	col.Children(func() {
 		if t := a.tab(); t != nil {
@@ -228,51 +224,60 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 }
 
 func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
-	ui.Row(c).Height(titleH).Padding(0, 10).Gap(8).AlignItems(ui.Center).DragWindow().Children(func() {
+	bar := ui.Row(c).Height(titleH).Padding(0, 10).Gap(8).AlignItems(ui.Center).DragWindow()
+	bar.Children(func() {
+		a.hostButton(c, k, true)
 		a.tabStrip(c, k)
 		ui.Spacer(c)
+		a.chromeActions(c, k)
 	})
 }
 
-// titleBar draws the window chrome under the system controls. includeTabs
-// puts the horizontal tab strip in this row (top mode). Left/right never
-// pass true: sessions live in the sidebar instead.
-func (a *App) titleBar(c *ui.Context, k *theme.Colors, includeTabs bool) {
+// titleBar draws the chrome of the top tab strip: the host, the tabs, the
+// actions and, on Windows, the window controls. The bottom tab strip has no
+// title bar: its pane starts at the top, and the bottom bar holds the buttons.
+func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 	bar := c.TitleBar()
-	ui.Row(c).
+	row := ui.Row(c).
 		Height(titleH).
 		Padding(0, max(bar.Right, 10), 0, chromeLeft(bar)).
 		Gap(14).
 		AlignItems(ui.Center).
 		DragWindow().
 		Role(ui.RoleBanner).
-		Label("Title Bar").
-		Children(func() {
-			a.hostButton(c, k, false)
-			if includeTabs {
-				a.tabStrip(c, k)
-			} else if t := a.renaming; t != nil && !a.sidebarVisible() {
-				name, _ := t.label()
-				a.renameField(c, t, name)
-			}
-			// The title bar between the tabs and the buttons, which drags the
-			// window, and a double click on which zooms it.
-			ui.Spacer(c).MinWidth(titleFree - 14)
-			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-				a.paletteButton(c, k)
-				if chromeButton(c, k, "plus", "New Tab").Tooltip(tip("New Tab", &cmdNewTab)).Clicked() {
-					a.newTab(a.currentDir())
-				}
-			})
-			a.windowControls(c, k)
-		})
+		Label("Title Bar")
+	row.Children(func() {
+		a.hostButton(c, k, false)
+		a.tabStrip(c, k)
+		// The title bar between the tabs and the buttons, which drags the
+		// window, and a double click on which zooms it.
+		ui.Spacer(c).MinWidth(titleFree - 14)
+		a.chromeActions(c, k)
+		a.windowControls(c, k)
+	})
+}
+
+// chromeActions draws the buttons shared by the top and bottom tab bars.
+func (a *App) chromeActions(c *ui.Context, k *theme.Colors) {
+	ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+		if chromeButton(c, k, "plus", "New Session").Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
+			a.newTab(a.currentDir())
+		}
+		a.paletteButton(c, k)
+		a.settingsButton(c, k)
+	})
 }
 
 // windowControls draws the buttons that minimize, maximize and close the
 // window, when it has none of its own: they are the title bar's other
 // buttons, and close's face turns red, as Windows has it.
 func (a *App) windowControls(c *ui.Context, k *theme.Colors) {
-	win := a.win
+	a.windowControlsFor(c, k, a.win)
+}
+
+// windowControlsFor draws the buttons that minimize, maximize and close
+// win, when it has none of its own. Close turns red, as Windows has it.
+func (a *App) windowControlsFor(c *ui.Context, k *theme.Colors, win *mygo.Window) {
 	if !ownControls || win == nil || win.IsFullScreen() {
 		return
 	}
@@ -317,6 +322,29 @@ func (a *App) windowControls(c *ui.Context, k *theme.Colors) {
 			win.Close()
 		}
 	})
+}
+
+// windowControlsW is the room the drawn window controls take at the top
+// right: their buttons, gaps and separator, with a little air.
+const windowControlsW float32 = 122
+
+// separateWindowControls reports whether the drawn controls float over the
+// workspace and sidebar.
+func (a *App) separateWindowControls() bool {
+	return ownControls && config.Prefs.TabBar() != config.TabBarTop
+}
+
+// chromeRight is the room the window controls take at the top right of the
+// window: Gosthy's own on Windows, and the desktop's title buttons on Linux
+// when the desktop puts them there. macOS has them on the left.
+func (a *App) chromeRight(c *ui.Context) float32 {
+	if ownControls {
+		if a.win != nil && a.win.IsFullScreen() {
+			return 0
+		}
+		return windowControlsW
+	}
+	return c.TitleBar().Right
 }
 
 // closeRed is the face of the close button under the pointer: Windows 11's.
@@ -390,21 +418,26 @@ func (a *App) paletteButton(c *ui.Context, k *theme.Colors) {
 	}
 }
 
+func (a *App) settingsButton(c *ui.Context, k *theme.Colors) {
+	chromeButton(c, k, "settings", "Settings").Tooltip(tip("Settings", &cmdSettings)).
+		OnClick(func() { a.run(&cmdSettings) })
+}
+
 // tabContent lays out the panes of a tab, or the one zoomed.
 func (a *App) tabContent(c *ui.Context, k *theme.Colors, t *Tab) {
 	if t.Zoom != nil {
-		a.paneCard(c, k, t, t.Zoom, true, true).Grow(1)
+		a.paneCard(c, k, t, t.Zoom, true, true, true).Grow(1)
 		return
 	}
-	a.node(c, k, t, t.Root, true, true).Grow(1)
+	a.node(c, k, t, t.Root, true, true, true).Grow(1)
 }
 
-// node lays out a node of the tree of splits. atTop is a pane that meets
-// the top of the workspace; lead is the leftmost of those, which carries
-// the traffic-light inset and the sidebar toggle when the list is hidden.
-func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead bool) ui.Element {
+// node lays out a node of the tree of splits. atTop identifies panes that
+// meet the top of the workspace. lead and rightmost identify its left and
+// right edges so only the corner panes carry window and sidebar controls.
+func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead, rightmost bool) ui.Element {
 	if n.Pane != nil {
-		return a.paneCard(c, k, t, n.Pane, atTop, lead)
+		return a.paneCard(c, k, t, n.Pane, atTop, lead, rightmost)
 	}
 	var box ui.Element
 	if n.Vertical {
@@ -420,7 +453,8 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead 
 	// children it has now.
 	first, second, ratio := n.A, n.B, n.Ratio
 	box.Children(func() {
-		a.node(c, k, t, first, atTop, lead).Grow(ratio).Basis(0).MinWidth(0).MinHeight(0)
+		a.node(c, k, t, first, atTop, lead, rightmost && n.Vertical).
+			Grow(ratio).Basis(0).MinWidth(0).MinHeight(0)
 		div := ui.Box(c.Key("divider")).Role(ui.RoleSplitter).Label("Divider")
 		if n.Vertical {
 			div.Height(g).Cursor(ui.CursorResizeRow)
@@ -454,7 +488,8 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead 
 				}
 			})
 		}
-		a.node(c, k, t, second, atTop && !n.Vertical, false).Grow(1 - ratio).Basis(0).MinWidth(0).MinHeight(0)
+		a.node(c, k, t, second, atTop && !n.Vertical, false, rightmost).
+			Grow(1 - ratio).Basis(0).MinWidth(0).MinHeight(0)
 	})
 	return box
 }
@@ -478,31 +513,20 @@ func tightScrollbarTheme(c *ui.Context) *ui.Theme {
 }
 
 // paneCard draws a pane: a card with a header over its terminal.
-func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, lead bool) ui.Element {
+func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, lead, rightmost bool) ui.Element {
 	focused := t.Focus == p
 	compact := compactPanes()
-	card := ui.Column(c.Key(p.ID)).Radius(paneRadius()).Clip().MinWidth(0).MinHeight(0)
-	bg, border, shadow := k.Card, k.CardBorder, k.Shadow
-	if focused {
-		bg, border, shadow = k.CardFocused, k.CardBorderFocused, k.ShadowFocused
+	palette := a.paletteFor(c.Theme().Dark)
+	if !config.Prefs.FollowTerminalTheme && palette.Dark() != c.Theme().Dark {
+		k = theme.ColorsFor(palette.Dark())
 	}
-	card.Background(bg)
-	if compact {
-		if focused {
-			card.Border(1, border)
-		}
-	} else {
-		// Midpoint depth: a contact shadow plus a short lift. The old
-		// 22px blur was heavy; a hairline-only card read as completely
-		// flat.
-		card.Border(1, border).
-			Shadow(0, 1, 2, 0, shadow).
-			Shadow(0, 3, 12, -1, shadow.Alpha(0.55))
-	}
-	card.Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond})
+	radius := paneRadius()
+	card := ui.Column(c.Key(p.ID)).Radius(radius).Clip().MinWidth(0).MinHeight(0)
+	strength := glassStrength(c, config.Prefs.PaneGlass())
+	stylePaneCard(card, k, palette.Theme.Background, radius, strength, focused, palette.Dark() != c.Theme().Dark)
 	hovered := card.Hovered()
 	card.Children(func() {
-		a.paneHeader(c, k, t, p, focused, hovered, atTop, lead)
+		a.paneHeader(c, k, t, p, focused, hovered, atTop, lead, rightmost)
 		body := ui.Box(c).Grow(1).MinHeight(0)
 		if !compact {
 			body.Padding(0, 5, 6, 5)
@@ -542,29 +566,136 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 	return card
 }
 
-// paneLead is the left chrome of a top-left pane when traffic lights sit
-// over the terminal: collapsed left/right, or an expanded right sidebar.
-// When the toggle is in this header, pad is chosen so the button's window
-// X matches the expanded sidebar toggle (chromeLeft), cancelling the card
-// inset and border.
-func (a *App) paneLead(c *ui.Context, lead bool) (pad float32, toggle bool) {
-	pad = 12
-	if !lead || !config.Prefs.VerticalTabs() {
-		return pad, false
+func glassStrength(c *ui.Context, enabled bool) float32 {
+	if !enabled || c.Preferences().ReduceTransparency {
+		return 0
 	}
-	collapsed := !a.sidebarVisible()
-	right := config.Prefs.TabBar() == config.TabBarRight
-	if !collapsed && !right {
-		return pad, false
+	return float32(config.Prefs.GlassIntensity / 100)
+}
+
+func styleWindowBackground(c *ui.Context, win *mygo.Window, background ui.Color) {
+	root := c.Root()
+	background = ui.RGB(background.R, background.G, background.B)
+	strength := glassStrength(c, config.Prefs.Glass() && c.Vibrancy())
+	if c.Theme().Dark {
+		background = background.Mix(ui.RGB(0, 0, 0), 0.55*strength)
 	}
-	headerPad := chromeLeft(c.TitleBar()) - chromeContentOrigin()
-	if !collapsed {
-		return max(pad, headerPad), false
+	tone := background.Alpha(1 - strength)
+	if runtime.GOOS == "darwin" && strength > 0 && win != nil {
+		if radius := float32(win.CornerRadius()); radius > 0 {
+			root.Background(ui.Transparent).Draw(func(p *ui.Painter, r ui.Rect) {
+				paintGlassTone(p, r, tone, radius, strength)
+			})
+			glassEdge(root, radius, strength)
+			return
+		}
 	}
-	// Hold the toggle in the pane header only once the sliding sidebar
-	// has clipped it; until then it stays in the sidebar at the same X.
-	edge := chromeLeft(c.TitleBar()) + chromeBtn - 0.5
-	return max(headerPad, 0), a.sidebarSlotW < edge
+	root.Background(tone)
+}
+
+func stylePaneCard(
+	card ui.Element, k *theme.Colors, tint ui.Color, radius, strength float32, focused, oppositeAppearance bool,
+) {
+	color := ui.RGB(tint.R, tint.G, tint.B)
+	if strength == 0 {
+		card.Background(color)
+	} else {
+		material := glass.Glass{Style: glass.Regular, Clarity: strength, Native: true}
+		toneOpacity := glassToneOpacity(strength)
+		// A light glass backdrop can wash out text from a dark terminal palette, and vice versa.
+		if oppositeAppearance {
+			material.Tint = color.Alpha(0.25)
+			toneOpacity = 1 - strength
+		}
+		card.Material(material).
+			Draw(func(p *ui.Painter, r ui.Rect) {
+				paintGlassTone(p, r, color.Alpha(toneOpacity), radius, strength)
+			})
+	}
+	border, shadow := k.CardBorder, k.Shadow
+	if focused {
+		border, shadow = k.CardBorderFocused, k.ShadowFocused
+	}
+	switch {
+	case radius > 0 && strength > 0:
+		glassEdge(card, radius, strength)
+	case radius > 0 || (strength == 0 && focused):
+		card.DrawOver(func(p *ui.Painter, r ui.Rect) { p.Stroke(r, border, radius, 0.5) })
+	}
+	if radius > 0 {
+		card.Shadow(0, 1+strength, 4+3*strength, 0, shadow.Alpha(1-0.4*strength))
+	}
+	card.Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond})
+}
+
+func glassToneOpacity(strength float32) float32 {
+	return (1 - strength) * (1 - 0.5*strength)
+}
+
+// Thin the palette overlay at the top and bottom so the glass underneath
+// supplies the rim color. Keep the fade in DIPs as the pane resizes.
+func paintGlassTone(p *ui.Painter, r ui.Rect, tone ui.Color, radius, strength float32) {
+	if radius <= 0 || r.H <= 0 {
+		p.Fill(r, tone, radius)
+		return
+	}
+	fade := min(6/r.H, 0.5)
+	lift := min(2*strength, 1)
+	p.FillGradient(r, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
+		{At: 0, Color: tone.Alpha(1 - 0.9*lift)},
+		{At: 0.25 * fade, Color: tone.Alpha(1 - 0.36*lift)},
+		{At: fade, Color: tone},
+		{At: 1 - fade, Color: tone},
+		{At: 1 - 0.25*fade, Color: tone.Alpha(1 - 0.24*lift)},
+		{At: 1, Color: tone.Alpha(1 - 0.62*lift)},
+	}}, radius)
+}
+
+// glassEdge lights the rim above the system glass, which shows brighter
+// at the top as Apple's materials do. It strokes a path over the content
+// rather than setting a border: a border on a clipped card insets its
+// children by half its width, lowering a top pane's header by 0.5 DIP.
+func glassEdge(e ui.Element, radius, strength float32) {
+	white := func(a float32) ui.Color { return ui.RGBA(255, 255, 255, a) }
+	g := ui.LinearGradient{
+		Angle: 160,
+		Stops: []ui.GradientStop{
+			{Color: white(0.07 + 0.08*strength), At: 0},
+			{Color: white(0.025 + 0.04*strength), At: 0.42},
+			{Color: white(0.015 + 0.025*strength), At: 0.78},
+			{Color: white(0.04 + 0.05*strength), At: 1},
+		},
+	}
+	e.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		x, y := r.X+0.25, r.Y+0.25
+		w, h := r.W-0.5, r.H-0.5
+		rad := max(radius-0.25, 0)
+		path := (&ui.Path{}).
+			MoveTo(x+rad, y).
+			LineTo(x+w-rad, y).QuadTo(x+w, y, x+w, y+rad).
+			LineTo(x+w, y+h-rad).QuadTo(x+w, y+h, x+w-rad, y+h).
+			LineTo(x+rad, y+h).QuadTo(x, y+h, x, y+h-rad).
+			LineTo(x, y+rad).QuadTo(x, y, x+rad, y).
+			Close()
+		p.StrokePathGradient(path, 0.5, g)
+	})
+}
+
+// paneLead reserves space for traffic lights over the top-left pane.
+func (a *App) paneLead(c *ui.Context, lead bool) float32 {
+	const pad = 12
+	position := config.Prefs.TabBar()
+	if !lead || position == config.TabBarTop {
+		return pad
+	}
+	headerPad := chromeLeft(c.TitleBar()) - workspaceTopPad()
+	if config.Prefs.VerticalTabs() && !a.sidebarVisible() {
+		return max(headerPad, 0)
+	}
+	if position == config.TabBarLeft {
+		return pad
+	}
+	return max(pad, headerPad)
 }
 
 // paneHeader draws a pane's program, title and directory, its activity,
@@ -575,26 +706,34 @@ func (a *App) paneHeader(
 	k *theme.Colors,
 	t *Tab,
 	p *Pane,
-	focused, hovered, atTop, lead bool,
+	focused, hovered, atTop, lead, rightmost bool,
 ) {
 	name, detail := p.label()
 	prog := programs.Of(p.info.Program)
 	if p.info.Idle || p.info.Program == "" {
 		prog = programs.Of(p.info.Shell)
 	}
-	pad, showToggle := a.paneLead(c, lead)
+	pad := a.paneLead(c, lead)
+	position := config.Prefs.TabBar()
+	showToggle := config.Prefs.VerticalTabs() && !a.sidebarVisible() && !a.sidebarHeaderFits(c)
 	rowH := paneChromeH(atTop)
 	// DragWindow belongs on this row, as on titleBar and the sidebar
 	// header: empty space then hits a handle of Height(rowH). A
 	// zero-height spacer would miss the press, and card.Pressed() would
 	// take it as a click.
-	dragChrome := atTop && config.Prefs.VerticalTabs()
-	h := ui.Row(c).Height(rowH).Padding(0, 8, 0, pad).Gap(7).AlignItems(ui.Center).MinWidth(0)
+	dragChrome := atTop && position != config.TabBarTop
+	right := float32(8)
+	if dragChrome && rightmost && (position != config.TabBarRight || !a.sidebarVisible()) {
+		// The top-right pane meets the window controls: keep its
+		// buttons left of them.
+		right += a.chromeRight(c)
+	}
+	h := ui.Row(c).Height(rowH).Padding(0, right, 0, pad).Gap(paneHeaderGap).AlignItems(ui.Center).MinWidth(0)
 	if dragChrome {
 		h.DragWindow()
 	}
 	h.Children(func() {
-		if showToggle {
+		if showToggle && lead && position == config.TabBarLeft {
 			a.sidebarToggle(c, k)
 		}
 		title := ui.Row(c).Gap(7).AlignItems(ui.Center).ClipX().Shrink(1).MinWidth(0)
@@ -607,11 +746,11 @@ func (a *App) paneHeader(
 			a.focusReq = p
 		}
 		title.Children(func() {
-			ui.Icon(c, programs.Icon(prog.Glyph)).Size(chromeIcon, chromeIcon).TextColor(k.Text)
+			ui.Icon(c, programs.Icon(prog.Glyph)).Size(chromeIcon, chromeIcon).TextColor(k.TextMuted)
 			ui.Row(c).Gap(5).AlignItems(ui.Center).ClipX().Shrink(1).MinWidth(0).Children(func() {
 				ui.Text(c, name).
 					FontSize(12.5).
-					FontWeight(600).
+					FontWeight(500).
 					TextColor(k.Text).
 					SingleLine().
 					Ellipsis("…").
@@ -619,8 +758,8 @@ func (a *App) paneHeader(
 				if detail != "" {
 					ui.Text(c, detail).
 						FontSize(12.5).
-						FontWeight(500).
-						TextColor(k.Text.Alpha(0.86)).
+						FontWeight(400).
+						TextColor(k.TextMuted).
 						SingleLine().
 						Ellipsis("…").
 						Shrink(1).
@@ -649,15 +788,24 @@ func (a *App) paneHeader(
 			if !show {
 				return
 			}
-			if chromeButton(c, k, "columns-2", "Split Right").
-				Tooltip(tip("Split Right", &cmdSplitRight)).
-				Clicked() {
-				t.setFocus(p)
-				a.split(false)
+			primaryDown := config.Prefs.SplitIsDown()
+			primaryIcon, primary := "columns-2", "Split Right"
+			secondaryIcon, secondary, secondaryDown := "rows-2", "Split Down", true
+			if primaryDown {
+				primaryIcon, primary = "rows-2", "Split Down"
+				secondaryIcon, secondary, secondaryDown = "columns-2", "Split Right", false
 			}
-			if chromeButton(c, k, "rows-2", "Split Down").Tooltip(tip("Split Down", &cmdSplitDown)).Clicked() {
+			if chromeButton(c, k, primaryIcon, primary).Tooltip(tip(primary, &cmdSplit)).Clicked() {
 				t.setFocus(p)
-				a.split(true)
+				a.split(primaryDown)
+			}
+			secondaryCmd := &cmdSplitDown
+			if !secondaryDown {
+				secondaryCmd = &cmdSplitRight
+			}
+			if chromeButton(c, k, secondaryIcon, secondary).Tooltip(tip(secondary, secondaryCmd)).Clicked() {
+				t.setFocus(p)
+				a.split(secondaryDown)
 			}
 			zoom, label := "maximize-2", "Zoom"
 			if t.Zoom == p {
@@ -671,6 +819,9 @@ func (a *App) paneHeader(
 				a.later(c, func() { a.closePane(p) })
 			}
 		})
+		if showToggle && atTop && rightmost && position == config.TabBarRight {
+			a.sidebarToggle(c, k).Margin(0, 0, 0, paneHeaderGap)
+		}
 	})
 }
 

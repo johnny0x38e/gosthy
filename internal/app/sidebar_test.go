@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -230,8 +231,8 @@ func TestSidebarUI(t *testing.T) {
 
 	a, tt := newTestApp(t)
 	tt.Frame()
-	if _, ok := tt.Find("Sessions"); !ok {
-		t.Fatalf("no sidebar; texts %q", tt.Texts())
+	if _, ok := tt.AccessByRole(ui.RoleHeading, "Sessions"); ok {
+		t.Fatal("sidebar still shows a Sessions heading")
 	}
 	if n := countTabs(tt); n != 0 {
 		t.Fatalf("left mode rendered %d top tab strips", n)
@@ -253,35 +254,22 @@ func TestSidebarUI(t *testing.T) {
 	if abs(midY(toggle)-midY(plus)) > 1.5 {
 		t.Errorf("toggle and + should share the traffic-light row: toggle=%+v plus=%+v", toggle, plus)
 	}
-	if plus.X < toggle.X+toggle.W-1 {
-		t.Errorf("+ should sit after the toggle: toggle=%+v plus=%+v", toggle, plus)
-	}
-	if plus.X > toggle.X+toggle.W+12 {
-		t.Errorf("toggle and + should sit next to each other: toggle=%+v plus=%+v", toggle, plus)
-	}
-	heading, ok := tt.AccessByRole(ui.RoleHeading, "Sessions")
-	if !ok {
-		t.Fatal("Sessions heading missing from the sidebar")
-	}
-	if heading.Bounds.Y+2 < toggle.Y+toggle.H {
-		t.Errorf("Sessions should sit below the traffic-light row: heading=%+v toggle=%+v", heading.Bounds, toggle)
-	}
-	if card, found := sessionRow(tt); found && heading.Bounds.Y+heading.Bounds.H-2 > card.Bounds.Y {
-		t.Errorf("Sessions should sit above the list: heading=%+v card=%+v", heading.Bounds, card.Bounds)
-	}
-	cmd, ok := tt.Find("Command Palette")
-	if !ok {
-		t.Fatal("Command Palette missing from the sidebar footer")
+	if abs(toggle.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 {
+		t.Errorf("toggle should sit to the right of +: plus=%+v toggle=%+v", plus, toggle)
 	}
 	host, ok := hostButton(tt)
 	if !ok {
-		t.Fatal("host icon missing from the sidebar footer")
+		t.Fatal("host button missing from the sidebar header")
 	}
-	if plus.Y > cmd.Y {
-		t.Errorf("New Session should sit in the header above ⌘: plus=%+v cmd=%+v", plus, cmd)
+	if host.Bounds.Y < toggle.Y+toggle.H {
+		t.Errorf("host should sit below the traffic-light row: host=%+v toggle=%+v", host.Bounds, toggle)
 	}
-	if abs(cmd.Y-host.Bounds.Y) > 16 {
-		t.Errorf("host and ⌘ should sit side by side in the footer: cmd=%+v host=%+v", cmd, host.Bounds)
+	if card, found := sessionRow(tt); found && host.Bounds.Y+host.Bounds.H+sidebarListGap > card.Bounds.Y {
+		t.Errorf("host should have a gap above the list: host=%+v card=%+v", host.Bounds, card.Bounds)
+	}
+	cmd, ok := tt.Find("Command Palette")
+	if !ok || cmd.Y < host.Bounds.Y+host.Bounds.H {
+		t.Errorf("Command Palette should sit in the sidebar footer: cmd=%+v host=%+v", cmd, host.Bounds)
 	}
 	if err := tt.Click("New Session"); err != nil {
 		t.Fatal(err)
@@ -323,8 +311,8 @@ func TestSidebarUI(t *testing.T) {
 	if !config.Prefs.SidebarCollapsed {
 		t.Fatal("sidebar still open")
 	}
-	if _, hasSessions := tt.Find("Sessions"); hasSessions {
-		t.Fatal("collapsed sidebar still lists sessions")
+	if _, hasHost := hostButton(tt); hasHost {
+		t.Fatal("collapsed sidebar still shows the host button")
 	}
 	if n := countTabs(tt); n != 0 {
 		t.Fatal("Cmd+B resurrected a top tab strip")
@@ -349,7 +337,7 @@ func TestSidebarUI(t *testing.T) {
 	if config.Prefs.SidebarCollapsed {
 		t.Fatal("sidebar stayed collapsed")
 	}
-	if _, ok := tt.Find("Sessions"); !ok {
+	if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); !ok {
 		t.Fatal("expanded sidebar missing")
 	}
 }
@@ -365,7 +353,9 @@ func countTabs(tt *ui.Tester) int {
 }
 
 func TestLayoutModesMutuallyExclusive(t *testing.T) {
-	_, tt := newTestApp(t)
+	a, tt := newTestApp(t)
+	a.hello.Host.Name = "testhost"
+	config.Prefs.PaneStyle = config.PaneComfortable
 	tt.Frame()
 	modes := []struct {
 		pos      string
@@ -380,6 +370,7 @@ func TestLayoutModesMutuallyExclusive(t *testing.T) {
 	for _, m := range modes {
 		config.Prefs.TabBarPosition = m.pos
 		config.Prefs.SidebarCollapsed = false
+		tt.Frame()
 		tt.Frame()
 		_, hasNav := tt.AccessByRole(ui.RoleNavigation, "Sessions")
 		nTabs := countTabs(tt)
@@ -396,6 +387,24 @@ func TestLayoutModesMutuallyExclusive(t *testing.T) {
 			t.Errorf("%s: sidebar and tab strip both rendered", m.pos)
 		}
 		assertHostButton(t, tt, false)
+		settings, hasSettings := tt.Find("Settings")
+		palette, hasPalette := tt.Find("Command Palette")
+		left, right := settings, palette
+		if m.pos != config.TabBarLeft {
+			left, right = palette, settings
+		}
+		spacing := right.X - left.X - left.W
+		if !hasSettings || !hasPalette || abs(midY(settings)-midY(palette)) > 0.5 || spacing < 0 || spacing > 4 {
+			t.Errorf("%s: Settings should sit next to Command Palette: settings=%+v palette=%+v",
+				m.pos, settings, palette)
+		}
+		if m.wantTabs {
+			session, ok := tt.Find("New Session")
+			if !ok || abs(midY(session)-midY(palette)) > 0.5 || abs(palette.X-session.X-session.W-2) > 0.5 {
+				t.Errorf("%s: New Session should precede Command Palette: session=%+v palette=%+v",
+					m.pos, session, palette)
+			}
+		}
 		term, ok := tt.AccessByRole(ui.RoleMain, "Terminal")
 		if !ok {
 			t.Errorf("%s: no terminal workspace", m.pos)
@@ -428,6 +437,17 @@ func TestLayoutModesMutuallyExclusive(t *testing.T) {
 			if m.pos == config.TabBarTop && tabs.Bounds.Y > term.Bounds.Y+1 {
 				t.Errorf("%s: tab strip not in titlebar above terminal: tabs=%+v term=%+v",
 					m.pos, tabs.Bounds, term.Bounds)
+			}
+			pane := a.tab().Focus.bounds
+			topInset := pane.Y - term.Bounds.Y
+			bottomInset := term.Bounds.Y + term.Bounds.H - pane.Y - pane.H
+			wantTop, wantBottom := float32(0), paneInset()
+			if m.pos == config.TabBarBottom {
+				wantTop, wantBottom = wantBottom, wantTop
+			}
+			if abs(topInset-wantTop) > 0.5 || abs(bottomInset-wantBottom) > 0.5 {
+				t.Errorf("%s: pane insets top=%v bottom=%v, want top=%v bottom=%v",
+					m.pos, topInset, bottomInset, wantTop, wantBottom)
 			}
 		}
 	}
@@ -534,7 +554,7 @@ func TestSidebarProcessTiles(t *testing.T) {
 	a.split(false)
 	a.tabs[0].Name = "work"
 	tt.Frame()
-	if _, ok := tt.Find("Sessions"); !ok {
+	if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); !ok {
 		t.Fatal("sidebar missing while drawing tiles")
 	}
 	tree := a.sessionTree()
@@ -566,7 +586,7 @@ func hostButton(tt *ui.Tester) (ui.AccessInfo, bool) {
 func assertHostButton(t *testing.T, tt *ui.Tester, popoverOpen bool) {
 	t.Helper()
 	if _, ok := hostButton(tt); !ok {
-		t.Errorf("missing compact host button; texts %q", tt.Texts())
+		t.Errorf("missing host button; texts %q", tt.Texts())
 	}
 	if popoverOpen {
 		return
@@ -579,7 +599,7 @@ func assertHostButton(t *testing.T, tt *ui.Tester, popoverOpen bool) {
 	}
 }
 
-func TestHostCompactButton(t *testing.T) {
+func TestHostButtonLayouts(t *testing.T) {
 	a, tt := newTestApp(t)
 	a.hello.Host = session.HostInfo{
 		Name:  "testhost",
@@ -598,25 +618,18 @@ func TestHostCompactButton(t *testing.T) {
 	if btn.Name != "Host testhost" {
 		t.Fatalf("host button %q", btn.Name)
 	}
-	if tt.HasText("MacBook Pro") {
-		t.Fatal("large host model text still in the chrome")
+	if !slices.Contains(tt.Texts(), "testhost") || tt.HasText("MacBook Pro") {
+		t.Fatalf("sidebar should show the host name and omit the model; texts %q", tt.Texts())
 	}
 	nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
 	if !ok {
 		t.Fatal("no sidebar")
 	}
-	if btn.Bounds.Y < nav.Bounds.Y+nav.Bounds.H-48 {
-		t.Errorf("host button not at the sidebar bottom: btn=%+v nav=%+v", btn.Bounds, nav.Bounds)
+	if got := midY(btn.Bounds) - nav.Bounds.Y; got != mainChromeH()+sidebarHostH/2 {
+		t.Errorf("host button center relative to sidebar = %v", got)
 	}
 	if btn.Bounds.X > nav.Bounds.X+40 {
 		t.Errorf("host button not at the sidebar left: btn=%+v nav=%+v", btn.Bounds, nav.Bounds)
-	}
-	cmd, ok := tt.Find("Command Palette")
-	if !ok {
-		t.Fatal("⌘ missing from the sidebar footer")
-	}
-	if abs(cmd.Y-btn.Bounds.Y) > 16 {
-		t.Errorf("⌘ should sit beside the host icon: cmd=%+v host=%+v", cmd, btn.Bounds)
 	}
 	if _, hasBar := tt.AccessByRole(ui.RoleBanner, "Title Bar"); hasBar {
 		t.Fatal("left mode drew a top bar over the terminal")
@@ -633,8 +646,8 @@ func TestHostCompactButton(t *testing.T) {
 	if !ok {
 		t.Fatal("no model row")
 	}
-	if panel.Y+panel.H > btn.Bounds.Y+4 {
-		t.Errorf("sidebar popover should open upward: panel=%+v btn=%+v", panel, btn.Bounds)
+	if panel.Y < btn.Bounds.Y+btn.Bounds.H {
+		t.Errorf("sidebar popover should open below the host button: panel=%+v btn=%+v", panel, btn.Bounds)
 	}
 
 	a.hostOpen = false
@@ -644,8 +657,8 @@ func TestHostCompactButton(t *testing.T) {
 	if !ok {
 		t.Fatal("top mode missing compact host button")
 	}
-	if tt.HasText("MacBook Pro") {
-		t.Fatal("top mode still shows the large host text block")
+	if slices.Contains(tt.Texts(), "testhost") || tt.HasText("MacBook Pro") {
+		t.Fatal("top mode shows host text outside the popover")
 	}
 	if btn.Bounds.Y > 50 {
 		t.Errorf("top-mode host button should sit in the title bar, y=%v", btn.Bounds.Y)
@@ -753,21 +766,24 @@ func TestSidebarSessionCardPadding(t *testing.T) {
 			t.Errorf("%s: session card right inset %v, want %v: card=%+v nav=%+v",
 				pos, right, wantRight, card.Bounds, nav.Bounds)
 		}
-		heading, ok := tt.AccessByRole(ui.RoleHeading, "Sessions")
-		if !ok {
-			t.Fatalf("%s: no Sessions heading", pos)
-		}
-		if abs((heading.Bounds.X-nav.Bounds.X)-wantLeft) > 2 {
-			t.Errorf("%s: Sessions heading left inset %v, want %v",
-				pos, heading.Bounds.X-nav.Bounds.X, wantLeft)
-		}
 		host, ok := hostButton(tt)
 		if !ok {
 			t.Fatalf("%s: no host button", pos)
 		}
 		if abs((host.Bounds.X-nav.Bounds.X)-wantLeft) > 2 {
-			t.Errorf("%s: footer host left inset %v, want %v",
+			t.Errorf("%s: host button left inset %v, want %v",
 				pos, host.Bounds.X-nav.Bounds.X, wantLeft)
+		}
+		settings, ok := tt.Find("Settings")
+		if !ok {
+			t.Fatalf("%s: no Settings button", pos)
+		}
+		inset := settings.X - nav.Bounds.X
+		if pos == config.TabBarRight {
+			inset = nav.Bounds.X + nav.Bounds.W - settings.X - settings.W
+		}
+		if abs(inset-sidebarPadWindow()) > 0.5 {
+			t.Errorf("%s: Settings window inset = %v, want %v", pos, inset, sidebarPadWindow())
 		}
 	}
 }
@@ -869,6 +885,15 @@ func TestSidebarResizeDrag(t *testing.T) {
 		t.Run(pos, func(t *testing.T) {
 			_, tt := newTestApp(t)
 			config.Prefs.TabBarPosition = pos
+			rightInset := sidebarPadRight()
+			if pos == config.TabBarRight {
+				if ownControls {
+					rightInset = windowControlsW
+				} else {
+					rightInset = 100
+					tt.SetTitleBar(ui.TitleBar{Right: rightInset})
+				}
+			}
 			tt.Frame()
 			nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
 			if !ok {
@@ -896,6 +921,14 @@ func TestSidebarResizeDrag(t *testing.T) {
 				if !ok || abs(nav.Bounds.W-step.width) > 0.5 || sidebarWidth() != step.width {
 					t.Fatalf("drag to %v: settings width %v, sidebar width %v, want %v",
 						step.dx, sidebarWidth(), nav.Bounds.W, step.width)
+				}
+				plus, plusOK := tt.Find("New Session")
+				toggle, toggleOK := tt.Find("Toggle Sidebar")
+				wantRight := nav.Bounds.X + nav.Bounds.W - rightInset
+				if !plusOK || !toggleOK || abs(toggle.X+toggle.W-wantRight) > 0.5 ||
+					abs(toggle.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 {
+					t.Errorf("at width %v: plus %+v and toggle %+v should end at x=%v",
+						step.width, plus, toggle, wantRight)
 				}
 			}
 			tt.Release(x-direction*100, y)
@@ -989,50 +1022,41 @@ func midY(r ui.Rect) float32 { return r.Y + r.H/2 }
 func TestPaneChromeCenterlineFormula(t *testing.T) {
 	old := config.Prefs
 	t.Cleanup(func() { config.Prefs = old })
-	config.Prefs.TabBarPosition = config.TabBarLeft
-	config.Prefs.PaneStyle = config.PaneComfortable
-	if workspaceTopPad() != gap {
-		t.Fatalf("comfortable top inset=%v, want %v", workspaceTopPad(), gap)
-	}
-	h := paneChromeH(true)
-	line := chromeCenterY()
-	if d := abs(chromeContentOrigin() + h/2 - line); d > 0.5 {
-		t.Errorf("contentOrigin(%v)+header(%v)/2=%v, want traffic-light center %v",
-			chromeContentOrigin(), h, chromeContentOrigin()+h/2, line)
-	}
-	if h < chromeBtn+8 {
-		t.Errorf("comfortable header %v is too tight for a %v hover pill", h, chromeBtn)
-	}
-	wantY := int(line-float32(trafficLightFrameH)/2) + trafficLightYNudge
-	if trafficLightY() != wantY {
-		t.Errorf("TrafficLightPosition.Y=%v, want %v (16pt frame + %vpt nudge; icons stay on %v)",
-			trafficLightY(), wantY, trafficLightYNudge, line)
-	}
-	config.Prefs.SidebarCollapsed = false
-	config.Prefs.PaneStyle = config.PaneCompact
-	if workspaceTopPad() != 0 || paneChromeH(true) != titleH {
-		t.Errorf("compact top=%v header=%v, want 0 / %v", workspaceTopPad(), paneChromeH(true), titleH)
-	}
-	if d := abs(paneChromeH(true)/2 - line); d > 0.5 {
-		t.Errorf("compact header center %v off chromeCenterY %v", paneChromeH(true)/2, line)
+	for _, tc := range []struct {
+		position, style string
+		chromeH         float32
+		lightY          float32
+	}{
+		{config.TabBarLeft, config.PaneComfortable, 52, 18},
+		{config.TabBarRight, config.PaneComfortable, 52, 18},
+		{config.TabBarBottom, config.PaneComfortable, 49, 16.5},
+		{config.TabBarLeft, config.PaneCompact, 39, 11.5},
+		{config.TabBarRight, config.PaneCompact, 39, 11.5},
+		{config.TabBarBottom, config.PaneCompact, 39, 11.5},
+		{config.TabBarTop, config.PaneCompact, 52, 18},
+	} {
+		config.Prefs.TabBarPosition = tc.position
+		config.Prefs.PaneStyle = tc.style
+		height := mainChromeH()
+		if y := trafficLightY(height); height != tc.chromeH || y != tc.lightY {
+			t.Errorf("%s/%s: chrome height %v and lights y=%v, want %v and %v",
+				tc.position, tc.style, height, y, tc.chromeH, tc.lightY)
+		}
+		if h := paneChromeH(true); h < chromeBtn+8 {
+			t.Errorf("%s/%s: header %v is too tight for a %v hover pill", tc.position, tc.style, h, chromeBtn)
+		}
 	}
 }
 
 func TestTopChromeCenterline(t *testing.T) {
 	a, tt := newTestApp(t)
-	// Hidden-title-bar geometry: 16pt NSButton frames whose top sits at
-	// trafficLightY (chromeCenterY − frame/2 + 1pt). Icon rows stay on
-	// chromeCenterY; the +1pt drop matches the 12pt discs to those icons.
-	tt.SetTitleBar(ui.TitleBar{
-		Height: titleH,
-		Left:   trafficLightX + 54,
-		Bottom: float32(trafficLightY() + trafficLightFrameH),
-	})
-	const slack float32 = 2
-	line := chromeCenterY()
-	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
+	const slack float32 = 0.5
+	for _, pos := range []string{config.TabBarLeft, config.TabBarRight, config.TabBarBottom} {
 		for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
 			for _, collapsed := range []bool{false, true} {
+				if pos == config.TabBarBottom && collapsed {
+					continue
+				}
 				name := pos + "/" + style
 				if collapsed {
 					name += "/collapsed"
@@ -1040,56 +1064,52 @@ func TestTopChromeCenterline(t *testing.T) {
 				config.Prefs.TabBarPosition = pos
 				config.Prefs.PaneStyle = style
 				config.Prefs.SidebarCollapsed = collapsed
+				height := mainChromeH()
+				lightY := trafficLightY(height)
+				line := height / 2
+				tt.SetTitleBar(ui.TitleBar{
+					Height: trafficLightFrameH + 2*lightY,
+					Left:   trafficLightX + 54,
+					Bottom: lightY + trafficLightFrameH,
+				})
 				tt.Frame()
 				settleSidebar(tt)
-				toggle, ok := tt.Find("Toggle Sidebar")
-				if !ok {
-					t.Fatalf("%s: missing Toggle Sidebar; texts %q", name, tt.Texts())
-				}
 				split, ok := tt.Find("Split Right")
 				if !ok {
 					t.Fatalf("%s: missing Split Right; texts %q", name, tt.Texts())
 				}
-				if d := abs(midY(toggle) - midY(split)); d > slack {
-					t.Errorf("%s: toggle midY=%v split midY=%v (Δ=%v)", name, midY(toggle), midY(split), d)
-				}
-				if d := abs(midY(toggle) - line); d > slack {
-					t.Errorf("%s: toggle midY=%v off traffic-light centerline %v (Δ=%v)", name, midY(toggle), line, d)
-				}
 				if d := abs(midY(split) - line); d > slack {
 					t.Errorf("%s: split midY=%v off traffic-light centerline %v (Δ=%v)", name, midY(split), line, d)
 				}
-				if !collapsed {
+				if config.Prefs.VerticalTabs() {
+					toggle, ok := tt.Find("Toggle Sidebar")
+					if !ok {
+						t.Fatalf("%s: missing Toggle Sidebar; texts %q", name, tt.Texts())
+					}
+					if d := abs(midY(toggle) - midY(split)); d > slack {
+						t.Errorf("%s: toggle midY=%v split midY=%v (Δ=%v)", name, midY(toggle), midY(split), d)
+					}
+				}
+				if config.Prefs.VerticalTabs() && !collapsed {
 					plus, ok := tt.Find("New Session")
 					if !ok {
 						t.Fatalf("%s: missing New Session", name)
 					}
-					if d := abs(midY(plus) - line); d > slack {
-						t.Errorf("%s: plus midY=%v off centerline %v (Δ=%v)", name, midY(plus), line, d)
-					}
 					if d := abs(midY(plus) - midY(split)); d > slack {
 						t.Errorf("%s: plus midY=%v split midY=%v (Δ=%v)", name, midY(plus), midY(split), d)
 					}
-					heading, ok := tt.AccessByRole(ui.RoleHeading, "Sessions")
+					host, ok := hostButton(tt)
 					if !ok {
-						t.Fatalf("%s: missing Sessions heading", name)
+						t.Fatalf("%s: missing host button", name)
 					}
-					if heading.Bounds.Y+2 < toggle.Y+toggle.H {
-						t.Errorf("%s: Sessions heading still on the traffic-light row: heading=%+v toggle=%+v",
-							name, heading.Bounds, toggle)
+					if host.Bounds.Y < plus.Y+plus.H {
+						t.Errorf("%s: host button overlaps the header buttons: host=%+v plus=%+v",
+							name, host.Bounds, plus)
 					}
 				}
 				pane := a.tab().Focus.bounds
-				if style == config.PaneComfortable {
-					if pane.Y < 6 {
-						t.Errorf("%s: comfortable pane lost its top inset: %+v", name, pane)
-					}
-					if d := abs((pane.Y + paneChromeH(true)/2) - line); d > slack {
-						t.Errorf("%s: topInset+header/2=%v off traffic-light centerline %v",
-							name, pane.Y+paneChromeH(true)/2, line)
-					}
-				} else if pane.Y > 1 {
-					t.Errorf("%s: compact pane should sit flush on the window top: %+v", name, pane)
+				if want := paneInset(); abs(pane.Y-want) > 1 {
+					t.Errorf("%s: pane y=%v, want %v", name, pane.Y, want)
 				}
 			}
 		}
@@ -1101,17 +1121,11 @@ func TestChromeControlSize(t *testing.T) {
 	config.Prefs.TabBarPosition = config.TabBarLeft
 	config.Prefs.SidebarCollapsed = false
 	tt.Frame()
-	host, ok := hostButton(tt)
-	if !ok {
-		t.Fatal("missing host button")
-	}
 	names := []string{
 		"Toggle Sidebar", "New Session", "Command Palette",
 		"Split Right", "Split Down", "Zoom", "Close Pane",
 	}
-	got := map[string]ui.Rect{
-		"Host": host.Bounds,
-	}
+	got := make(map[string]ui.Rect, len(names))
 	for _, name := range names {
 		r, ok := tt.Find(name)
 		if !ok {
@@ -1123,9 +1137,7 @@ func TestChromeControlSize(t *testing.T) {
 		if abs(r.W-chromeBtn) > 1 || abs(r.H-chromeBtn) > 1 {
 			t.Errorf("%s hit box %+v, want %vx%v", name, r, chromeBtn, chromeBtn)
 		}
-		if abs(r.W-host.Bounds.W) > 1 || abs(r.H-host.Bounds.H) > 1 {
-			t.Errorf("%s hit box %+v differs from host %+v", name, r, host.Bounds)
-		}
+
 	}
 }
 
@@ -1168,11 +1180,11 @@ func settleSidebar(tt *ui.Tester) {
 	tt.Advance(sidebarSlide + 50*time.Millisecond)
 }
 
-func TestToggleSidebarStationary(t *testing.T) {
+func TestCollapsedToggleReturnsToTitleBar(t *testing.T) {
 	_, tt := newTestApp(t)
 	bars := []ui.TitleBar{
 		{},
-		{Height: titleH, Left: 70, Bottom: float32(trafficLightY() + trafficLightFrameH)},
+		{Height: titleH, Left: 70, Bottom: trafficLightY(titleH) + trafficLightFrameH},
 	}
 	for _, bar := range bars {
 		tt.SetTitleBar(bar)
@@ -1193,10 +1205,55 @@ func TestToggleSidebarStationary(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s titlebar=%+v: missing collapsed toggle", style, bar)
 			}
-			if abs(exp.X-col.X) > 0.5 || abs(exp.Y-col.Y) > 0.5 {
-				t.Errorf("%s titlebar=%+v: toggle jumped from %+v to %+v", style, bar, exp, col)
+			wantX := float32(12)
+			if bar.Left > 0 {
+				wantX = bar.Left + 14
+			}
+			if abs(col.X-wantX) > 0.5 || abs(exp.Y-col.Y) > 0.5 {
+				t.Errorf("%s titlebar=%+v: expanded toggle %+v, collapsed toggle %+v, want collapsed X %v",
+					style, bar, exp, col, wantX)
 			}
 		}
+	}
+}
+
+func TestCollapsedRightSidebarToggle(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarRight
+	config.Prefs.SidebarCollapsed = true
+	config.Prefs.PaneStyle = config.PaneComfortable
+	tt.SetTitleBar(ui.TitleBar{Right: 80})
+	a.split(false)
+	tt.Frame()
+	settleSidebar(tt)
+
+	rightPane := a.tab().Focus
+	toggle, ok := tt.Find("Toggle Sidebar")
+	closePane, closeOK := tt.Find("Close Pane")
+	if !ok || !closeOK || abs(toggle.X-closePane.X-closePane.W-14) > 0.5 ||
+		abs(midY(toggle)-midY(closePane)) > 0.5 {
+		t.Fatalf("right sidebar toggle %+v should follow the close pane button %+v with a 14-point gap",
+			toggle, closePane)
+	}
+	inset := float32(80)
+	if ownControls {
+		inset = windowControlsW
+	}
+	if want := rightPane.bounds.X + rightPane.bounds.W - 8 - inset; abs(toggle.X+toggle.W-want) > 0.5 {
+		t.Errorf("toggle right edge = %v, want %v with window controls", toggle.X+toggle.W, want)
+	}
+
+	a.tab().setFocus(a.tab().Root.A.Pane)
+	tt.Frame()
+	if got, ok := tt.Find("Toggle Sidebar"); !ok || got != toggle {
+		t.Errorf("toggle moved when focus left the right pane: got %+v, want %+v", got, toggle)
+	}
+	if err := tt.Click("Toggle Sidebar"); err != nil {
+		t.Fatal(err)
+	}
+	settleSidebar(tt)
+	if config.Prefs.SidebarCollapsed {
+		t.Fatal("right sidebar stayed collapsed")
 	}
 }
 

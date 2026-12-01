@@ -2,6 +2,8 @@
 package theme
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 
@@ -10,38 +12,38 @@ import (
 
 // Colors are the app's own, in light and dark windows.
 type Colors struct {
-	// The window's background: a gradient from top through mid to bottom,
-	// and a tint toward the right.
-	BgTop, BgMid, BgLow, BgBottom, BgTint ui.Color
+	// Bg is the window's background: a neutral system surface, flat in
+	// both appearances.
+	Bg ui.Color
 
-	Card, CardFocused, CardBorder, CardBorderFocused ui.Color
-	Shadow, ShadowFocused                            ui.Color
+	CardBorder, CardBorderFocused ui.Color
+	Shadow, ShadowFocused         ui.Color
 
 	Text, TextMuted, TextFaint, IconMuted ui.Color
 	Hover, Pressed                        ui.Color
 
-	Track, TrackBorder, TabActive, TabSep ui.Color
-	TileRim                               ui.Color
+	Track, TrackBorder, TabActive, TabBorder, TabSep ui.Color
+	TileRim                                          ui.Color
 
 	Busy, Attention, Exited ui.Color
 
 	Panel, PanelBorder, PanelSel, Backdrop ui.Color
 }
 
-var lightColors = Colors{
-	BgTop:    ui.Hex("#f6e7f6"),
-	BgMid:    ui.Hex("#efe1e6"),
-	BgLow:    ui.Hex("#eee0d3"),
-	BgBottom: ui.Hex("#ece1bd"),
-	BgTint:   ui.RGBA(242, 214, 222, 0.35),
+// WindowBackground fills a window until its view paints, and tells the
+// desktop the light and dark surfaces the view uses.
+const WindowBackground = "light-dark(#f2f2f7, #1c1c1e)"
 
-	Card:        ui.RGBA(255, 255, 255, 0.66),
-	CardFocused: ui.RGBA(255, 255, 255, 0.95),
-	// Midpoint between the old 72%/100% bevel and the 22%/34% hairline.
-	CardBorder:        ui.RGBA(255, 255, 255, 0.47),
-	CardBorderFocused: ui.RGBA(255, 255, 255, 0.67),
-	Shadow:            ui.RGBA(60, 40, 50, 0.07),
-	ShadowFocused:     ui.RGBA(60, 40, 50, 0.12),
+// WindowVibrancyTint follows the appearance for the window's Liquid Glass.
+const WindowVibrancyTint = "light-dark(rgba(255, 255, 255, 0.08), rgba(12, 12, 14, 0.24))"
+
+var lightColors = Colors{
+	Bg: ui.Hex("#f2f2f7"),
+
+	CardBorder:        ui.RGBA(0, 0, 0, 0.08),
+	CardBorderFocused: ui.RGBA(0, 0, 0, 0.14),
+	Shadow:            ui.RGBA(0, 0, 0, 0.07),
+	ShadowFocused:     ui.RGBA(0, 0, 0, 0.13),
 
 	Text:      ui.Hex("#1d1d1f"),
 	TextMuted: ui.Hex("#636366"),
@@ -50,9 +52,10 @@ var lightColors = Colors{
 	Hover:     ui.RGBA(0, 0, 0, 0.055),
 	Pressed:   ui.RGBA(0, 0, 0, 0.1),
 
-	Track:       ui.RGBA(255, 255, 255, 0.34),
-	TrackBorder: ui.RGBA(255, 255, 255, 0.45),
+	Track:       ui.RGBA(255, 255, 255, 0.5),
+	TrackBorder: ui.RGBA(0, 0, 0, 0.06),
 	TabActive:   ui.RGBA(255, 255, 255, 0.97),
+	TabBorder:   ui.RGBA(0, 0, 0, 0.09),
 	TabSep:      ui.RGBA(0, 0, 0, 0.13),
 	TileRim:     ui.RGBA(255, 255, 255, 0.95),
 
@@ -60,78 +63,54 @@ var lightColors = Colors{
 	Attention: ui.Hex("#f59e0b"),
 	Exited:    ui.Hex("#a1a1a6"),
 
-	Panel:       ui.RGBA(252, 252, 253, 0.97),
+	Panel:       ui.RGBA(252, 252, 253, 0.98),
 	PanelBorder: ui.RGBA(0, 0, 0, 0.08),
 	PanelSel:    ui.RGBA(46, 111, 208, 0.12),
-	Backdrop:    ui.RGBA(40, 20, 40, 0.06),
+	Backdrop:    ui.RGBA(0, 0, 0, 0.12),
 }
 
 var darkColors = Colors{
-	BgTop:    ui.Hex("#2c2131"),
-	BgMid:    ui.Hex("#231e27"),
-	BgLow:    ui.Hex("#221f22"),
-	BgBottom: ui.Hex("#2a2619"),
-	BgTint:   ui.RGBA(80, 40, 60, 0.25),
+	Bg: ui.Hex("#1c1c1e"),
 
-	Card:              ui.RGBA(20, 20, 24, 0.5),
-	CardFocused:       ui.RGBA(36, 36, 41, 0.94),
-	CardBorder:        ui.RGBA(255, 255, 255, 0.05),
-	CardBorderFocused: ui.RGBA(255, 255, 255, 0.11),
-	Shadow:            ui.RGBA(0, 0, 0, 0.25),
-	ShadowFocused:     ui.RGBA(0, 0, 0, 0.4),
+	CardBorder:        ui.RGBA(255, 255, 255, 0.06),
+	CardBorderFocused: ui.RGBA(255, 255, 255, 0.12),
+	Shadow:            ui.RGBA(0, 0, 0, 0.3),
+	ShadowFocused:     ui.RGBA(0, 0, 0, 0.45),
 
 	Text:      ui.Hex("#f2f2f7"),
 	TextMuted: ui.Hex("#aeaeb2"),
 	TextFaint: ui.Hex("#8e8e93"),
 	IconMuted: ui.Hex("#98989d"),
-	Hover:     ui.RGBA(255, 255, 255, 0.08),
-	Pressed:   ui.RGBA(255, 255, 255, 0.14),
+	Hover:     ui.RGBA(255, 255, 255, 0.07),
+	Pressed:   ui.RGBA(255, 255, 255, 0.12),
 
-	Track:       ui.RGBA(255, 255, 255, 0.06),
-	TrackBorder: ui.RGBA(255, 255, 255, 0.06),
-	TabActive:   ui.RGBA(255, 255, 255, 0.14),
-	TabSep:      ui.RGBA(255, 255, 255, 0.14),
-	TileRim:     ui.RGBA(255, 255, 255, 0.22),
+	Track:       ui.RGBA(255, 255, 255, 0.05),
+	TrackBorder: ui.RGBA(255, 255, 255, 0.07),
+	TabActive:   ui.RGBA(255, 255, 255, 0.16),
+	TabBorder:   ui.RGBA(255, 255, 255, 0.11),
+	TabSep:      ui.RGBA(255, 255, 255, 0.12),
+	TileRim:     ui.RGBA(255, 255, 255, 0.24),
 
 	Busy:      ui.Hex("#4ade80"),
 	Attention: ui.Hex("#fbbf24"),
 	Exited:    ui.Hex("#636366"),
 
-	Panel:       ui.RGBA(38, 38, 42, 0.97),
+	Panel:       ui.RGBA(36, 36, 38, 0.98),
 	PanelBorder: ui.RGBA(255, 255, 255, 0.1),
 	PanelSel:    ui.RGBA(108, 178, 255, 0.18),
-	Backdrop:    ui.RGBA(0, 0, 0, 0.2),
+	Backdrop:    ui.RGBA(0, 0, 0, 0.4),
 }
 
 // ColorsOf returns the colors of the window's current appearance.
 func ColorsOf(c *ui.Context) *Colors {
-	if c.Theme().Dark {
+	return ColorsFor(c.Theme().Dark)
+}
+
+func ColorsFor(dark bool) *Colors {
+	if dark {
 		return &darkColors
 	}
 	return &lightColors
-}
-
-// PaintBackground paints the window's background.
-func PaintBackground(p *ui.Painter, r ui.Rect, k *Colors) {
-	h1, h2 := r.H*0.38, r.H*0.32
-	p.FillGradient(
-		ui.Rect{X: r.X, Y: r.Y, W: r.W, H: h1 + 1},
-		ui.LinearGradient{From: k.BgTop, To: k.BgMid, Angle: 180},
-		0,
-	)
-	p.FillGradient(
-		ui.Rect{X: r.X, Y: r.Y + h1, W: r.W, H: h2 + 1},
-		ui.LinearGradient{From: k.BgMid, To: k.BgLow, Angle: 180},
-		0,
-	)
-	p.FillGradient(
-		ui.Rect{X: r.X, Y: r.Y + h1 + h2, W: r.W, H: r.H - h1 - h2},
-		ui.LinearGradient{From: k.BgLow, To: k.BgBottom, Angle: 180},
-		0,
-	)
-	clear := k.BgTint
-	clear.A = 0
-	p.FillGradient(r, ui.LinearGradient{From: clear, To: k.BgTint, Angle: 90, Start: 0.35, End: 1}, 0)
 }
 
 var fontFiles = []string{
@@ -158,6 +137,89 @@ func RegisterFonts() {
 // line height to it. Size 13 and LineHeight 1 match mygo's terminal.Font
 // defaults (those fields are 13 and 1 when zero).
 var TermFont = terminal.Font{Family: "JetBrains Mono, SF Mono, Menlo, monospace", Size: 13, LineHeight: 1}
+
+// Names of the default palettes and the legacy automatic choice.
+const (
+	TermPaletteFollow = "Follow appearance"
+	TermPaletteLight  = "Gosthy Light"
+	TermPaletteDark   = "Gosthy Dark"
+)
+
+// Terminal font families in Settings. JetBrains Mono is embedded; System
+// picks the desktop's monospaced faces through a fallback list.
+const (
+	TermFamilyJetBrains = "JetBrains Mono"
+	TermFamilySystem    = "System Monospace"
+)
+
+// NormalizeTermFamily resolves the default and legacy font choices.
+func NormalizeTermFamily(name string) string {
+	name = strings.TrimSpace(name)
+	switch strings.ToLower(name) {
+	case "system", "system monospace":
+		return TermFamilySystem
+	case "", "jetbrains mono":
+		return TermFamilyJetBrains
+	default:
+		return name
+	}
+}
+
+// TermFamily returns the requested font family and its fallbacks.
+func TermFamily(name string) string {
+	switch family := NormalizeTermFamily(name); family {
+	case TermFamilySystem:
+		return "SF Mono, Menlo, Monaco, Consolas, Cascadia Mono, DejaVu Sans Mono, Liberation Mono, monospace"
+	case TermFamilyJetBrains:
+		return "JetBrains Mono, SF Mono, Menlo, monospace"
+	default:
+		return family + ", JetBrains Mono, monospace"
+	}
+}
+
+// Terminal cursor shapes in Settings.
+const (
+	TermCursorBlock     = "Block"
+	TermCursorBar       = "Bar"
+	TermCursorUnderline = "Underline"
+)
+
+// NormalizeTermCursor returns a stored cursor shape: Bar or Underline, else
+// Block.
+func NormalizeTermCursor(name string) string {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "bar":
+		return TermCursorBar
+	case "underline":
+		return TermCursorUnderline
+	default:
+		return TermCursorBlock
+	}
+}
+
+// TermCursor returns the cursor shape a stored name uses.
+func TermCursor(name string) terminal.CursorStyle {
+	switch NormalizeTermCursor(name) {
+	case TermCursorBar:
+		return terminal.CursorBar
+	case TermCursorUnderline:
+		return terminal.CursorUnderline
+	default:
+		return terminal.CursorBlock
+	}
+}
+
+func CursorShape(style terminal.CursorStyle) int {
+	switch style {
+	case terminal.CursorBar:
+		return 5
+	case terminal.CursorUnderline:
+		return 3
+	case terminal.CursorBlock:
+		return 1
+	}
+	return 1
+}
 
 // LightTerm and DarkTerm are the terminals' palettes on the panes' paper.
 var LightTerm = &terminal.Theme{

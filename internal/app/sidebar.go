@@ -13,11 +13,13 @@ import (
 )
 
 const (
-	sidebarRowH     = 28
-	sidebarSessH    = 32 // Rex-style single-line session pill
-	sidebarHeadingH = 22 // "Sessions" section label under the traffic-light row
-	sidebarFooterH  = 36
-	sidebarSlide    = 200 * time.Millisecond
+	sidebarRowH      = 28
+	sidebarSessH     = 32 // Rex-style single-line session pill
+	sidebarHostH     = 28
+	sidebarListGap   = 6
+	sidebarFooterH   = 36
+	sidebarSlide     = 200 * time.Millisecond
+	sidebarHeaderGap = 4
 )
 
 // paneBranch is a pane as it appears in the sidebar tree, with its depth
@@ -99,7 +101,7 @@ func (a *App) toggleSidebar() {
 		return
 	}
 	config.Prefs.SidebarCollapsed = !config.Prefs.SidebarCollapsed
-	config.Save()
+	a.savePreferences()
 }
 
 func (a *App) setSidebarWidth(w float32) {
@@ -143,7 +145,7 @@ func (a *App) startRenameTab(t *Tab) {
 	}
 	if config.Prefs.VerticalTabs() && config.Prefs.SidebarCollapsed {
 		config.Prefs.SidebarCollapsed = false
-		config.Save()
+		a.savePreferences()
 	}
 	a.renaming, a.renameText, a.renameFocus = t, t.Name, false
 	a.focusReq = nil
@@ -226,10 +228,11 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	}
 	h := col.Bounds().H
 	col.Role(ui.RoleNavigation).Label("Sessions").Children(func() {
+		a.sidebarHeader(c, k)
 		ui.Column(c).Width(full).Shrink(0).MinHeight(0).
 			Padding(0, 0, padBottom, 0).Children(func() {
-			a.sidebarHeader(c, k)
-			listH := max(h-titleH-sidebarHeadingH-sidebarFooterH, 40)
+			a.sidebarHost(c, k)
+			listH := max(h-mainChromeH()-sidebarHostH-sidebarListGap-sidebarFooterH, 40)
 			rightPad := sidebarPadRight()
 			var thumbInset float32
 			if config.Prefs.TabBar() == config.TabBarLeft {
@@ -287,68 +290,71 @@ func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, w float32) {
 		}
 	} else if a.sidebarDrag {
 		a.sidebarDrag = false
-		config.Save()
+		a.savePreferences()
 	}
 	if div.DoubleClicked() {
-		config.Prefs.SidebarWidth = config.SidebarDefaultW
-		config.Save()
+		a.setSidebarWidth(config.SidebarDefaultW)
+		a.savePreferences()
 	}
 }
 
-func (a *App) sidebarToggle(c *ui.Context, k *theme.Colors) {
-	if chromeButton(c, k, "panel-left", "Toggle Sidebar").
-		Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar)).
-		Clicked() {
+func (a *App) sidebarToggle(c *ui.Context, k *theme.Colors) ui.Element {
+	button := chromeButton(c, k, "panel-left", "Toggle Sidebar").
+		Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar))
+	if button.Clicked() {
 		a.toggleSidebar()
 	}
+	return button
+}
+
+func (a *App) sidebarHeaderInsets(c *ui.Context) (left, right float32) {
+	right = sidebarPadRight()
+	if config.Prefs.TabBar() == config.TabBarLeft {
+		return chromeLeft(c.TitleBar()), right
+	}
+	return 0, max(right, a.chromeRight(c))
+}
+
+func (a *App) sidebarHeaderFits(c *ui.Context) bool {
+	left, right := a.sidebarHeaderInsets(c)
+	return a.sidebarSlotW >= left+2*chromeBtn+sidebarHeaderGap+right-0.5
 }
 
 func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
-	bar := c.TitleBar()
-	leftPad := sidebarPadLeft()
-	if config.Prefs.TabBar() == config.TabBarLeft {
-		leftPad = chromeLeft(bar)
-	}
-	// Toggle and + share the traffic-light row. Sessions sits under it,
-	// as a section heading above the list.
-	ui.Row(c).Height(titleH).Padding(0, sidebarPadRight(), 0, leftPad).Gap(4).
-		AlignItems(ui.Center).DragWindow().Children(func() {
-		if config.Prefs.TabBar() != config.TabBarLeft ||
-			a.sidebarSlotW >= chromeLeft(bar)+chromeBtn-0.5 {
-			a.sidebarToggle(c, k)
+	left, right := a.sidebarHeaderInsets(c)
+	ui.Row(c).FillWidth().Height(mainChromeH()).Padding(0, right, 0, left).Gap(sidebarHeaderGap).
+		AlignItems(ui.Center).Justify(ui.End).DragWindow().Children(func() {
+		if !a.sidebarHeaderFits(c) {
+			return
 		}
 		if chromeButton(c, k, "plus", "New Session").Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
 			a.newTab(a.currentDir())
 		}
-		ui.Spacer(c)
-		if ownControls && config.Prefs.TabBar() == config.TabBarRight {
-			a.windowControls(c, k)
-		}
-	})
-	ui.Row(c).Height(sidebarHeadingH).
-		Padding(0, sidebarPadRight(), 2, sidebarPadLeft()).
-		AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "Sessions").
-			FontSize(11).
-			FontWeight(600).
-			TextColor(k.TextMuted).
-			SingleLine().
-			Ellipsis("…").
-			Role(ui.RoleHeading).
-			Level(2)
+		a.sidebarToggle(c, k)
 	})
 }
 
-// sidebarFooter is the bottom-left of the session sidebar: the compact
-// host/server icon beside the command palette. The + button stays in the
-// top chrome row next to the sidebar toggle.
+func (a *App) sidebarHost(c *ui.Context, k *theme.Colors) {
+	ui.Row(c).Height(sidebarHostH).Margin(0, 0, sidebarListGap, 0).
+		Padding(0, sidebarPadRight(), 0, sidebarPadLeft()).
+		AlignItems(ui.Center).Children(func() { a.sidebarHostButton(c, k) })
+}
+
 func (a *App) sidebarFooter(c *ui.Context, k *theme.Colors) {
-	ui.Row(c).Height(sidebarFooterH).
+	footer := ui.Row(c).Height(sidebarFooterH).
 		Padding(0, sidebarPadRight(), 4, sidebarPadLeft()).
-		Gap(4).AlignItems(ui.Center).DragWindow().Children(func() {
-		a.hostButton(c, k, true)
+		Gap(4).AlignItems(ui.Center).DragWindow()
+	right := config.Prefs.TabBar() == config.TabBarRight
+	if right {
+		footer.Justify(ui.End).Children(func() {
+			a.paletteButton(c, k)
+			a.settingsButton(c, k)
+		})
+		return
+	}
+	footer.Children(func() {
+		a.settingsButton(c, k)
 		a.paletteButton(c, k)
-		ui.Spacer(c)
 	})
 }
 
@@ -374,7 +380,7 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 			AlignItems(ui.Center).Radius(sidebarSessH / 2).
 			Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(t.sidebarLabel())
 		if active {
-			row.Background(k.TabActive).Border(1, k.CardBorderFocused)
+			tabSelection(c, row, k, sidebarSessH/2)
 		} else if row.Hovered() {
 			row.Background(k.Hover)
 		}
@@ -401,10 +407,15 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 				a.renameField(c, t, name)
 				return
 			}
-			ui.Text(c, sessionLine(t)).
+			name, detail := t.label()
+			if name == "" {
+				name = "Shell"
+			}
+			ui.RichText(c,
+				ui.Span{Text: name, Weight: 500, Color: k.Text},
+				ui.Span{Text: " " + detail, Weight: 400, Color: k.TextMuted},
+			).
 				FontSize(12.5).
-				FontWeight(600).
-				TextColor(k.Text).
 				SingleLine().
 				Ellipsis("…").
 				Grow(1).

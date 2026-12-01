@@ -6,11 +6,14 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/egoist/mygo"
 )
 
 // debugHook lets a script drive the app while GOSTHY_DEBUG names a
-// directory: each line of its file "do" is run, and "shot" captures the
-// window into shot.png.
+// directory: each line of its file "do" is run, "settings" opens the
+// Settings window, and "shot" captures the main window into shot.png, or
+// with "shot settings name.png" the Settings window.
 func (a *App) debugHook() {
 	dir := os.Getenv("GOSTHY_DEBUG")
 	if dir == "" {
@@ -41,13 +44,31 @@ func (a *App) debug(dir, line string) {
 	switch verb {
 	case "shot":
 		time.Sleep(100 * time.Millisecond)
-		if png, err := win.CapturePage(); err == nil {
-			name := "shot.png"
-			if arg != "" {
-				name = arg
-			}
-			ignore(os.WriteFile(filepath.Join(dir, name), png, 0o644))
+		target, name := win, "shot.png"
+		if rest, ok := strings.CutPrefix(arg, "settings"); ok && (rest == "" || rest[0] == ' ') {
+			target, name, arg = a.settingsWin, "settings.png", strings.TrimSpace(rest)
 		}
+		if arg != "" {
+			name = arg
+		}
+		if target != nil {
+			if png, err := target.CapturePage(); err == nil {
+				ignore(os.WriteFile(filepath.Join(dir, name), png, 0o644))
+			}
+		}
+	case "settings":
+		mygo.RunOnMain(a.openSettings)
+	case "page":
+		n := atoi(arg) - 1
+		mygo.RunOnMain(func() {
+			if n < 0 || n >= len(settingsPages) {
+				return
+			}
+			a.settingsPage = n
+			if a.settingsWin != nil {
+				a.settingsWin.Invalidate()
+			}
+		})
 	case "sleep":
 		d, err := time.ParseDuration(arg)
 		ignore(err)

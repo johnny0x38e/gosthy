@@ -13,13 +13,17 @@ import (
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
-func (a *App) hostInfo() (name, model, glyph string) {
+func (a *App) hostInfo() (name, glyph string) {
 	h := a.hello.Host
-	name, model = h.Name, h.Model
+	name = h.Name
+	model := h.Model
 	if name == "" {
 		n, err := os.Hostname()
 		ignore(err)
 		name = strings.TrimSuffix(n, ".local")
+		if name == "" {
+			name = thisMachine()
+		}
 	}
 	glyph = "mac-studio"
 	switch {
@@ -30,16 +34,39 @@ func (a *App) hostInfo() (name, model, glyph string) {
 	case model == "Linux":
 		glyph = "server"
 	}
-	return name, model, glyph
+	return name, glyph
 }
 
-// hostButton is a compact icon that opens the host and session-server
-// popover. The large name/model chip is gone: Gosthy is local-only, so
-// that text only cluttered the chrome. above attaches the panel over the
-// button, for the sidebar's bottom-left corner.
 func (a *App) hostButton(c *ui.Context, k *theme.Colors, above bool) {
-	name, _, glyph := a.hostInfo()
+	name, glyph := a.hostInfo()
 	b := chromeButton(c, k, glyph, "Host "+name).Tooltip("Session server")
+	a.hostPopover(c, k, b, name, glyph, above)
+}
+
+func (a *App) sidebarHostButton(c *ui.Context, k *theme.Colors) {
+	name, glyph := a.hostInfo()
+	b := ui.ButtonBase(c.Key("sidebar-host")).Label("Host "+name).Tooltip("Session server").
+		Height(chromeBtn).MaxWidthPercent(100).Padding(0, 8).Gap(8).Radius(7).
+		AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer)
+	color := k.TextMuted
+	switch {
+	case b.Pressed():
+		b.Background(k.Pressed)
+		color = k.Text
+	case b.Hovered():
+		b.Background(k.Hover)
+		color = k.Text
+	}
+	b.Children(func() {
+		size := chromeIconSize(glyph)
+		ui.Icon(c, programs.Icon(glyph)).Size(size, size).Shrink(0).TextColor(color)
+		ui.Text(c, name).FontSize(12.5).FontWeight(500).TextColor(color.Mix(ui.RGB(255, 255, 255), 0.10)).
+			MinWidth(0).SingleLine().Ellipsis("…")
+	})
+	a.hostPopover(c, k, b, name, glyph, false)
+}
+
+func (a *App) hostPopover(c *ui.Context, k *theme.Colors, b ui.Element, name, glyph string, above bool) {
 	if b.Clicked() {
 		a.hostOpen = !a.hostOpen
 	}

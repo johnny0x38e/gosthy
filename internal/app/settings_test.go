@@ -1,0 +1,423 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/theme"
+)
+
+func TestSetTermPalette(t *testing.T) {
+	a, _ := newTestApp(t)
+	a.setTermPalette(false, theme.TermPaletteDark)
+	a.setTermPalette(true, theme.TermPaletteLight)
+	if config.Prefs.TermPaletteLight != theme.TermPaletteDark ||
+		config.Prefs.TermPaletteDark != theme.TermPaletteLight {
+		t.Fatalf("palette preferences: %+v", config.Prefs)
+	}
+	if a.paletteFor(false).Theme != theme.DarkTerm || a.paletteFor(true).Theme != theme.LightTerm {
+		t.Fatal("each appearance must use its own palette")
+	}
+}
+
+func TestTerminalSetters(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous, font := config.Prefs, theme.TermFont
+	t.Cleanup(func() {
+		config.Prefs, theme.TermFont = previous, font
+	})
+	config.Prefs = config.Settings{FontSize: 13, LineHeight: 1}
+	a := &App{}
+	a.setTermFontFamily(theme.TermFamilySystem)
+	if config.Prefs.TermFontFamily != theme.TermFamilySystem ||
+		theme.TermFont.Family != theme.TermFamily(theme.TermFamilySystem) {
+		t.Fatalf("font family %q, terminal font %+v", config.Prefs.TermFontFamily, theme.TermFont)
+	}
+	a.setTermFontFamily("")
+	if config.Prefs.TermFontFamily != theme.TermFamilyJetBrains {
+		t.Fatalf("default font family %q, want JetBrains Mono", config.Prefs.TermFontFamily)
+	}
+	a.setTermCursor("BAR")
+	if config.Prefs.TermCursor != theme.TermCursorBar {
+		t.Fatalf("cursor %q, want Bar", config.Prefs.TermCursor)
+	}
+	a.setTermScrollback(config.MaxTermScrollback + 1)
+	if config.Prefs.TermScrollbackMB != config.MaxTermScrollback {
+		t.Fatalf("scrollback %d MB, want %d", config.Prefs.TermScrollbackMB, config.MaxTermScrollback)
+	}
+}
+
+func TestCursorChangesOpenTerminal(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Settings{}
+	reader, writer := io.Pipe()
+	t.Cleanup(func() { _ = writer.Close() })
+	term, err := terminal.New(terminal.Options{Conn: cursorTestConn{reader}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = term.Close() })
+	mirror, err := term.NewMirror()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(mirror.Close)
+	a := &App{tabs: []*Tab{{Root: &Node{Pane: &Pane{term: term}}}}}
+	for _, choice := range []struct{ name, sequence string }{
+		{theme.TermCursorBar, "\x1b[5 q"},
+		{theme.TermCursorUnderline, "\x1b[3 q"},
+		{theme.TermCursorBlock, "\x1b[0 q"},
+	} {
+		a.setTermCursor(choice.name)
+		frame, _ := mirror.Frame()
+		if !bytes.HasSuffix(frame, []byte(choice.sequence)) {
+			t.Errorf("cursor did not change to %s", choice.name)
+		}
+	}
+}
+
+type cursorTestConn struct{ *io.PipeReader }
+
+func (cursorTestConn) Write(b []byte) (int, error) { return len(b), nil }
+
+func TestStartDir(t *testing.T) {
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	a := &App{}
+	dir := t.TempDir()
+	config.Prefs.TermDir = dir
+	if got := a.startDir(); got != dir {
+		t.Fatalf("start dir %q, want %q", got, dir)
+	}
+	config.Prefs.TermDir = "~"
+	if got := a.startDir(); got != homeDir() {
+		t.Fatalf("home start dir %q, want %q", got, homeDir())
+	}
+	config.Prefs.TermDir = filepath.Join(dir, "missing")
+	if got := a.startDir(); got != homeDir() {
+		t.Fatalf("missing start dir %q, want home %q", got, homeDir())
+	}
+}
+
+func TestPaneMaterialIndependent(t *testing.T) {
+	a, main := newTestApp(t)
+	config.Prefs = config.Settings{GlassIntensity: config.DefaultGlassIntensity}
+	main.SetDark(true)
+	settings := ui.NewTester(a.settingsView, 720, 680)
+	clickChoice := func(row, name string) {
+		t.Helper()
+		label, ok := settings.Find(row)
+		if !ok {
+			t.Fatalf("no %q setting", row)
+		}
+		for _, choice := range settings.AccessAll() {
+			if choice.Name == name && choice.Role == ui.RoleButton && abs(midY(choice.Bounds)-midY(label)) < 1 {
+				settings.ClickAt(choice.Bounds.X+choice.Bounds.W/2, midY(choice.Bounds))
+				return
+			}
+		}
+		t.Fatalf("no %q choice in %q", name, row)
+	}
+	main.Frame()
+	main.Advance(200 * time.Millisecond)
+	pane := a.tab().Focus.bounds
+	x, y := int(pane.X+pane.W/2), int(midY(pane))
+	classic := main.Image().RGBAAt(x, y)
+	clickChoice("Pane material", "Glass")
+	if config.Prefs.Glass() || !config.Prefs.PaneGlass() || !settings.HasText("Glass intensity") {
+		t.Fatalf("pane glass did not enable independently: %+v", config.Prefs)
+	}
+	main.Frame()
+	main.Advance(200 * time.Millisecond)
+	if glass := main.Image().RGBAAt(x, y); glass == classic {
+		t.Errorf("pane still uses the Classic color %v", glass)
+	}
+	main.SetPreferences(ui.Preferences{ReduceTransparency: true})
+	main.Advance(200 * time.Millisecond)
+	if reduced := main.Image().RGBAAt(x, y); reduced != classic {
+		t.Errorf("Reduce Transparency pane color=%v, want %v", reduced, classic)
+	}
+	clickChoice("Window material", "Glass")
+	clickChoice("Pane material", "Classic")
+	if !config.Prefs.Glass() || config.Prefs.PaneGlass() {
+		t.Fatalf("setting Classic panes also changed the window: %+v", config.Prefs)
+	}
+	data, err := os.ReadFile(config.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved config.Settings
+	if err := json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.PaneMaterial != config.MaterialClassic || saved.Material != config.MaterialGlass {
+		t.Errorf("saved materials: window=%q, pane=%q", saved.Material, saved.PaneMaterial)
+	}
+	clickChoice("Pane material", "Match Window")
+	if !config.Prefs.PaneGlass() || config.Prefs.PaneMaterial != "" {
+		t.Errorf("panes did not switch back to the window material: %+v", config.Prefs)
+	}
+}
+
+func TestSettingsUpdatesSharedPreferences(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous, font := config.Prefs, theme.TermFont
+	t.Cleanup(func() {
+		config.Prefs, theme.TermFont = previous, font
+	})
+	config.Prefs = config.Settings{FontSize: 13, LineHeight: 1, GlassIntensity: config.DefaultGlassIntensity}
+	theme.TermFont.Size, theme.TermFont.LineHeight = 13, 1
+	a := &App{}
+	a.menuBar = a.menu()
+	settings := ui.NewTester(a.settingsView, 720, 680)
+	click := func(label string) {
+		t.Helper()
+		if err := settings.Click(label); err != nil {
+			t.Fatalf("click %q: %v", label, err)
+		}
+	}
+
+	if item := a.menuBar.ItemByID("settings"); item == nil || item.Accelerator != cmdSettings.Accel {
+		t.Fatalf("missing Settings menu item: %+v", item)
+	}
+	click("Top")
+	if settings.HasText("Glass intensity") {
+		t.Fatal("glass intensity is visible with Classic selected")
+	}
+	click("Compact")
+	click("Down")
+	click("Equalize on split")
+	click("Glass")
+	slider, ok := settings.AccessByRole(ui.RoleSlider, "Liquid Glass intensity")
+	if !ok {
+		t.Fatal("Glass has no intensity slider")
+	}
+	track := slider.Bounds
+	settings.ClickAt(track.X+track.W/2, track.Y+track.H/2)
+	settings.Key(0, ui.KeyEnd)
+	if config.Prefs.GlassIntensity != 100 {
+		t.Fatalf("glass intensity after End = %v", config.Prefs.GlassIntensity)
+	}
+	settings.Key(0, ui.KeyHome)
+	if config.Prefs.GlassIntensity != 0 || !settings.HasText("0%") {
+		t.Fatalf("glass intensity after Home = %v, labels: %v", config.Prefs.GlassIntensity, settings.Texts())
+	}
+	if config.Prefs.TabBar() != config.TabBarTop || config.Prefs.Density() != config.PaneCompact {
+		t.Fatalf("interface settings: %+v", config.Prefs)
+	}
+	if config.Prefs.SplitDir() != config.SplitDown || !config.Prefs.SplitEqualize || !config.Prefs.Glass() {
+		t.Fatalf("split and material settings: %+v", config.Prefs)
+	}
+	for _, id := range []string{"tab-bar:top", "pane-style:compact"} {
+		if item := a.menuBar.ItemByID(id); item == nil || !item.IsChecked() {
+			t.Errorf("View menu selection %q was not updated", id)
+		}
+	}
+	if settings.HasText("Collapse sidebar") {
+		t.Error("sidebar controls are visible for horizontal tabs")
+	}
+	a.setTabBar(config.TabBarLeft)
+	settings.Frame()
+	click("Increase sidebar width")
+	click("Collapse sidebar")
+	click("Start collapsed")
+	click("Terminal")
+	a.systemFonts = []ui.FontFamily{{Name: "Example Mono", Monospaced: true}, {Name: "Example Sans"}}
+	settings.Frame()
+	click("Choose font family")
+	settings.Type("Example Sans")
+	settings.Key(0, ui.KeyEnter)
+	if config.Prefs.TermFontFamily != "" {
+		t.Fatal("proportional font was offered by the monospaced filter")
+	}
+	settings.Key(0, ui.KeyEscape)
+	click("Show only monospaced fonts")
+	if !config.Prefs.ShowAllTermFonts {
+		t.Fatal("font filter did not turn off")
+	}
+	click("Choose font family")
+	settings.Type("Example Sans")
+	settings.Key(0, ui.KeyDown)
+	settings.Key(0, ui.KeyEnter)
+	click("Bar")
+	click("Increase font size")
+	click("Increase line height")
+	if config.Prefs.TermFontFamily != "Example Sans" || theme.TermFont.Family != theme.TermFamily("Example Sans") {
+		t.Fatalf("font family %q, terminal font %+v", config.Prefs.TermFontFamily, theme.TermFont)
+	}
+	if config.Prefs.TermCursor != theme.TermCursorBar {
+		t.Fatalf("cursor %q, want Bar", config.Prefs.TermCursor)
+	}
+	if theme.TermFont.Size != 14 || theme.TermFont.LineHeight != 1.05 {
+		t.Fatalf("terminal font: %+v", theme.TermFont)
+	}
+	if !settings.HasText("14 pt") || !settings.HasText("1.05×") {
+		t.Fatalf("typography values: %v", settings.Texts())
+	}
+	if !settings.HasText("Scrollback") || !settings.HasText("Preview") {
+		t.Fatalf("terminal settings missing: %v", settings.Texts())
+	}
+	scroll, ok := settings.AccessByRole(ui.RolePopUpButton, "Scrollback")
+	if !ok {
+		t.Fatal("missing Scrollback popup button")
+	}
+	settings.ClickAt(scroll.Bounds.X+scroll.Bounds.W/2, midY(scroll.Bounds))
+	settings.Key(0, ui.KeyDown)
+	settings.Key(0, ui.KeyEnter)
+	if config.Prefs.ScrollbackMB() != 16 || !settings.HasText("16 MB") {
+		t.Errorf("Scrollback after keyboard selection = %d MB, want 16", config.Prefs.ScrollbackMB())
+	}
+	a.setFontSize(16)
+	settings.Frame()
+	if !settings.HasText("16 pt") {
+		t.Fatal("Settings did not reflect the font change from outside the window")
+	}
+	click("Default shell")
+	settings.Type("/bin/sh")
+	if config.Prefs.TermShell != "/bin/sh" {
+		t.Errorf("default shell after editing = %q, want /bin/sh", config.Prefs.TermShell)
+	}
+	click("Themes")
+	for _, label := range []string{"Import Ghostty theme", "Import iTerm2 theme"} {
+		if _, ok := settings.AccessByRole(ui.RoleButton, label); !ok {
+			t.Errorf("missing %q button", label)
+		}
+	}
+	for _, name := range []string{"Gosthy Light", "Gosthy Dark", "Import…"} {
+		if !settings.HasText(name) {
+			t.Errorf("missing %q on Themes page", name)
+		}
+	}
+	click("Light Mode — Gosthy Light")
+	click("Dark Mode — Gosthy Dark")
+	if config.Prefs.TermPaletteLight != theme.TermPaletteLight ||
+		config.Prefs.TermPaletteDark != theme.TermPaletteDark {
+		t.Fatal("theme cards did not save both palettes")
+	}
+	click("Use terminal colors throughout Gosthy")
+	if !config.Prefs.FollowTerminalTheme || a.windowBackground() == theme.WindowBackground {
+		t.Fatal("window did not adopt the terminal palette")
+	}
+
+	data, err := os.ReadFile(config.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved config.Settings
+	if err := json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved != config.Prefs || !saved.SidebarCollapsed || saved.SidebarWidth != config.SidebarDefaultW+8 {
+		t.Fatalf("saved settings: %+v, current: %+v", saved, config.Prefs)
+	}
+	if !saved.SidebarDefaultCollapsed {
+		t.Fatal("the new-window sidebar default was not saved")
+	}
+}
+
+func TestThemeImportDialogs(t *testing.T) {
+	home := t.TempDir()
+	if runtime.GOOS == "windows" {
+		t.Setenv("USERPROFILE", home)
+	} else {
+		t.Setenv("HOME", home)
+	}
+	configHome := filepath.Join(home, "config")
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+	ghosttyDir := filepath.Join(configHome, "ghostty", "themes")
+	downloadsDir := filepath.Join(home, "Downloads")
+	for _, dir := range []string{ghosttyDir, downloadsDir} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ghostty := importGhostty.dialogOptions()
+	if ghostty.DefaultPath != ghosttyDir || len(ghostty.Filters) != 0 {
+		t.Errorf("Ghostty picker should open %q and accept extensionless files: %+v", ghosttyDir, ghostty)
+	}
+	iterm2 := importIterm2.dialogOptions()
+	if iterm2.DefaultPath != downloadsDir || len(iterm2.Filters) != 1 ||
+		!slices.Contains(iterm2.Filters[0].Extensions, "itermcolors") {
+		t.Errorf("iTerm2 picker should open %q and filter for .itermcolors: %+v", downloadsDir, iterm2)
+	}
+	if err := os.Remove(downloadsDir); err != nil {
+		t.Fatal(err)
+	}
+	if got := importIterm2.dialogOptions().DefaultPath; got != home {
+		t.Errorf("iTerm2 picker without Downloads starts at %q, want %q", got, home)
+	}
+}
+
+func TestImportedThemeGalleryAndRemoval(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Settings{TermPaletteLight: theme.TermPaletteLight}
+	file := filepath.Join(t.TempDir(), "Bright Sample")
+	if err := os.WriteFile(file, []byte("background = #ffffff\nforeground = #111111\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	name, err := theme.ImportThemeFile(file, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{importedPalettes: theme.ImportedPalettes()}
+	a.setTermPalette(true, name)
+	tt := ui.NewTester(a.settingsView, 840, 760)
+	if err := tt.Click("Themes"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Dark Mode — "+name); !ok {
+		t.Fatal("dark mode does not show the imported theme")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Light Mode — "+name); ok {
+		t.Fatal("theme imported in dark mode also appears in light mode")
+	}
+	if err := tt.RightClick("Dark Mode — " + name); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Remove Theme…"); err != nil {
+		t.Fatal(err)
+	}
+	if err := theme.RemoveImportedTheme(name); err != nil {
+		t.Fatal(err)
+	}
+	a.applyRemovedTheme(name, theme.ImportedPalettes())
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Dark Mode — "+name); ok {
+		t.Fatal("removed theme still appears in the gallery")
+	}
+	if config.Prefs.TermPaletteLight != theme.TermPaletteLight ||
+		config.Prefs.TermPaletteDark != theme.TermPaletteDark ||
+		a.paletteFor(true).Theme != theme.DarkTerm {
+		t.Fatal("removal did not restore the dark default while preserving the light selection")
+	}
+}
+
+func TestSettingsSegmentsShorterThanNavigation(t *testing.T) {
+	a := &App{}
+	tt := ui.NewTester(a.settingsView, 720, 680)
+	nav, navOK := tt.AccessByRole(ui.RoleButton, "Interface")
+	segment, segmentOK := tt.AccessByRole(ui.RoleButton, "System")
+	if !navOK || !segmentOK || nav.Bounds.H != 32 || segment.Bounds.H != 22 {
+		t.Errorf("settings navigation height %v, segment height %v; want 32 and 22", nav.Bounds.H, segment.Bounds.H)
+	}
+	themes, themesOK := tt.AccessByRole(ui.RoleButton, "Themes")
+	terminal, terminalOK := tt.AccessByRole(ui.RoleButton, "Terminal")
+	if !themesOK || !terminalOK || nav.Bounds.Y >= themes.Bounds.Y || themes.Bounds.Y >= terminal.Bounds.Y {
+		t.Errorf("settings nav order: Interface=%v, Themes=%v, Terminal=%v", nav.Bounds, themes.Bounds, terminal.Bounds)
+	}
+}

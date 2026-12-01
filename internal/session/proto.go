@@ -74,6 +74,9 @@ type CreateOptions struct {
 	Env     []string `json:"env,omitempty"`
 	Cols    int      `json:"cols,omitempty"`
 	Rows    int      `json:"rows,omitempty"`
+	// Scrollback is how many bytes of output the session keeps above its
+	// screen. Zero uses the server's default.
+	Scrollback int `json:"scrollback,omitempty"`
 }
 
 // SessionInfo describes a session and what runs in it now.
@@ -130,10 +133,11 @@ type HostInfo struct {
 
 // Attach is the first line of a connection attaching to a session.
 type Attach struct {
-	Op   string `json:"op"` // "attach"
-	SID  string `json:"sid"`
-	Cols int    `json:"cols"`
-	Rows int    `json:"rows"`
+	Op          string `json:"op"` // "attach"
+	SID         string `json:"sid"`
+	Cols        int    `json:"cols"`
+	Rows        int    `json:"rows"`
+	CursorShape int    `json:"cursorShape,omitzero"`
 }
 
 // Dir returns the directory of the server's socket, log and state.

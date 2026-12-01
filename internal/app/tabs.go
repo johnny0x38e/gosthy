@@ -8,8 +8,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/johnny0x38e/gosthy/internal/config"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
@@ -64,6 +66,29 @@ func tabLabel(name, detail string, nameColor, detailColor ui.Color) []ui.Span {
 	}
 }
 
+func tabSelection(c *ui.Context, e ui.Element, k *theme.Colors, radius float32) {
+	strength := glassStrength(c, config.Prefs.Glass())
+	e.Shadow(0, 1+strength, 4+2*strength, 0, k.Shadow.Alpha(0.65+0.2*strength))
+	if strength == 0 {
+		e.Background(k.TabActive).
+			DrawOver(func(p *ui.Painter, r ui.Rect) { p.Stroke(r, k.TabBorder, radius, 0.5) })
+		return
+	}
+	tint := k.TabActive.Over(k.Bg)
+	// The native view can extend beyond a scroll area's clipping rectangle.
+	e.Material(glass.Glass{
+		Style: glass.Regular, Native: e.InViewAmount(1),
+	}).Draw(func(p *ui.Painter, r ui.Rect) {
+		paintGlassTone(p, r, tint.Alpha(glassToneOpacity(strength)), radius, strength)
+		p.FillGradient(r, ui.LinearGradient{
+			Angle: 172,
+			From:  ui.RGBA(255, 255, 255, 0.15*strength),
+			To:    ui.RGBA(255, 255, 255, 0.025*strength),
+		}, radius)
+	})
+	glassEdge(e, radius, strength)
+}
+
 // titleFree is how much of the title bar the tabs leave free, after
 // them, to drag the window by.
 const titleFree = 56
@@ -76,7 +101,7 @@ func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float
 	name, detail := t.label()
 	e.Label(name + " " + detail)
 	if active {
-		e.Background(k.TabActive).Shadow(0, 1, 2, 0, k.Shadow).Shadow(0, 2, 8, 0, k.Shadow)
+		tabSelection(c, e, k, tabH/2)
 	} else if e.Hovered() {
 		e.Background(k.Hover)
 	}

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -202,15 +203,16 @@ func (c *Client) Close() error { return c.conn.Close() }
 // once it knows the size of the screen, from the first Resize, or after
 // a moment at the size it had last.
 type Stream struct {
-	c        *Client
-	sid      string
-	attachMu sync.Mutex // serializes attaches and resize requests
-	writeMu  sync.Mutex
-	mu       sync.Mutex
-	cond     *sync.Cond
-	conn     net.Conn
-	err      error
-	done     chan struct{}
+	c           *Client
+	sid         string
+	attachMu    sync.Mutex // serializes attaches and resize requests
+	writeMu     sync.Mutex
+	mu          sync.Mutex
+	cond        *sync.Cond
+	conn        net.Conn
+	err         error
+	done        chan struct{}
+	cursorShape atomic.Int32
 	// cols and rows are the terminal's size; sentCols and sentRows the
 	// size the server was told last.
 	cols, rows         int
@@ -223,11 +225,19 @@ type Stream struct {
 
 // Stream returns a stream of the session sid, which attaches lazily.
 func (c *Client) Stream(sid string, cols, rows int) *Stream {
+	return c.StreamWithCursor(sid, cols, rows, 0)
+}
+
+func (c *Client) StreamWithCursor(sid string, cols, rows, cursorShape int) *Stream {
 	s := &Stream{c: c, sid: sid, cols: cols, rows: rows, done: make(chan struct{})}
+	s.SetCursorShape(cursorShape)
 	s.cond = sync.NewCond(&s.mu)
 	time.AfterFunc(400*time.Millisecond, func() { s.attach() })
 	return s
 }
+
+// SetCursorShape sets the DECSCUSR shape used after the next attach.
+func (s *Stream) SetCursorShape(shape int) { s.cursorShape.Store(int32(shape)) }
 
 // attach connects at the terminal's current size, or updates an existing attach.
 func (s *Stream) attach() error {
@@ -287,7 +297,10 @@ func (s *Stream) dial(cols, rows int, deadline time.Time) (net.Conn, error) {
 		return nil, err
 	}
 	conn.SetDeadline(deadline)
-	b, _ := json.Marshal(Attach{Op: "attach", SID: s.sid, Cols: cols, Rows: rows})
+	b, _ := json.Marshal(Attach{
+		Op: "attach", SID: s.sid, Cols: cols, Rows: rows,
+		CursorShape: int(s.cursorShape.Load()),
+	})
 	if _, err = conn.Write(append(b, '\n')); err == nil {
 		err = readOK(conn)
 	}
