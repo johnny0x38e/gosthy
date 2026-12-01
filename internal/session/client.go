@@ -2,6 +2,8 @@ package session
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +14,8 @@ import (
 	"sync"
 	"time"
 )
+
+var errServerDisconnected = errors.New("session: connection to the server lost")
 
 // Client is a control connection to the server.
 type Client struct {
@@ -28,26 +32,17 @@ type Client struct {
 // Connect connects to the server, starting one in the background when
 // none runs.
 func Connect() (*Client, error) {
-	conn, err := net.Dial("unix", SocketPath())
+	conn, err := connectOrSpawn()
 	if err != nil {
-		if spawnErr := Spawn(); spawnErr != nil {
-			return nil, fmt.Errorf("session: starting the server: %w", spawnErr)
-		}
-		deadline := time.Now().Add(5 * time.Second)
-		for {
-			time.Sleep(30 * time.Millisecond)
-			conn, err = net.Dial("unix", SocketPath())
-			if err == nil {
-				break
-			}
-			if time.Now().After(deadline) {
-				return nil, fmt.Errorf("session: connecting to the server: %w", err)
-			}
-		}
+		return nil, err
 	}
+	return newClient(conn), nil
+}
+
+func newClient(conn net.Conn) *Client {
 	c := &Client{conn: conn, pending: map[int64]chan Response{}, closed: make(chan struct{})}
 	go c.read()
-	return c, nil
+	return c
 }
 
 // Executable returns the path of the running executable and when it was
@@ -67,14 +62,32 @@ func Executable() (string, time.Time) {
 	return exe, st.ModTime()
 }
 
+// ExecutableDigest returns the SHA-256 digest of an executable, or an empty
+// string if the file cannot be read.
+func ExecutableDigest(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	digest := sha256.New()
+	if _, err := io.Copy(digest, f); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(digest.Sum(nil))
+}
+
 // Restart shuts the server down, ending its sessions, waits for it to
 // exit, and connects to a new one.
 func (c *Client) Restart(pid int) (*Client, error) {
-	c.Shutdown()
-	c.Close()
-	deadline := time.Now().Add(3 * time.Second)
-	for pid > 0 && processAlive(pid) && time.Now().Before(deadline) {
-		time.Sleep(20 * time.Millisecond)
+	defer c.Close()
+	if err := c.Shutdown(); err != nil {
+		return nil, fmt.Errorf("session: requesting shutdown: %w", err)
+	}
+	select {
+	case <-c.Closed():
+	case <-time.After(5 * time.Second):
+		return nil, fmt.Errorf("session: server process %d did not close its connection after shutdown", pid)
 	}
 	return Connect()
 }
@@ -117,7 +130,7 @@ func (c *Client) call(req Request, out any) error {
 	c.mu.Lock()
 	if c.err != nil {
 		c.mu.Unlock()
-		return errors.New("session: connection to the server lost")
+		return errServerDisconnected
 	}
 	c.nextID++
 	req.ID = c.nextID
@@ -125,9 +138,11 @@ func (c *Client) call(req Request, out any) error {
 	c.mu.Unlock()
 	b, _ := json.Marshal(req)
 	c.wmu.Lock()
+	c.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	_, err := c.conn.Write(append(b, '\n'))
 	c.wmu.Unlock()
 	if err != nil {
+		c.conn.Close()
 		return err
 	}
 	var res Response
@@ -189,12 +204,13 @@ func (c *Client) Close() error { return c.conn.Close() }
 type Stream struct {
 	c        *Client
 	sid      string
-	attachMu sync.Mutex // one attach at a time
+	attachMu sync.Mutex // serializes attaches and resize requests
+	writeMu  sync.Mutex
 	mu       sync.Mutex
 	cond     *sync.Cond
 	conn     net.Conn
 	err      error
-	closed   bool
+	done     chan struct{}
 	// cols and rows are the terminal's size; sentCols and sentRows the
 	// size the server was told last.
 	cols, rows         int
@@ -207,64 +223,96 @@ type Stream struct {
 
 // Stream returns a stream of the session sid, which attaches lazily.
 func (c *Client) Stream(sid string, cols, rows int) *Stream {
-	s := &Stream{c: c, sid: sid, cols: cols, rows: rows}
+	s := &Stream{c: c, sid: sid, cols: cols, rows: rows, done: make(chan struct{})}
 	s.cond = sync.NewCond(&s.mu)
-	time.AfterFunc(400*time.Millisecond, func() {
-		s.attach()
-		s.sync()
-	})
+	time.AfterFunc(400*time.Millisecond, func() { s.attach() })
 	return s
 }
 
-// attach attaches to the session at the terminal's size, once.
-func (s *Stream) attach() {
+// attach connects at the terminal's current size, or updates an existing attach.
+func (s *Stream) attach() error {
 	s.attachMu.Lock()
 	defer s.attachMu.Unlock()
-	s.mu.Lock()
-	if s.conn != nil || s.err != nil || s.closed {
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		s.mu.Lock()
+		conn, err := s.conn, s.err
+		cols, rows := s.cols, s.rows
+		sameSize := cols == s.sentCols && rows == s.sentRows
 		s.mu.Unlock()
-		return
-	}
-	cols, rows := s.cols, s.rows
-	s.mu.Unlock()
-	conn, err := net.Dial("unix", SocketPath())
-	if err == nil {
-		b, _ := json.Marshal(Attach{Op: "attach", SID: s.sid, Cols: cols, Rows: rows})
-		if _, err = conn.Write(append(b, '\n')); err == nil {
-			err = readOK(conn)
+		select {
+		case <-s.done:
+			return io.EOF
+		default:
 		}
 		if err != nil {
-			conn.Close()
+			return err
+		}
+		if conn != nil {
+			if sameSize {
+				return nil
+			}
+			if resizeErr := s.c.Resize(s.sid, cols, rows); resizeErr != nil {
+				return resizeErr
+			}
+			s.mu.Lock()
+			s.sentCols, s.sentRows = cols, rows
+			s.mu.Unlock()
+			return nil
+		}
+
+		select {
+		case <-s.c.Closed():
+			return s.setConnection(nil, cols, rows, errServerDisconnected)
+		default:
+		}
+		conn, err = s.dial(cols, rows, time.Now().Add(min(2*time.Second, time.Until(deadline))))
+		if err == nil || errors.Is(err, ErrSessionEnded) || time.Now().After(deadline) {
+			return s.setConnection(conn, cols, rows, err)
+		}
+		select {
+		case <-s.done:
+			return io.EOF
+		case <-s.c.Closed():
+			return s.setConnection(nil, cols, rows, errServerDisconnected)
+		case <-time.After(50 * time.Millisecond):
 		}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		if err == nil {
-			conn.Close()
-		}
-		return
-	}
-	if err != nil {
-		s.err = err
-	} else {
-		s.conn, s.sentCols, s.sentRows = conn, cols, rows
-	}
-	s.cond.Broadcast()
 }
 
-// sync tells the server the terminal's size, once attached, when it was
-// told another.
-func (s *Stream) sync() error {
-	s.mu.Lock()
-	if s.conn == nil || s.cols == s.sentCols && s.rows == s.sentRows {
-		s.mu.Unlock()
-		return nil
+func (s *Stream) dial(cols, rows int, deadline time.Time) (net.Conn, error) {
+	d := net.Dialer{Deadline: deadline}
+	conn, err := d.Dial("unix", s.c.conn.RemoteAddr().String())
+	if err != nil {
+		return nil, err
 	}
-	cols, rows := s.cols, s.rows
-	s.sentCols, s.sentRows = cols, rows
-	s.mu.Unlock()
-	return s.c.Resize(s.sid, cols, rows)
+	conn.SetDeadline(deadline)
+	b, _ := json.Marshal(Attach{Op: "attach", SID: s.sid, Cols: cols, Rows: rows})
+	if _, err = conn.Write(append(b, '\n')); err == nil {
+		err = readOK(conn)
+	}
+	if err != nil {
+		conn.Close()
+		return nil, err
+	}
+	conn.SetDeadline(time.Time{})
+	return conn, nil
+}
+
+func (s *Stream) setConnection(conn net.Conn, cols, rows int, err error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	select {
+	case <-s.done:
+		if conn != nil {
+			conn.Close()
+		}
+		return io.EOF
+	default:
+	}
+	s.conn, s.sentCols, s.sentRows, s.err = conn, cols, rows, err
+	s.cond.Broadcast()
+	return err
 }
 
 // readOK reads the server's answer to an attach, a byte at a time so as
@@ -292,6 +340,9 @@ func readOK(conn net.Conn) error {
 		return err
 	}
 	if !res.OK {
+		if res.Error == sessionEndedMessage {
+			return ErrSessionEnded
+		}
 		return errors.New(res.Error)
 	}
 	return nil
@@ -300,33 +351,74 @@ func readOK(conn net.Conn) error {
 func (s *Stream) wait() (net.Conn, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for s.conn == nil && s.err == nil && !s.closed {
+	for {
+		select {
+		case <-s.done:
+			return nil, io.EOF
+		default:
+		}
+		if s.conn != nil || s.err != nil {
+			return s.conn, s.err
+		}
 		s.cond.Wait()
 	}
-	if s.closed {
-		return nil, io.EOF
-	}
-	return s.conn, s.err
 }
 
 func (s *Stream) Read(p []byte) (int, error) {
-	conn, err := s.wait()
-	if err != nil {
-		return 0, err
+	for {
+		conn, err := s.wait()
+		if err != nil {
+			return 0, err
+		}
+		n, err := conn.Read(p)
+		if n > 0 && s.OnData != nil {
+			s.OnData(n)
+		}
+		if err == nil {
+			return n, nil
+		}
+		s.detach(conn)
+		if n > 0 {
+			go s.attach()
+			return n, nil
+		}
+		s.attach()
 	}
-	n, err := conn.Read(p)
-	if n > 0 && s.OnData != nil {
-		s.OnData(n)
-	}
-	return n, err
+}
+
+// Err returns the reason an attach stopped permanently, if any.
+func (s *Stream) Err() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.err
 }
 
 func (s *Stream) Write(p []byte) (int, error) {
-	conn, err := s.wait()
-	if err != nil {
-		return 0, err
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	written := 0
+	for written < len(p) {
+		conn, err := s.wait()
+		if err != nil {
+			return written, err
+		}
+		n, err := conn.Write(p[written:])
+		written += n
+		if err != nil {
+			s.detach(conn)
+			s.attach()
+		}
 	}
-	return conn.Write(p)
+	return written, nil
+}
+
+func (s *Stream) detach(conn net.Conn) {
+	s.mu.Lock()
+	if s.conn == conn {
+		s.conn = nil
+	}
+	s.mu.Unlock()
+	conn.Close()
 }
 
 // Resize tells the session the size of the screen, attaching first.
@@ -334,14 +426,19 @@ func (s *Stream) Resize(cols, rows int) error {
 	s.mu.Lock()
 	s.cols, s.rows = cols, rows
 	s.mu.Unlock()
-	s.attach()
-	return s.sync()
+	return s.attach()
 }
 
 // Close detaches; the session goes on.
 func (s *Stream) Close() error {
 	s.mu.Lock()
-	s.closed = true
+	select {
+	case <-s.done:
+		s.mu.Unlock()
+		return nil
+	default:
+		close(s.done)
+	}
 	conn := s.conn
 	s.cond.Broadcast()
 	s.mu.Unlock()

@@ -26,7 +26,8 @@ type session struct {
 	created time.Time
 	p       *pty
 
-	mu sync.Mutex
+	mu       sync.Mutex
+	resizeMu sync.Mutex
 	// vt is the session's screen, kept by the terminal emulator of the
 	// app's terminals without a view: a window attaching gets a snapshot
 	// of it at its size, as the session shows it now.
@@ -42,6 +43,7 @@ type session struct {
 	code       int
 	cols, rows int
 	done       chan struct{}
+	hangup     func()
 }
 
 // attached is a connection attached to a session, whose output a
@@ -49,7 +51,6 @@ type session struct {
 type attached struct {
 	conn net.Conn
 	out  chan []byte
-	once sync.Once
 }
 
 func (a *attached) send(p []byte) bool {
@@ -61,16 +62,13 @@ func (a *attached) send(p []byte) bool {
 	}
 }
 
-func (a *attached) finish() { a.once.Do(func() { close(a.out) }) }
-
 func (a *attached) writer() {
+	defer a.conn.Close()
 	for p := range a.out {
+		a.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 		if _, err := a.conn.Write(p); err != nil {
-			break
+			return
 		}
-	}
-	a.conn.Close()
-	for range a.out {
 	}
 }
 
@@ -88,12 +86,8 @@ func newSession(id string, o CreateOptions) (*session, error) {
 		dir, _ = os.UserHomeDir()
 	}
 	env := sessionEnv(id, o.Env)
-	p, err := startPTY(path, argv, dir, env, cols, rows)
-	if err != nil {
-		return nil, err
-	}
 	s := &session{
-		id: id, shell: name, created: time.Now(), p: p,
+		id: id, shell: name, created: time.Now(),
 		clients: map[*attached]struct{}{},
 		cols:    cols, rows: rows, done: make(chan struct{}),
 	}
@@ -107,11 +101,19 @@ func newSession(id string, o CreateOptions) (*session, error) {
 		OnBell:        func() { s.bells.Add(1) },
 	})
 	if err != nil {
-		p.hangup()
+		pr.Close()
+		pw.Close()
+		return nil, err
+	}
+	p, err := startPTY(path, argv, dir, env, cols, rows)
+	if err != nil {
+		pw.Close()
+		vt.Close()
 		return nil, err
 	}
 	vt.Resize(cols, rows)
-	s.vt, s.vtIn = vt, pw
+	s.vt, s.vtIn, s.p = vt, pw, p
+	s.hangup = sync.OnceFunc(p.hangup)
 	read := make(chan struct{})
 	go func() {
 		s.read()
@@ -123,14 +125,18 @@ func newSession(id string, o CreateOptions) (*session, error) {
 		// else holds the terminal, as terminal apps do.
 		select {
 		case <-read:
+			p.close()
 		case <-time.After(150 * time.Millisecond):
 			p.close()
 			<-read
 		}
 		s.mu.Lock()
 		s.exited, s.code = true, code
+		if s.resync != nil {
+			s.resync.Stop()
+		}
 		for a := range s.clients {
-			a.finish()
+			close(a.out)
 		}
 		clear(s.clients)
 		s.mu.Unlock()
@@ -184,12 +190,7 @@ func (s *session) read() {
 			s.vt.Feed(data)
 			s.output += uint64(n)
 			s.lastOutput = time.Now()
-			for a := range s.clients {
-				if !a.send(data) {
-					a.finish()
-					delete(s.clients, a)
-				}
-			}
+			s.broadcast(data)
 			s.mu.Unlock()
 		}
 		if err != nil {
@@ -198,39 +199,51 @@ func (s *session) read() {
 	}
 }
 
+func (s *session) broadcast(data []byte) {
+	for a := range s.clients {
+		if !a.send(data) {
+			s.drop(a)
+		}
+	}
+}
+
+// drop closes a slow connection immediately. Waiting to flush its queue would
+// leave the client stuck on the old stream until it read the entire backlog.
+// The caller holds s.mu.
+func (s *session) drop(a *attached) {
+	delete(s.clients, a)
+	a.conn.Close()
+	close(a.out)
+}
+
 // attach attaches a connection: it gets a snapshot of the session's
 // screen and scrollback at its size, then what the session prints, and
 // what it sends is typed.
-func (s *session) attach(conn net.Conn, cols, rows int) {
+func (s *session) attach(conn net.Conn, input io.Reader, cols, rows int) {
 	a := &attached{conn: conn, out: make(chan []byte, 2048)}
+	s.resizeMu.Lock()
 	s.mu.Lock()
-	if cols > 0 && rows > 0 {
-		// The screen reflows to the window's size, which the program
-		// learns next.
-		s.vt.Resize(cols, rows)
-	}
-	snap := s.vt.Snapshot()
-	if title := s.vt.Title(); title != "" {
-		snap = append([]byte("\x1b]2;"+title+"\x07"), snap...)
-	}
-	a.out <- snap
-	exited := s.exited
-	if exited {
-		a.finish()
-	} else {
-		s.clients[a] = struct{}{}
-	}
-	s.mu.Unlock()
-	go a.writer()
-	if exited {
+	if s.exited {
+		s.mu.Unlock()
+		s.resizeMu.Unlock()
+		conn.Write([]byte(attachEndedReply))
 		return
 	}
-	if cols > 0 && rows > 0 {
-		s.resize(cols, rows)
+	changed := cols > 0 && rows > 0 && s.resizeLocked(cols, rows)
+	// Reconnect can resume after a partial escape sequence. Cancel it and
+	// reset the screen and its history before replaying the snapshot.
+	prefix := "{\"ok\":true}\n\x18\x1b[?1049l\x1b[3J\x1bc\x1b]2;" + s.vt.Title() + "\x07"
+	a.out <- append([]byte(prefix), s.vt.Snapshot()...)
+	s.clients[a] = struct{}{}
+	s.mu.Unlock()
+	go a.writer()
+	if changed {
+		s.p.resize(cols, rows)
 	}
+	s.resizeMu.Unlock()
 	buf := make([]byte, 32<<10)
 	for {
-		n, err := conn.Read(buf)
+		n, err := input.Read(buf)
 		if n > 0 {
 			s.input(buf[:n])
 		}
@@ -240,8 +253,7 @@ func (s *session) attach(conn net.Conn, cols, rows int) {
 	}
 	s.mu.Lock()
 	if _, ok := s.clients[a]; ok {
-		delete(s.clients, a)
-		a.finish()
+		s.drop(a)
 	}
 	s.mu.Unlock()
 }
@@ -258,24 +270,30 @@ func (s *session) input(p []byte) {
 
 // resize sets the size of the terminal.
 func (s *session) resize(cols, rows int) {
+	s.resizeMu.Lock()
+	defer s.resizeMu.Unlock()
 	s.mu.Lock()
-	changed := cols != s.cols || rows != s.rows
-	s.cols, s.rows = cols, rows
-	exited := s.exited
-	if changed {
-		s.vt.Resize(cols, rows)
-		// Once the program drew its screen at the new size, the windows
-		// get it again.
-		if s.resync == nil {
-			s.resync = time.AfterFunc(resyncDelay, s.resyncScreen)
-		} else {
-			s.resync.Reset(resyncDelay)
-		}
-	}
+	changed := s.resizeLocked(cols, rows)
 	s.mu.Unlock()
-	if changed && !exited {
+	if changed {
 		s.p.resize(cols, rows)
 	}
+}
+
+func (s *session) resizeLocked(cols, rows int) bool {
+	if s.exited || cols == s.cols && rows == s.rows {
+		return false
+	}
+	s.cols, s.rows = cols, rows
+	s.vt.Resize(cols, rows)
+	// Once the program drew its screen at the new size, the windows
+	// get it again.
+	if s.resync == nil {
+		s.resync = time.AfterFunc(resyncDelay, s.resyncScreen)
+	} else {
+		s.resync.Reset(resyncDelay)
+	}
+	return true
 }
 
 // resyncDelay is how long after the last resize the screen of a
@@ -300,12 +318,7 @@ func (s *session) resyncScreen() {
 	}
 	// Clear the alternate screen the window shows, then draw it anew.
 	msg := append([]byte("\x1b[?1049h\x1b[H\x1b[2J"), snap...)
-	for a := range s.clients {
-		if !a.send(msg) {
-			a.finish()
-			delete(s.clients, a)
-		}
-	}
+	s.broadcast(msg)
 }
 
 // kill hangs up the session and waits a little for it to end.
@@ -314,12 +327,16 @@ func (s *session) kill() {
 	exited := s.exited
 	s.mu.Unlock()
 	if !exited {
-		s.p.hangup()
+		s.hangup()
 	}
 	select {
 	case <-s.done:
 	case <-time.After(time.Second):
 		s.p.kill()
+		select {
+		case <-s.done:
+		case <-time.After(time.Second):
+		}
 	}
 }
 

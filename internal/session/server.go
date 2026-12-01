@@ -21,29 +21,37 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/terminal"
 )
 
 // Server owns the sessions.
 type Server struct {
-	mu       sync.Mutex
-	sessions map[string]*session
-	order    []string
-	layout   json.RawMessage
-	started  time.Time
-	host     HostInfo
-	hostDone chan struct{}
-	ln       net.Listener
-	exe      string
-	exeTime  time.Time
-	controls int
-	idleFrom time.Time
-	quit     chan struct{}
-	quitOnce sync.Once
+	mu        sync.Mutex
+	layoutMu  sync.Mutex
+	dir       string
+	sessions  map[string]*session
+	order     []string
+	layout    json.RawMessage
+	started   time.Time
+	host      HostInfo
+	hostDone  chan struct{}
+	ln        net.Listener
+	exe       string
+	exeTime   time.Time
+	exeDigest string
+	conns     map[net.Conn]struct{}
+	inFlight  sync.WaitGroup
+	idleFrom  time.Time
+	quit      chan struct{}
+	stopping  bool
 }
 
 // idleTimeout is how long a server with no sessions and no app waits
 // before it exits.
 const idleTimeout = 10 * time.Minute
+const attachEndedReply = "{\"error\":\"" + sessionEndedMessage + "\"}\n"
 
 // Serve runs the server until it is shut down: it returns an error at
 // once when another server already runs.
@@ -56,47 +64,53 @@ func Serve() error {
 	if err != nil {
 		return err
 	}
-	if lockErr := lockFile(lock); lockErr != nil {
-		return errors.New("session: a server already runs")
-	}
 	defer lock.Close()
+	if lockErr := lockFile(lock); lockErr != nil {
+		return fmt.Errorf("session: acquire server.lock: %w", lockErr)
+	}
 	sock := SocketPath()
-	os.Remove(sock)
+	if info, statErr := os.Lstat(sock); statErr == nil {
+		if info.Mode()&os.ModeSocket == 0 {
+			return fmt.Errorf("session: %s exists and is not a socket", sock)
+		}
+		if removeErr := os.Remove(sock); removeErr != nil {
+			return removeErr
+		}
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return statErr
+	}
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		return err
 	}
+	defer os.Remove(sock)
 	os.Chmod(sock, 0o600)
 	s := &Server{
-		sessions: map[string]*session{}, started: time.Now(), ln: ln,
+		dir: dir, sessions: map[string]*session{}, started: time.Now(), ln: ln,
+		conns:    make(map[net.Conn]struct{}),
 		hostDone: make(chan struct{}), idleFrom: time.Now(), quit: make(chan struct{}),
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "layout.json")); err == nil && json.Valid(b) {
 		s.layout = b
 	}
 	s.exe, s.exeTime = Executable()
+	s.exeDigest = ExecutableDigest(s.exe)
 	go func() {
 		s.host = hostInfo()
 		close(s.hostDone)
 	}()
-	go s.watchIdle()
-	go func() {
-		<-s.quit
-		ln.Close()
-	}()
 	log.Printf("session: serving on %s (pid %d)", sock, os.Getpid())
+	return s.run(idleTimeout, 30*time.Second)
+}
+
+func (s *Server) run(idleAfter, idleCheck time.Duration) error {
+	go s.watchIdle(idleAfter, idleCheck)
+	defer s.cleanup()
 	for {
-		conn, err := ln.Accept()
+		conn, err := s.ln.Accept()
 		if err != nil {
 			select {
 			case <-s.quit:
-				s.mu.Lock()
-				all := slices.Collect(maps.Values(s.sessions))
-				s.mu.Unlock()
-				for _, ss := range all {
-					ss.kill()
-				}
-				os.Remove(sock)
 				return nil
 			default:
 			}
@@ -105,12 +119,20 @@ func Serve() error {
 			}
 			return err
 		}
+		s.mu.Lock()
+		if s.stopping {
+			s.mu.Unlock()
+			conn.Close()
+			return nil
+		}
+		s.conns[conn] = struct{}{}
+		s.mu.Unlock()
 		go s.handle(conn)
 	}
 }
 
-func (s *Server) watchIdle() {
-	t := time.NewTicker(30 * time.Second)
+func (s *Server) watchIdle(idleAfter, idleCheck time.Duration) {
+	t := time.NewTicker(idleCheck)
 	defer t.Stop()
 	for {
 		select {
@@ -119,23 +141,67 @@ func (s *Server) watchIdle() {
 		case <-t.C:
 		}
 		s.mu.Lock()
-		idle := len(s.sessions) == 0 && s.controls == 0 && time.Since(s.idleFrom) > idleTimeout
-		s.mu.Unlock()
-		if idle {
+		if len(s.sessions) == 0 && len(s.conns) == 0 && time.Since(s.idleFrom) >= idleAfter {
 			log.Print("session: idle, exiting")
-			s.shutdown()
+			s.shutdownLocked()
+			s.mu.Unlock()
 			return
 		}
+		s.mu.Unlock()
 	}
 }
 
-func (s *Server) shutdown() { s.quitOnce.Do(func() { close(s.quit) }) }
+func (s *Server) shutdownLocked() {
+	if !s.stopping {
+		s.stopping = true
+		close(s.quit)
+		s.ln.Close()
+	}
+}
+
+func (s *Server) cleanup() {
+	s.mu.Lock()
+	s.shutdownLocked()
+	conns := slices.Collect(maps.Keys(s.conns))
+	s.mu.Unlock()
+	for _, conn := range conns {
+		conn.Close()
+	}
+	s.inFlight.Wait()
+	s.mu.Lock()
+	sessions := slices.Collect(maps.Values(s.sessions))
+	s.mu.Unlock()
+	var wg sync.WaitGroup
+	for _, ss := range sessions {
+		wg.Go(ss.kill)
+	}
+	wg.Wait()
+}
+
+// beginWork admits requests that must finish before server.lock is released.
+func (s *Server) beginWork() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopping {
+		return errors.New("session: server is shutting down")
+	}
+	s.inFlight.Add(1)
+	return nil
+}
 
 func (s *Server) handle(conn net.Conn) {
+	defer func() {
+		conn.Close()
+		s.mu.Lock()
+		delete(s.conns, conn)
+		if len(s.conns) == 0 {
+			s.idleFrom = time.Now()
+		}
+		s.mu.Unlock()
+	}()
 	r := bufio.NewReaderSize(conn, 64<<10)
 	first, err := r.ReadBytes('\n')
 	if err != nil {
-		conn.Close()
 		return
 	}
 	var a Attach
@@ -144,17 +210,10 @@ func (s *Server) handle(conn net.Conn) {
 		ss := s.sessions[a.SID]
 		s.mu.Unlock()
 		if ss == nil {
-			conn.Write([]byte(`{"error":"no such session"}` + "\n"))
-			conn.Close()
+			conn.Write([]byte(attachEndedReply))
 			return
 		}
-		conn.Write([]byte(`{"ok":true}` + "\n"))
-		// What the reader buffered past the first line is input.
-		if n := r.Buffered(); n > 0 {
-			b, _ := r.Peek(n)
-			ss.input(b)
-		}
-		ss.attach(conn, a.Cols, a.Rows)
+		ss.attach(conn, r, a.Cols, a.Rows)
 		return
 	}
 	s.control(conn, r, first)
@@ -162,20 +221,11 @@ func (s *Server) handle(conn net.Conn) {
 
 // control serves a control connection: a request per line.
 func (s *Server) control(conn net.Conn, r *bufio.Reader, first []byte) {
-	s.mu.Lock()
-	s.controls++
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		s.controls--
-		s.idleFrom = time.Now()
-		s.mu.Unlock()
-		conn.Close()
-	}()
 	var wmu sync.Mutex
 	reply := func(res Response) {
 		b, _ := json.Marshal(res)
 		wmu.Lock()
+		conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 		conn.Write(append(b, '\n'))
 		wmu.Unlock()
 	}
@@ -184,9 +234,16 @@ func (s *Server) control(conn net.Conn, r *bufio.Reader, first []byte) {
 		var req Request
 		if err := json.Unmarshal(line, &req); err == nil {
 			// Kills wait for the session to end: answer them aside.
-			if req.Op == "kill" {
+			switch req.Op {
+			case "kill":
 				go func() { reply(s.request(req)) }()
-			} else {
+			case "shutdown":
+				reply(Response{ID: req.ID})
+				s.mu.Lock()
+				s.shutdownLocked()
+				s.mu.Unlock()
+				return
+			default:
 				reply(s.request(req))
 			}
 		}
@@ -195,6 +252,21 @@ func (s *Server) control(conn net.Conn, r *bufio.Reader, first []byte) {
 		if err != nil {
 			return
 		}
+	}
+}
+
+func (s *Server) reap(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sessions[id] == nil {
+		return
+	}
+	delete(s.sessions, id)
+	if i := slices.Index(s.order, id); i >= 0 {
+		s.order = slices.Delete(s.order, i, i+1)
+	}
+	if len(s.sessions) == 0 {
+		s.idleFrom = time.Now()
 	}
 }
 
@@ -221,17 +293,20 @@ func (s *Server) session(id string) (*session, error) {
 func (s *Server) do(req Request) (any, error) {
 	switch req.Op {
 	case "hello":
+		var host HostInfo
 		select {
 		case <-s.hostDone:
+			host = s.host
 		case <-time.After(3 * time.Second):
 		}
 		return Hello{
-			Version: ProtocolVersion,
-			PID:     os.Getpid(),
-			Started: s.started,
-			Host:    s.host,
-			Exe:     s.exe,
-			ExeTime: s.exeTime,
+			Version:   ProtocolVersion,
+			PID:       os.Getpid(),
+			Started:   s.started,
+			Host:      host,
+			Exe:       s.exe,
+			ExeTime:   s.exeTime,
+			ExeDigest: s.exeDigest,
 		}, nil
 	case "list":
 		s.mu.Lock()
@@ -246,6 +321,10 @@ func (s *Server) do(req Request) (any, error) {
 		}
 		return infos, nil
 	case "create":
+		if err := s.beginWork(); err != nil {
+			return nil, err
+		}
+		defer s.inFlight.Done()
 		o := CreateOptions{}
 		if req.Create != nil {
 			o = *req.Create
@@ -259,6 +338,10 @@ func (s *Server) do(req Request) (any, error) {
 		s.sessions[id] = ss
 		s.order = append(s.order, id)
 		s.mu.Unlock()
+		go func() {
+			<-ss.done
+			s.reap(id)
+		}()
 		return ss.info(), nil
 	case "kill":
 		s.mu.Lock()
@@ -268,13 +351,11 @@ func (s *Server) do(req Request) (any, error) {
 			return nil, nil // already gone
 		}
 		ss.kill()
-		s.mu.Lock()
-		delete(s.sessions, req.SID)
-		s.order = slices.DeleteFunc(s.order, func(id string) bool { return id == req.SID })
-		if len(s.sessions) == 0 {
-			s.idleFrom = time.Now()
+		select {
+		case <-ss.done:
+			s.reap(req.SID)
+		default:
 		}
-		s.mu.Unlock()
 		return nil, nil
 	case "resize":
 		ss, err := s.session(req.SID)
@@ -295,21 +376,23 @@ func (s *Server) do(req Request) (any, error) {
 		if !json.Valid(req.Layout) {
 			return nil, errors.New("layout is not JSON")
 		}
-		l := bytes.Clone(req.Layout)
-		s.mu.Lock()
-		s.layout = l
-		s.mu.Unlock()
-		path := filepath.Join(Dir(), "layout.json")
-		tmp := path + ".tmp"
-		if err := os.WriteFile(tmp, l, 0o600); err == nil {
-			os.Rename(tmp, path)
+		s.layoutMu.Lock()
+		defer s.layoutMu.Unlock()
+		if err := s.beginWork(); err != nil {
+			return nil, err
 		}
-		return nil, nil
-	case "shutdown":
-		go func() {
-			time.Sleep(50 * time.Millisecond)
-			s.shutdown()
-		}()
+		defer s.inFlight.Done()
+		path := filepath.Join(s.dir, "layout.json")
+		tmp := path + ".tmp"
+		if err := os.WriteFile(tmp, req.Layout, 0o600); err != nil {
+			return nil, err
+		}
+		if err := os.Rename(tmp, path); err != nil {
+			return nil, err
+		}
+		s.mu.Lock()
+		s.layout = bytes.Clone(req.Layout)
+		s.mu.Unlock()
 		return nil, nil
 	}
 	return nil, fmt.Errorf("unknown op %q", req.Op)
@@ -321,16 +404,93 @@ func newID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// Spawn starts a server in the background, as a process of its own that
-// outlives the app: the executable run with -server, named ProcessName so
-// pgrep shows "Gosthy Server" even when the GUI binary is Gosthy (Gosthy.app).
+// Spawn ensures that a detached server is listening.
 func Spawn() error {
+	conn, err := connectOrSpawn()
+	if err != nil {
+		return err
+	}
+	return conn.Close()
+}
+
+func connectOrSpawn() (net.Conn, error) {
+	sock := SocketPath()
+	if conn, err := net.DialTimeout("unix", sock, 100*time.Millisecond); err == nil {
+		return conn, nil
+	}
+	dir := Dir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	startup, err := waitForLock(filepath.Join(dir, "spawn.lock"), deadline)
+	if err != nil {
+		return nil, err
+	}
+	defer startup.Close()
+
+	// The listener closes before the old server releases its lock. During
+	// that interval its executable may still be in use, especially on Windows.
+	if conn, dialErr := net.DialTimeout("unix", sock, 100*time.Millisecond); dialErr == nil {
+		return conn, nil
+	}
+	server, err := waitForLock(filepath.Join(dir, "server.lock"), deadline)
+	if err != nil {
+		if conn, dialErr := net.DialTimeout("unix", sock, 100*time.Millisecond); dialErr == nil {
+			return conn, nil
+		}
+		return nil, err
+	}
+	server.Close()
+	for {
+		if startErr := startServer(); startErr == nil {
+			break
+		} else if !executableBusy(startErr) || !time.Now().Before(deadline) {
+			return nil, fmt.Errorf("session: starting the server: %w", startErr)
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	for {
+		conn, err := net.DialTimeout("unix", sock, 100*time.Millisecond)
+		if err == nil {
+			return conn, nil
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("session: connecting to the server: %w", err)
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+}
+
+func waitForLock(path string, deadline time.Time) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		err := lockFile(f)
+		if err == nil {
+			return f, nil
+		}
+		if !lockBusy(err) || time.Now().After(deadline) {
+			f.Close()
+			return nil, fmt.Errorf("session: acquire %s: %w", filepath.Base(path), err)
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+}
+
+func startServer() error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	if mkdirErr := os.MkdirAll(Dir(), 0o700); mkdirErr != nil {
-		return mkdirErr
+	var library string
+	if mygo.App.IsPackaged() {
+		library, err = terminal.LibraryPath()
+		if err != nil {
+			return err
+		}
 	}
 	exe, err = namedExecutable(exe)
 	if err != nil {
@@ -349,10 +509,15 @@ func Spawn() error {
 	cmd := exec.Command(exe, "-server")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = devnull, logf, logf
 	cmd.SysProcAttr = detached()
+	// The named helper runs from the session directory, outside the app's resources.
+	if library != "" {
+		cmd.Env = append(cmd.Environ(), "MYGO_GHOSTTY_VT="+library)
+	}
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	return cmd.Process.Release()
+	go cmd.Wait()
+	return nil
 }
 
 // namedExecutable returns src when it is already ProcessName, otherwise a
@@ -386,10 +551,14 @@ func publishExecutable(src, dest string) error {
 			return nil
 		}
 		if destInfo.Size() == srcInfo.Size() && destInfo.ModTime().Equal(srcInfo.ModTime()) {
-			return nil
+			if digest := ExecutableDigest(src); digest != "" && digest == ExecutableDigest(dest) {
+				return nil
+			}
 		}
 	}
-	_ = os.Remove(dest)
+	if err := os.Remove(dest); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	if err := os.Link(src, dest); err == nil {
 		return nil
 	}

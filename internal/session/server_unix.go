@@ -4,6 +4,7 @@ package session
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"os/user"
@@ -18,6 +19,10 @@ import (
 // lockFile locks f for this process, or fails at once when another holds
 // it.
 func lockFile(f *os.File) error { return unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB) }
+
+func lockBusy(err error) bool { return errors.Is(err, unix.EWOULDBLOCK) }
+
+func executableBusy(error) bool { return false }
 
 // detached starts the server in a session of its own, which outlives the
 // app's.

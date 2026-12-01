@@ -1,6 +1,7 @@
 package session
 
 import (
+	"errors"
 	"os"
 	"os/user"
 	"strconv"
@@ -24,6 +25,13 @@ func lockFile(f *os.File) error {
 		0,
 		&ol,
 	)
+}
+
+func lockBusy(err error) bool { return errors.Is(err, windows.ERROR_LOCK_VIOLATION) }
+
+// Windows can keep the old server image mapped after server.lock is released.
+func executableBusy(err error) bool {
+	return errors.Is(err, windows.ERROR_SHARING_VIOLATION) || errors.Is(err, windows.ERROR_ACCESS_DENIED)
 }
 
 // detached starts the server without a console, out of the app's process

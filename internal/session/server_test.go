@@ -4,13 +4,30 @@ package session
 
 import (
 	"bytes"
+	"errors"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/plugins/terminal"
 )
+
+func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == "-server" {
+		if err := Serve(); err != nil {
+			_, _ = os.Stderr.WriteString(err.Error() + "\n")
+			os.Exit(1)
+		}
+		return
+	}
+	os.Exit(m.Run())
+}
 
 func TestServer(t *testing.T) {
 	// A short path, for the socket: macOS's temporary directory is long.
@@ -165,5 +182,303 @@ func TestNamedExecutable(t *testing.T) {
 	same, err := namedExecutable(got)
 	if err != nil || same != got {
 		t.Fatalf("already named %q %v", same, err)
+	}
+}
+
+func TestStreamReconnectsAfterBackpressure(t *testing.T) {
+	s := testServer(t, idleTimeout)
+	conn, err := net.Dial("unix", SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newClient(conn)
+	t.Cleanup(func() { c.Close() })
+	shell, echo, exit := "/bin/sh", "echo li''ve-output\n", "exit\n"
+	if runtime.GOOS == "windows" {
+		shell, echo, exit = "cmd.exe", "echo li^ve-output\r", "exit\r"
+	}
+	info, err := c.Create(CreateOptions{Command: []string{shell}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := c.Stream(info.ID, 80, 24)
+	t.Cleanup(func() { stream.Close() })
+	if resizeErr := stream.Resize(80, 24); resizeErr != nil {
+		t.Fatal(resizeErr)
+	}
+	ss, err := s.session(info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	forceBackpressure(t, ss, "snapshot-marker")
+	replay := readStreamUntil(t, stream, []byte("snapshot-marker"))
+	pr, pw := io.Pipe()
+	t.Cleanup(func() { pw.Close() })
+	view, viewErr := terminal.New(terminal.Options{Conn: discard{pr}, NoExitMessage: true})
+	if viewErr != nil {
+		t.Fatal(viewErr)
+	}
+	t.Cleanup(func() { view.Close() })
+	view.Resize(80, 24)
+	view.Feed([]byte("stale-screen\r\n\x1b]2;incomplete"))
+	view.Feed(replay)
+	if text := view.Text(); !strings.Contains(text, "snapshot-marker") || strings.Contains(text, "stale-screen") {
+		t.Fatalf("screen after replay: %q", text)
+	}
+
+	forceBackpressure(t, ss, "another-snapshot")
+	// Close the local socket too so the next write observes the disconnect
+	// even if the OS has not yet reported the peer's close.
+	stream.mu.Lock()
+	stream.conn.Close()
+	stream.mu.Unlock()
+	if _, writeErr := stream.Write([]byte(echo)); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	readStreamUntil(t, stream, []byte("live-output"))
+	list, err := c.List()
+	if err != nil || len(list) != 1 || list[0].ID != info.ID || list[0].PID != info.PID || list[0].Attached != 1 {
+		t.Fatalf("session after reconnect: %+v, %v", list, err)
+	}
+	if _, err := stream.Write([]byte(exit)); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := io.Copy(io.Discard, stream)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrSessionEnded) || !errors.Is(stream.Err(), ErrSessionEnded) {
+			t.Fatalf("read after shell exit: %v, stream error: %v", err, stream.Err())
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("stream did not end after its shell exited")
+	}
+}
+
+func forceBackpressure(t *testing.T, ss *session, text string) {
+	t.Helper()
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	if len(ss.clients) != 1 {
+		t.Fatalf("expected one attached client, got %d", len(ss.clients))
+	}
+	// Fill the output queue while the client is paused. The same chunk is
+	// shared by the queued writes, as it is when broadcasting PTY output.
+	chunk := make([]byte, 256<<10)
+	marker := []byte("\r\n" + text + "\r\n")
+	ss.vt.Feed(marker)
+	for len(ss.clients) > 0 {
+		ss.broadcast(chunk)
+	}
+}
+
+func readStreamUntil(t *testing.T, s *Stream, marker []byte) []byte {
+	t.Helper()
+	type result struct {
+		data []byte
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		buf := make([]byte, 64<<10)
+		var out []byte
+		for {
+			n, err := s.Read(buf)
+			start := max(0, len(out)-len(marker)+1)
+			out = append(out, buf[:n]...)
+			if bytes.Contains(out[start:], marker) {
+				done <- result{data: out}
+				return
+			}
+			if err != nil {
+				done <- result{err: err}
+				return
+			}
+		}
+	}()
+	select {
+	case r := <-done:
+		if r.err != nil {
+			t.Fatalf("reading %q: %v", marker, r.err)
+		}
+		return r.data
+	case <-time.After(10 * time.Second):
+		t.Fatalf("timed out reading %q", marker)
+	}
+	return nil
+}
+
+func TestIdleAfterUnattachedShellExits(t *testing.T) {
+	s := testServer(t, 100*time.Millisecond)
+	conn, err := net.Dial("unix", SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newClient(conn)
+	t.Cleanup(func() { c.Close() })
+	cmd := []string{"/bin/sh", "-c", "sleep 1"}
+	if runtime.GOOS == "windows" {
+		cmd = []string{"cmd.exe", "/c", "ping -n 2 127.0.0.1 >nul"}
+	}
+	info, err := c.Create(CreateOptions{Command: cmd})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	select {
+	case <-s.quit:
+	case <-time.After(10 * time.Second):
+		t.Fatal("server did not exit after the unattached session ended")
+	}
+	if _, err := s.session(info.ID); err == nil {
+		t.Fatal("exited session was not removed")
+	}
+}
+
+func testServer(t *testing.T, idleAfter time.Duration) *Server {
+	t.Helper()
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	ln, err := net.Listen("unix", SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{
+		dir: Dir(), ln: ln, sessions: make(map[string]*session), conns: make(map[net.Conn]struct{}),
+		hostDone: make(chan struct{}), idleFrom: time.Now(), quit: make(chan struct{}),
+	}
+	close(s.hostDone)
+	done := make(chan error, 1)
+	go func() { done <- s.run(idleAfter, 10*time.Millisecond) }()
+	t.Cleanup(func() {
+		s.mu.Lock()
+		s.shutdownLocked()
+		s.mu.Unlock()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Errorf("server: %v", err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Error("server did not stop")
+		}
+	})
+	return s
+}
+
+func TestConcurrentConnectAndSpawnWithStaleSocket(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	ln, listenErr := net.ListenUnix("unix", &net.UnixAddr{Name: SocketPath(), Net: "unix"})
+	if listenErr != nil {
+		t.Fatal(listenErr)
+	}
+	ln.SetUnlinkOnClose(false)
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(SocketPath()); err != nil {
+		t.Fatalf("stale socket: %v", err)
+	}
+	t.Cleanup(func() {
+		conn, err := net.DialTimeout("unix", SocketPath(), time.Second)
+		if err != nil {
+			return
+		}
+		c := newClient(conn)
+		h, err := c.Hello()
+		if err == nil {
+			err = c.Shutdown()
+		}
+		c.Close()
+		if err != nil {
+			t.Errorf("shutdown: %v", err)
+		}
+		deadline := time.Now().Add(5 * time.Second)
+		for h.PID > 0 && processAlive(h.PID) && time.Now().Before(deadline) {
+			time.Sleep(20 * time.Millisecond)
+		}
+	})
+
+	const clients = 8
+	results := make(chan Hello, clients)
+	errs := make(chan error, clients)
+	var wg sync.WaitGroup
+	for i := range clients {
+		wg.Go(func() {
+			if i%2 == 0 {
+				errs <- Spawn()
+				return
+			}
+			c, err := Connect()
+			if err != nil {
+				errs <- err
+				return
+			}
+			defer c.Close()
+			h, err := c.Hello()
+			results <- h
+			errs <- err
+		})
+	}
+	wg.Wait()
+	close(errs)
+	close(results)
+	for err := range errs {
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	var pid int
+	for hello := range results {
+		if pid == 0 {
+			pid = hello.PID
+		}
+		if hello.PID == 0 || hello.PID != pid || hello.Version != ProtocolVersion {
+			t.Errorf("inconsistent server identity: %+v, expected PID %d", hello, pid)
+		}
+	}
+	c, err := Connect()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	layout := []byte(`{"tabs":[]}`)
+	if layoutErr := c.SetLayout(layout); layoutErr != nil {
+		t.Fatal(layoutErr)
+	}
+	shell := "/bin/sh"
+	if runtime.GOOS == "windows" {
+		shell = "cmd.exe"
+	}
+	var sessions []SessionInfo
+	for range 3 {
+		info, createErr := c.Create(CreateOptions{Command: []string{shell}})
+		if createErr != nil {
+			t.Fatal(createErr)
+		}
+		sessions = append(sessions, info)
+	}
+	next, err := c.Restart(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Close()
+	h, err := next.Hello()
+	if err != nil || h.PID == pid || h.Version != ProtocolVersion {
+		t.Fatalf("restarted server identity: %+v, %v", h, err)
+	}
+	if got, err := next.Layout(); err != nil || !bytes.Equal(got, layout) {
+		t.Fatalf("layout after restart: %s, %v", got, err)
+	}
+	if got, err := next.List(); err != nil || len(got) != 0 {
+		t.Fatalf("sessions after restart: %+v, %v", got, err)
+	}
+	for _, info := range sessions {
+		if processAlive(info.PID) {
+			t.Errorf("shell %d survived the restart", info.PID)
+		}
 	}
 }
