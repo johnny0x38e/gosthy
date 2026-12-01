@@ -25,8 +25,17 @@
 - 仅本地的持久终端：退出应用后 shell 仍继续运行
 - 可折叠、可拖拽侧栏，实时显示前台程序与工作目录
 - 嵌套分屏（标签页、点击聚焦、折叠）
-- 原生 macOS Liquid Glass 应用图标（浅色 / 深色 / Tinted）
 - 纯 Go，无 cgo
+
+## 系统要求
+
+| 平台 | 架构 | 安装包与要求 |
+| --- | --- | --- |
+| macOS 13 Ventura 或更高版本 | Apple 芯片和 Intel | 通用 DMG |
+| Windows 11 | x64 和 ARM64 | NSIS 安装器 |
+| Linux | x86-64 和 ARM64 | Ubuntu 24.04 使用 `.deb`，Fedora 44 使用 `.rpm`。需要 GTK 3 和 X11 或 Wayland 会话。 |
+
+macOS 26 或更高版本可显示 Liquid Glass 图标，较早版本使用随应用附带的 `.icns` 图标。
 
 ## 快速开始
 

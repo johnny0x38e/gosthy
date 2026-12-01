@@ -9,6 +9,7 @@ package session
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"os"
@@ -19,7 +20,12 @@ import (
 )
 
 // ProtocolVersion changes whenever the wire protocol does.
-const ProtocolVersion = 1
+const ProtocolVersion = 2
+
+const sessionEndedMessage = "no such session"
+
+// ErrSessionEnded means the server no longer has a live session for an attach.
+var ErrSessionEnded = errors.New(sessionEndedMessage)
 
 // ProcessName is the session server process name, as pgrep and Activity
 // Monitor show it. MyGo names the GUI executable after mygo.json "name"
@@ -102,11 +108,10 @@ type Hello struct {
 	PID     int       `json:"pid"`
 	Started time.Time `json:"started"`
 	Host    HostInfo  `json:"host"`
-	// Exe is the server's executable, and ExeTime when it was modified
-	// last as the server started: a development build compares them with
-	// its own, to replace a server of an older build.
-	Exe     string    `json:"exe,omitempty"`
-	ExeTime time.Time `json:"exeTime,omitzero"`
+	// Exe, ExeTime and ExeDigest describe the executable at server startup.
+	Exe       string    `json:"exe,omitempty"`
+	ExeTime   time.Time `json:"exeTime,omitzero"`
+	ExeDigest string    `json:"exeDigest,omitempty"`
 }
 
 // HostInfo describes the machine the server runs on.

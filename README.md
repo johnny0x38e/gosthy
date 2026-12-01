@@ -25,8 +25,17 @@ Built with [MyGo](https://github.com/egoist/mygo) (native GPU UI) and Ghostty's 
 - Local persistent terminal: shells keep running after you quit the app
 - Collapsible, resizable sidebar with live foreground program and working directory
 - Nested split panes (tabs, click-to-focus, fold)
-- Native macOS Liquid Glass app icon (Light / Dark / Tinted)
 - Pure Go, no cgo
+
+## Platform Requirements
+
+| Platform | Architecture | Packages and requirements |
+| --- | --- | --- |
+| macOS 13 Ventura or later | Apple silicon and Intel | Universal DMG |
+| Windows 11 | x64 and ARM64 | NSIS installer |
+| Linux | x86-64 and ARM64 | `.deb` for Ubuntu 24.04 and `.rpm` for Fedora 44. Requires GTK 3 and an X11 or Wayland session. |
+
+The Liquid Glass icon is available on macOS 26 or later. Earlier versions use the bundled `.icns` icon.
 
 ## Quick Start
 

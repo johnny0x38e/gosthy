@@ -51,6 +51,88 @@ jobs:
             - name: Icon assets match generator
               run: go run ./tools/icon -check
 
+    windows:
+        name: Windows packages (${{ matrix.os }})
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - os: windows-2025
+                      arch: x64
+                      target: amd64
+                    - os: windows-11-arm
+                      arch: arm64
+                      target: arm64
+        steps:
+            - uses: actions/checkout@v5
+
+            - uses: actions/setup-go@v5
+              with:
+                  go-version-file: go.mod
+                  architecture: ${{ matrix.arch }}
+                  cache: true
+
+            - name: Test session server
+              run: go test ./internal/session
+
+            - name: Build, install, and launch Gosthy
+              shell: pwsh
+              run: |
+                  $output = Join-Path $env:RUNNER_TEMP 'gosthy-packages'
+                  go tool mygo build -platform 'windows/${{ matrix.target }}' -o $output
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+                  $installer = @(Get-ChildItem -Path $output -Recurse -Filter 'gosthy-setup-*.exe')
+                  if ($installer.Count -ne 1) { throw 'Expected one Gosthy installer' }
+                  $install = Join-Path $env:RUNNER_TEMP 'gosthy-installed'
+                  $result = Start-Process -FilePath $installer[0].FullName -ArgumentList "/S /D=$install" -PassThru -Wait
+                  if ($result.ExitCode -ne 0) { exit $result.ExitCode }
+                  $env:GOSTHY_TEST_PACKAGE = Join-Path $install 'Gosthy.exe'
+                  go test -v -run '^TestPackagedApp$' -timeout 2m .
+
+    linux-packages:
+        name: Linux packages (${{ matrix.os }})
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-24.04, ubuntu-24.04-arm]
+        steps:
+            - uses: actions/checkout@v5
+
+            - uses: actions/setup-go@v5
+              with:
+                  go-version-file: go.mod
+                  cache: true
+
+            - name: Build .deb and .rpm
+              run: |
+                  arch="$(go env GOARCH)"
+                  go tool mygo build -platform "linux/$arch" -o "$RUNNER_TEMP/gosthy-packages"
+                  package_dir="$RUNNER_TEMP/gosthy-packages/linux-$arch"
+                  CGO_ENABLED=0 go test -c -o "$package_dir/smoke.test" .
+                  echo "GOSTHY_PACKAGE_DIR=$package_dir" >> "$GITHUB_ENV"
+
+            - name: Install and launch on Ubuntu 24.04
+              run: |
+                  docker run --rm -v "$GOSTHY_PACKAGE_DIR:/packages:ro" ubuntu:24.04 sh -ec '
+                      apt-get -qq update
+                      DEBIAN_FRONTEND=noninteractive apt-get -qq -y --no-install-recommends install /packages/*.deb xvfb xauth libgl1-mesa-dri
+                      export GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GOSTHY_TEST_PACKAGE=/usr/bin/gosthy
+                      xvfb-run -a /packages/smoke.test -test.v -test.run "^TestPackagedApp$" -test.timeout 2m
+                  '
+
+            - name: Install and launch on Fedora 44
+              run: |
+                  docker run --rm -v "$GOSTHY_PACKAGE_DIR:/packages:ro" fedora:44 sh -ec '
+                      dnf -q -y --setopt=install_weak_deps=False install /packages/*.rpm xorg-x11-server-Xvfb xauth mesa-dri-drivers
+                      export GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GOSTHY_TEST_PACKAGE=/usr/bin/gosthy
+                      xvfb-run -a /packages/smoke.test -test.v -test.run "^TestPackagedApp$" -test.timeout 2m
+                  '
+
     icon:
         name: Compile AppIcon.icon
         runs-on: macos-latest

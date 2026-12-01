@@ -2,7 +2,10 @@
 
 package session
 
-import "errors"
+import (
+	"errors"
+	"net"
+)
 
 var errUnsupported = errors.New("session: the session server runs on macOS, Linux and Windows")
 
@@ -11,5 +14,7 @@ func Serve() error { return errUnsupported }
 
 // Spawn starts a server; not on this platform.
 func Spawn() error { return errUnsupported }
+
+func connectOrSpawn() (net.Conn, error) { return nil, errUnsupported }
 
 func processAlive(int) bool { return false }

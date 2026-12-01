@@ -379,6 +379,35 @@ func TestStaleServer(t *testing.T) {
 	}
 }
 
+func TestServerMismatch(t *testing.T) {
+	exe, at := session.Executable()
+	h := session.Hello{Version: session.ProtocolVersion, Exe: exe, ExeTime: at}
+	if reason := serverMismatch(h); reason != "" {
+		t.Fatalf("matching server: %s", reason)
+	}
+	h.Version++
+	if reason := serverMismatch(h); !strings.Contains(reason, "protocol version") {
+		t.Fatalf("protocol mismatch: %q", reason)
+	}
+	h.Version = session.ProtocolVersion
+	h.ExeTime = at.Add(time.Second)
+	if reason := serverMismatch(h); !strings.Contains(reason, "different Gosthy build") {
+		t.Fatalf("binary mismatch: %q", reason)
+	}
+	h.ExeDigest = session.ExecutableDigest(exe)
+	if h.ExeDigest == "" {
+		t.Fatal("could not read test executable")
+	}
+	if reason := serverMismatch(h); reason != "" {
+		t.Fatalf("matching digest with different mtime: %q", reason)
+	}
+	h.ExeTime = at
+	h.ExeDigest = strings.Repeat("0", len(h.ExeDigest))
+	if reason := serverMismatch(h); !strings.Contains(reason, "different Gosthy build") {
+		t.Fatalf("different digest with matching mtime: %q", reason)
+	}
+}
+
 func TestActualSizeResetsFont(t *testing.T) {
 	a, _ := newTestApp(t)
 	prev := theme.TermFont

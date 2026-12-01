@@ -3,6 +3,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -53,31 +54,21 @@ func Run() error {
 
 // open opens the window, with the tabs the server kept.
 func (a *App) open() {
-	client, err := session.Connect()
+	if a.opening {
+		return
+	}
+	a.opening = true
+	defer func() { a.opening = false }()
+	client, hello, err := connectServer()
 	if err != nil {
 		log.Print(err)
-		mygo.Dialog.Error("Gosthy could not start its session server", err.Error())
+		mygo.Dialog.Error("Gosthy could not connect to its session server", err.Error())
+	}
+	if client == nil {
 		mygo.App.Quit()
 		return
 	}
-	a.client = client
-	a.hello, err = client.Hello()
-	if err == nil && mygo.IsDev() && staleServer(a.hello) {
-		// A server a build before this one started runs that build's
-		// code: start one of this build's, ending its sessions.
-		if client, err = client.Restart(a.hello.PID); err == nil {
-			a.client = client
-			a.hello, err = client.Hello()
-		} else {
-			log.Print(err)
-			mygo.Dialog.Error("Gosthy could not restart its session server", err.Error())
-			mygo.App.Quit()
-			return
-		}
-	}
-	if err == nil && a.hello.Version != session.ProtocolVersion {
-		a.err = "The session server is of another version of Gosthy: quit and end all sessions to restart it."
-	}
+	a.client, a.hello, a.err = client, hello, ""
 	a.reset()
 	opts := mygo.WindowOptions{
 		Title:                "Gosthy",
@@ -115,14 +106,72 @@ func (a *App) open() {
 				}
 			}
 		}
-		ignore(a.client.Close())
+		ignore(client.Close())
+		a.client = nil
 		a.win = nil
 	})
 }
 
+func connectServer() (*session.Client, session.Hello, error) {
+	client, err := session.Connect()
+	if err != nil {
+		return nil, session.Hello{}, err
+	}
+	hello, err := client.Hello()
+	if err != nil {
+		ignore(client.Close())
+		return nil, session.Hello{}, fmt.Errorf("Checking the session server: %w", err)
+	}
+	reason := serverMismatch(hello)
+	if reason == "" {
+		return client, hello, nil
+	}
+	if !mygo.IsDev() || hello.Version != session.ProtocolVersion {
+		result, dialogErr := mygo.Dialog.Message(mygo.MessageOptions{
+			Type:               mygo.MessageWarning,
+			Message:            "The session server needs to restart",
+			Detail:             reason + " Restarting ends all running terminal sessions. Quit to leave them running.",
+			Buttons:            []string{"Quit", "End Sessions and Restart"},
+			DestructiveButtons: []int{1},
+		})
+		if dialogErr != nil || result.Button != 1 {
+			ignore(client.Close())
+			return nil, session.Hello{}, dialogErr
+		}
+	}
+	client, err = client.Restart(hello.PID)
+	if err != nil {
+		return nil, session.Hello{}, err
+	}
+	hello, err = client.Hello()
+	if err != nil {
+		ignore(client.Close())
+		return nil, session.Hello{}, fmt.Errorf("Checking the restarted session server: %w", err)
+	}
+	if reason := serverMismatch(hello); reason != "" {
+		ignore(client.Close())
+		return nil, session.Hello{}, fmt.Errorf("%s Close other Gosthy installations and reopen this one", reason)
+	}
+	return client, hello, nil
+}
+
+func serverMismatch(h session.Hello) string {
+	if h.Version != session.ProtocolVersion {
+		return fmt.Sprintf(
+			"The running server uses protocol version %d. This build requires version %d.",
+			h.Version, session.ProtocolVersion,
+		)
+	}
+	if staleServer(h) {
+		return "The running server was started by a different Gosthy build."
+	}
+	return ""
+}
+
 // saveNow sends the layout to the server and waits for it to be kept.
 func (a *App) saveNow() {
-	if a.client == nil || len(a.tabs) == 0 && !a.quitting {
+	client := a.client
+	if client == nil || len(a.tabs) == 0 && !a.quitting {
 		return
 	}
 	b, err := json.Marshal(a.snapshot())
@@ -131,7 +180,7 @@ func (a *App) saveNow() {
 	}
 	done := make(chan struct{})
 	go func() {
-		ignore(a.client.SetLayout(b))
+		ignore(client.SetLayout(b))
 		close(done)
 	}()
 	select {
@@ -151,6 +200,11 @@ func (a *App) reset() {
 
 func staleServer(h session.Hello) bool {
 	exe, at := session.Executable()
+	if h.ExeDigest != "" {
+		if digest := session.ExecutableDigest(exe); digest != "" {
+			return h.ExeDigest != digest
+		}
+	}
 	// Spawn may run the server from a helper named "Gosthy Server", whose
 	// path differs from the GUI executable (Gosthy.app/Contents/MacOS/Gosthy).
 	same := h.Exe == exe || session.IsProcessName(filepath.Base(h.Exe))

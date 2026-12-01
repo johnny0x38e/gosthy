@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"maps"
 	"os"
@@ -77,10 +78,11 @@ type Pane struct {
 
 // App is the state of Gosthy's window.
 type App struct {
-	win    *mygo.Window
-	client *session.Client
-	hello  session.Hello
-	err    string
+	win     *mygo.Window
+	opening bool
+	client  *session.Client
+	hello   session.Hello
+	err     string
 
 	tabs   []*Tab
 	active int
@@ -219,8 +221,9 @@ func (a *App) attach(p *Pane, cols, rows int) {
 		}
 		return
 	}
-	p.stream = a.client.Stream(p.SID, cols, rows)
-	p.stream.OnData = func(int) { p.lastData.Store(time.Now().UnixNano()) }
+	stream := a.client.Stream(p.SID, cols, rows)
+	p.stream = stream
+	stream.OnData = func(int) { p.lastData.Store(time.Now().UnixNano()) }
 	// The terminal's callbacks change the state on the main thread, in
 	// the window that made the pane, as long as it is open.
 	win := a.win
@@ -232,13 +235,13 @@ func (a *App) attach(p *Pane, cols, rows int) {
 		}
 	}
 	term, err := terminal.New(terminal.Options{
-		Conn:          p.stream,
+		Conn:          stream,
 		Padding:       padding,
 		Font:          theme.TermFont,
 		Theme:         theme.LightTerm,
 		DarkTheme:     theme.DarkTerm,
 		Transparent:   true,
-		NoExitMessage: true, // pane closes in OnExit; skip "[Disconnected]"
+		NoExitMessage: true,
 		OnTitle: func(title string) {
 			update(func() { p.title = title })
 		},
@@ -252,14 +255,21 @@ func (a *App) attach(p *Pane, cols, rows int) {
 			ignore(mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body}).Show())
 		},
 		OnExit: func(int) {
+			err := stream.Err()
 			update(func() {
-				if !p.closed && !a.quitting {
-					a.closePane(p)
+				if p.closed || a.quitting {
+					return
+				}
+				if errors.Is(err, session.ErrSessionEnded) {
+					a.removePane(p)
+				} else if err != nil {
+					a.err = "Lost the connection to a terminal session. Reopen Gosthy to reconnect."
 				}
 			})
 		},
 	})
 	if err != nil {
+		ignore(stream.Close())
 		log.Printf("terminal: %v", err)
 		a.err = err.Error()
 		return
@@ -341,13 +351,17 @@ func (a *App) closePane(p *Pane) {
 	if p.closed {
 		return
 	}
-	p.closed = true
-	if p.term != nil {
-		ignore(p.term.Close())
-	}
 	if sid := p.SID; sid != "" {
 		c := a.client
 		go ignore(c.Kill(sid))
+	}
+	a.removePane(p)
+}
+
+func (a *App) removePane(p *Pane) {
+	p.closed = true
+	if p.term != nil {
+		ignore(p.term.Close())
 	}
 	t := p.Tab
 	if t.Zoom == p {
