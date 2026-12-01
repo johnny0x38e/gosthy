@@ -54,8 +54,8 @@ func mainChromeH() float32 {
 }
 
 // trafficLightY gives the top of the AppKit button frame for a title row.
-func trafficLightY(chromeHeight, frameHeight float32) float32 {
-	return (chromeHeight - frameHeight) / 2
+func trafficLightY(chromeHeight float32) float32 {
+	return (chromeHeight - trafficLightFrameH) / 2
 }
 
 // paneChromeH keeps the top pane headers on the window's centerline.

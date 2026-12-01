@@ -269,7 +269,7 @@ func (a *App) openSettings() {
 		// The content draws the title bar, as the main window does: the
 		// traffic lights sit over the settings sidebar.
 		opts.TitleBarStyle = mygo.TitleBarHidden
-		opts.TrafficLightPosition = &mygo.Point{X: trafficLightX, Y: int(trafficLightY(titleH, trafficLightFrameH))}
+		opts.TrafficLightPosition = &mygo.Point{X: trafficLightX, Y: int(trafficLightY(titleH))}
 	case "windows":
 		// As the main window, the content draws the controls, on the
 		// right of the settings header.

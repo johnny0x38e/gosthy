@@ -104,7 +104,7 @@ func syncTrafficLights(win *mygo.Window, chromeHeight float32) {
 		if button != 0 {
 			frame := objc.Send[nsRect](button, viewFrame)
 			// The button's origin is measured from the title bar's bottom.
-			y := float64(chromeHeight) - float64(trafficLightY(chromeHeight, float32(frame.H))) - frame.H
+			y := (float64(chromeHeight) - frame.H) / 2
 			if frame.Y != y {
 				frame.Y = y
 				button.Send(setViewFrame, frame)

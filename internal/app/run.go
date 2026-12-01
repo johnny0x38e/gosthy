@@ -82,7 +82,7 @@ func (a *App) open() {
 		StateKey:             "main",
 		AutoHideMenuBar:      true, // the custom chrome stays clear; Alt shows the menu
 		TitleBarStyle:        mygo.TitleBarHidden,
-		TrafficLightPosition: &mygo.Point{X: trafficLightX, Y: int(trafficLightY(mainChromeH(), trafficLightFrameH))},
+		TrafficLightPosition: &mygo.Point{X: trafficLightX, Y: int(trafficLightY(mainChromeH()))},
 		TitleBarHeight:       titleH,
 		Vibrancy:             mygo.VibrancyGlass,
 		VibrancyTint:         a.windowTint(),

@@ -1038,7 +1038,7 @@ func TestPaneChromeCenterlineFormula(t *testing.T) {
 		config.Prefs.TabBarPosition = tc.position
 		config.Prefs.PaneStyle = tc.style
 		height := mainChromeH()
-		if y := trafficLightY(height, trafficLightFrameH); height != tc.chromeH || y != tc.lightY {
+		if y := trafficLightY(height); height != tc.chromeH || y != tc.lightY {
 			t.Errorf("%s/%s: chrome height %v and lights y=%v, want %v and %v",
 				tc.position, tc.style, height, y, tc.chromeH, tc.lightY)
 		}
@@ -1065,7 +1065,7 @@ func TestTopChromeCenterline(t *testing.T) {
 				config.Prefs.PaneStyle = style
 				config.Prefs.SidebarCollapsed = collapsed
 				height := mainChromeH()
-				lightY := trafficLightY(height, trafficLightFrameH)
+				lightY := trafficLightY(height)
 				line := height / 2
 				tt.SetTitleBar(ui.TitleBar{
 					Height: trafficLightFrameH + 2*lightY,
@@ -1184,7 +1184,7 @@ func TestCollapsedToggleReturnsToTitleBar(t *testing.T) {
 	_, tt := newTestApp(t)
 	bars := []ui.TitleBar{
 		{},
-		{Height: titleH, Left: 70, Bottom: trafficLightY(titleH, trafficLightFrameH) + trafficLightFrameH},
+		{Height: titleH, Left: 70, Bottom: trafficLightY(titleH) + trafficLightFrameH},
 	}
 	for _, bar := range bars {
 		tt.SetTitleBar(bar)
