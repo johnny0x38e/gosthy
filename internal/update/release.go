@@ -1,6 +1,7 @@
 package update
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -46,6 +47,45 @@ type Package struct {
 	assetID int64
 	size    int64
 	digest  [sha256.Size]byte
+}
+
+// Path returns where Download keeps this package under dir.
+func (p *Package) Path(dir string) string {
+	return filepath.Join(dir, p.Version, p.name)
+}
+
+// Downloaded reports whether dir already holds this exact package.
+func (p *Package) Downloaded(dir string) bool {
+	data, err := os.ReadFile(p.Path(dir))
+	if err != nil || int64(len(data)) != p.size {
+		return false
+	}
+	sum := sha256.Sum256(data)
+	return bytes.Equal(sum[:], p.digest[:])
+}
+
+// CleanDownloads removes packages for current or older versions from dir.
+// Packages for versions newer than current stay for a later install.
+func CleanDownloads(dir, current string) {
+	currentTag := versionTag(current)
+	if !semver.IsValid(currentTag) {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		tag := versionTag(entry.Name())
+		if semver.IsValid(tag) && semver.Compare(tag, currentTag) <= 0 {
+			if err := os.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
+				log.Printf("cleaning update download: %v", err)
+			}
+		}
+	}
 }
 
 type release struct {

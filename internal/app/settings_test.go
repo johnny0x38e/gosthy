@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"testing"
@@ -349,7 +350,9 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	if err := json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if saved != config.Prefs || !saved.SidebarCollapsed || saved.SidebarWidth != config.SidebarDefaultW+8 {
+	if !reflect.DeepEqual(saved, config.Prefs) ||
+		!saved.SidebarCollapsed ||
+		saved.SidebarWidth != config.SidebarDefaultW+8 {
 		t.Fatalf("saved settings: %+v, current: %+v", saved, config.Prefs)
 	}
 	if !saved.SidebarDefaultCollapsed {

@@ -6,11 +6,14 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/egoist/mygo"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
+	"github.com/johnny0x38e/gosthy/internal/session"
 	"github.com/johnny0x38e/gosthy/internal/update"
 )
 
@@ -23,6 +26,8 @@ const (
 	updateAvailable
 	updateDownloading
 	updateDownloaded
+	updateInstalling
+	updateInstallFailed
 	updateCheckFailed
 	updateAccessRequired
 	updateDownloadFailed
@@ -46,7 +51,7 @@ type updateState struct {
 }
 
 func (s updateState) busy() bool {
-	return s.phase == updateChecking || s.phase == updateDownloading
+	return s.phase == updateChecking || s.phase == updateDownloading || s.phase == updateInstalling
 }
 
 func (a *App) scheduleUpdateCheck() {
@@ -140,10 +145,10 @@ func (a *App) finishUpdateCheck(ctx context.Context, pkg *update.Package, err er
 	if s.stopped {
 		return
 	}
-	previous := s.pkg
 	s.pkg = pkg
-	if pkg == nil || previous == nil || *pkg != *previous {
-		s.path = ""
+	s.path = ""
+	if pkg != nil && pkg.Downloaded(session.TmpDir()) {
+		s.path = pkg.Path(session.TmpDir())
 	}
 	switch {
 	case err != nil:
@@ -176,18 +181,14 @@ func (a *App) downloadUpdate(ctx context.Context) {
 	a.scheduleUpdateCheck()
 	client, pkg := s.client, s.pkg
 	go func() {
-		dir, err := mygo.App.Path(mygo.PathDownloads)
-		var path string
-		if err == nil {
-			path, err = client.Download(ctx, pkg, filepath.Join(dir, "Gosthy"), func(percent int) {
-				mygo.RunOnMain(func() {
-					if !s.stopped && s.phase == updateDownloading {
-						s.percent = percent
-						a.refreshUpdateViews()
-					}
-				})
+		path, err := client.Download(ctx, pkg, session.TmpDir(), func(percent int) {
+			mygo.RunOnMain(func() {
+				if !s.stopped && s.phase == updateDownloading {
+					s.percent = percent
+					a.refreshUpdateViews()
+				}
 			})
-		}
+		})
 		mygo.RunOnMain(func() {
 			if s.stopped {
 				return
@@ -200,21 +201,103 @@ func (a *App) downloadUpdate(ctx context.Context) {
 			}
 			a.refreshUpdateViews()
 			a.scheduleUpdateCheck()
+			if err == nil {
+				a.promptInstallUpdate()
+			}
 		})
 	}()
 }
 
-func (a *App) revealUpdate() {
+// promptInstallUpdate asks whether to install a freshly downloaded update.
+// Installing restarts the session server, so it is a destructive choice.
+func (a *App) promptInstallUpdate() {
 	s := &a.updates
-	if s.phase != updateDownloaded {
+	if s.stopped || s.phase != updateDownloaded || s.pkg == nil || a.win == nil {
 		return
 	}
-	if _, err := os.Stat(s.path); err != nil {
-		s.phase, s.path = updateAvailable, ""
-		a.refreshUpdateViews()
+	messages := locales.In(a.locale)
+	result, err := mygo.Dialog.Message(mygo.MessageOptions{
+		Parent:             a.win,
+		Type:               mygo.MessageInfo,
+		Title:              messages.Updates(),
+		Message:            messages.UpdateDownloaded(),
+		Detail:             messages.UpdateReadyDetail(s.pkg.Version),
+		Buttons:            []string{messages.UpdateLater(), messages.UpdateInstallNow()},
+		DefaultButton:      1,
+		CancelButton:       0,
+		DestructiveButtons: []int{1},
+	})
+	if err == nil && result.Button == 1 {
+		a.installUpdate()
+	}
+}
+
+// installUpdate stops the session server and hands the package to the
+// platform installer. The new app is started there; this process then quits.
+func (a *App) installUpdate() {
+	s := &a.updates
+	if s.stopped || s.pkg == nil || s.path == "" ||
+		(s.phase != updateDownloaded && s.phase != updateInstallFailed) {
 		return
 	}
-	mygo.Shell.ShowItemInFolder(s.path)
+	s.phase = updateInstalling
+	a.refreshUpdateViews()
+	a.saveNow()
+	a.stopServerForUpdate()
+	path := s.path
+	go func() {
+		err := installUpdatePackage(path)
+		mygo.RunOnMain(func() {
+			if s.stopped {
+				return
+			}
+			if err != nil {
+				log.Printf("installing Gosthy %s: %v", s.pkg.Version, err)
+				s.phase = updateInstallFailed
+				a.refreshUpdateViews()
+				mygo.Dialog.Error(locales.In(a.locale).UpdateInstallFailed(), err.Error())
+				return
+			}
+			if runtime.GOOS != "windows" {
+				if err := os.RemoveAll(filepath.Dir(path)); err != nil {
+					log.Printf("removing the downloaded update: %v", err)
+				}
+			}
+			mygo.App.Quit()
+		})
+	}()
+}
+
+// stopServerForUpdate ends the detached session server before its binary is
+// replaced. It asks it to shut down, then kills the process when that hangs.
+func (a *App) stopServerForUpdate() {
+	client := a.client
+	pid := a.hello.PID
+	if client == nil {
+		return
+	}
+	a.client = nil
+	done := make(chan struct{})
+	go func() {
+		if err := client.Shutdown(); err != nil {
+			log.Printf("shutting down the session server: %v", err)
+		}
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		if pid > 0 {
+			if process, err := os.FindProcess(pid); err == nil {
+				if err := process.Kill(); err != nil {
+					log.Printf("killing the session server: %v", err)
+				}
+			}
+		}
+	}
+	if err := client.Close(); err != nil {
+		log.Printf("closing the session server connection: %v", err)
+	}
 }
 
 func (a *App) dismissUpdate() {

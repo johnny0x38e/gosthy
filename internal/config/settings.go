@@ -3,6 +3,7 @@ package config
 
 import (
 	"encoding/json"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -67,6 +68,8 @@ type Settings struct {
 	SplitDirection string `json:"splitDirection,omitempty"`
 	// SplitEqualize equalizes every pane in the tab after a split.
 	SplitEqualize bool `json:"splitEqualize,omitempty"`
+	// WindowStates are MyGo's saved window bounds, by StateKey.
+	WindowStates map[string]mygo.WindowState `json:"windowStates,omitempty"`
 
 	AutomaticUpdateChecks    bool      `json:"automaticUpdateChecks,omitzero"`
 	AutomaticUpdateDownloads bool      `json:"automaticUpdateDownloads,omitzero"`
@@ -79,9 +82,9 @@ const (
 	DefaultLineHeight     float32 = 1
 	DefaultTermScrollback         = 8 // MiB
 	MaxTermScrollback             = 64
-	SidebarDefaultW       float32 = 232
-	SidebarMinW           float32 = 176
-	SidebarMaxW           float32 = 420
+	SidebarDefaultW       float32 = 240
+	SidebarMinW           float32 = 180
+	SidebarMaxW           float32 = 500
 
 	TabBarLeft   = "left"
 	TabBarRight  = "right"
@@ -161,18 +164,35 @@ func (s Settings) UpdateFrequency() string {
 	}
 }
 
+// WindowStore keeps MyGo's window states in settings.json, beside the app's
+// preferences, instead of a separate window-state.json.
+type WindowStore struct{}
+
+func (WindowStore) LoadWindowStates() (map[string]mygo.WindowState, error) {
+	return Prefs.WindowStates, nil
+}
+
+func (WindowStore) SaveWindowStates(states map[string]mygo.WindowState) error {
+	Prefs.WindowStates = states
+	return save()
+}
+
 // Save writes settings.json.
 func Save() {
+	if err := save(); err != nil {
+		log.Printf("saving settings: %v", err)
+	}
+}
+
+func save() error {
 	b, err := json.MarshalIndent(Prefs, "", "  ")
 	if err != nil {
-		return
+		return err
 	}
 	if err = os.MkdirAll(session.Dir(), 0o700); err != nil {
-		return
+		return err
 	}
-	if err = os.WriteFile(Path(), b, 0o600); err != nil {
-		return
-	}
+	return os.WriteFile(Path(), b, 0o600)
 }
 
 // ApplyAppearance sets MyGo's theme source from Prefs.

@@ -98,6 +98,10 @@ func (s *updateState) status(messages locales.Messages) string {
 		return messages.UpdateDownloading()
 	case updateDownloaded:
 		return messages.UpdateDownloaded()
+	case updateInstalling:
+		return messages.UpdateInstalling()
+	case updateInstallFailed:
+		return messages.UpdateInstallFailed()
 	case updateCheckFailed:
 		return messages.UpdateCheckFailed()
 	case updateAccessRequired:
@@ -114,14 +118,15 @@ func (a *App) updateAction(messages locales.Messages) (string, func()) {
 	switch a.updates.phase {
 	case updateAvailable:
 		return messages.UpdateDownload(), func() { a.downloadUpdate(a.updates.ctx) }
-	case updateDownloaded:
-		return messages.UpdateReveal(), a.revealUpdate
+	case updateDownloaded, updateInstallFailed:
+		return messages.UpdateInstall(), a.installUpdate
 	case updateDownloadFailed:
 		return messages.UpdateRetry(), func() { a.downloadUpdate(a.updates.ctx) }
 	case updateIdle,
 		updateChecking,
 		updateCurrent,
 		updateDownloading,
+		updateInstalling,
 		updateCheckFailed,
 		updateAccessRequired,
 		updateUnavailable:
@@ -154,11 +159,12 @@ func (a *App) updateToast(c *ui.Context, k *theme.Colors) {
 			Background(k.Panel).Border(1, k.PanelBorder).Shadow(0, 5, 18, 0, k.ShadowFocused).
 			Children(func() {
 				switch s.phase {
-				case updateChecking, updateDownloading:
+				case updateChecking, updateDownloading, updateInstalling:
 					ui.Spinner(c).Size(15, 15)
 				case updateCurrent, updateDownloaded:
 					ui.Icon(c, programs.Icon("check")).Size(15, 15).TextColor(k.Busy)
-				case updateCheckFailed, updateAccessRequired, updateDownloadFailed, updateUnavailable:
+				case updateCheckFailed, updateAccessRequired, updateDownloadFailed,
+					updateUnavailable, updateInstallFailed:
 					ui.Icon(c, programs.Icon("circle-dot")).Size(15, 15).TextColor(k.Attention)
 				case updateAvailable, updateIdle:
 					ui.Icon(c, programs.Icon("rotate-ccw")).Size(15, 15).TextColor(c.Theme().Accent)

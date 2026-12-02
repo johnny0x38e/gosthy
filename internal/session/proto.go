@@ -156,7 +156,7 @@ func Dir() string {
 // the user. Existing directories are tightened too: MyGo may create the
 // state root with its broader default before the server first runs.
 func PrepareDirs() error {
-	for _, dir := range []string{Dir(), RunDir(), BinDir(), LogDir()} {
+	for _, dir := range []string{Dir(), RunDir(), BinDir(), TmpDir(), LogDir()} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
@@ -171,6 +171,10 @@ func RunDir() string { return filepath.Join(Dir(), "run") }
 
 // BinDir holds the named server executable.
 func BinDir() string { return filepath.Join(Dir(), "bin") }
+
+// TmpDir holds downloaded updates and other state that survives a
+// relaunch until the app consumes it.
+func TmpDir() string { return filepath.Join(Dir(), "tmp") }
 
 // LogDir holds the server's log: the user's Logs directory on macOS, and a
 // logs directory beside the state elsewhere. GOSTHY_LOG_DIR overrides it,

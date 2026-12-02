@@ -110,7 +110,7 @@ func TestUpdateToast(t *testing.T) {
 	}
 	a.updates.phase = updateDownloaded
 	view.Frame()
-	if !view.HasText("Update downloaded") || !view.HasText("Show in Folder") {
+	if !view.HasText("Update downloaded") || !view.HasText("Install") {
 		t.Fatalf("missing finished update prompt: %v", view.Texts())
 	}
 	if err := view.Click("Dismiss"); err != nil {

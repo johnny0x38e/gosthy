@@ -1,0 +1,107 @@
+//go:build linux
+
+package app
+
+import (
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+)
+
+// installUpdatePackage asks the desktop's authentication agent for the
+// package manager, or runs the per-user installer in a portable archive,
+// then starts the new app.
+func installUpdatePackage(download string) error {
+	lower := strings.ToLower(download)
+	var err error
+	switch {
+	case strings.HasSuffix(lower, ".deb"):
+		err = run("pkexec", "dpkg", "-i", download)
+	case strings.HasSuffix(lower, ".rpm"):
+		if _, lookErr := exec.LookPath("dnf"); lookErr == nil {
+			err = run("pkexec", "dnf", "-y", "install", download)
+		} else {
+			err = run("pkexec", "rpm", "-U", "--replacepkgs", download)
+		}
+	case strings.HasSuffix(lower, ".tar.gz"):
+		err = installArchive(download)
+	default:
+		return fmt.Errorf("unexpected update package %q", filepath.Base(download))
+	}
+	if err != nil {
+		return err
+	}
+	return launchUpdated()
+}
+
+func run(name string, args ...string) error {
+	out, err := exec.Command(name, args...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%s: %w: %s", name, err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+func installArchive(download string) error {
+	dir, err := os.MkdirTemp("", "gosthy-update-")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			log.Printf("removing the update directory: %v", err)
+		}
+	}()
+	if err := run("tar", "-xzf", download, "-C", dir); err != nil {
+		return err
+	}
+	var installer string
+	err = filepath.WalkDir(dir, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if !entry.IsDir() && entry.Name() == "install.sh" {
+			installer = path
+			return errors.New("found")
+		}
+		return nil
+	})
+	if installer == "" {
+		if err != nil && err.Error() != "found" {
+			return err
+		}
+		return errors.New("the update has no install.sh")
+	}
+	cmd := exec.Command("sh", "install.sh")
+	cmd.Dir = filepath.Dir(installer)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("install.sh: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return launchUpdated()
+}
+
+func launchUpdated() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	candidates := []string{exe, filepath.Join(os.Getenv("HOME"), ".local", "bin", "gosthy"), "/usr/bin/gosthy"}
+	for _, path := range candidates {
+		if _, err := os.Stat(path); err != nil {
+			continue
+		}
+		cmd := exec.Command(path)
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		return nil
+	}
+	return errors.New("could not find the updated Gosthy executable")
+}

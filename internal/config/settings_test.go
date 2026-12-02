@@ -3,8 +3,11 @@ package config
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/egoist/mygo"
 
 	"github.com/johnny0x38e/gosthy/internal/session"
 )
@@ -108,6 +111,39 @@ func TestNormalizeTabBarAndPaneStyle(t *testing.T) {
 	s.TabBarPosition, s.PaneStyle = TabBarTop, PaneCompact
 	if s.TabBar() != TabBarTop || s.Density() != PaneCompact || s.VerticalTabs() {
 		t.Fatalf("top/compact tab=%q density=%q vertical=%v", s.TabBar(), s.Density(), s.VerticalTabs())
+	}
+}
+
+func TestWindowStatesStayInSettings(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOSTHY_DIR", dir)
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+	Prefs = Settings{}
+
+	bounds := mygo.WindowState{X: 12, Y: 34, Width: 560, Height: 420}
+	store := WindowStore{}
+	if err := store.SaveWindowStates(map[string]mygo.WindowState{"settings": bounds}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved Settings
+	if err := json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if got := saved.WindowStates["settings"]; got != bounds {
+		t.Errorf("saved window state = %+v, want %+v", got, bounds)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "window-state.json")); !os.IsNotExist(err) {
+		t.Errorf("separate window-state.json exists: %v", err)
+	}
+
+	loaded := loadSettings()
+	if got := loaded.WindowStates["settings"]; got != bounds {
+		t.Errorf("loaded window state = %+v, want %+v", got, bounds)
 	}
 }
 

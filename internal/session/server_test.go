@@ -137,7 +137,7 @@ func TestPrepareDirs(t *testing.T) {
 	if err := PrepareDirs(); err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range []string{Dir(), RunDir(), BinDir(), LogDir()} {
+	for _, d := range []string{Dir(), RunDir(), BinDir(), TmpDir(), LogDir()} {
 		st, err := os.Stat(d)
 		if err != nil {
 			t.Fatal(err)

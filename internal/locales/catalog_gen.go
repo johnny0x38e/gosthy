@@ -2004,6 +2004,66 @@ func (msgs Messages) UpdateDownloaded() string {
 	return Catalog.Format(msgs.locale, "updateDownloaded", nil)
 }
 
+// UpdateReadyDetail says "Install Gosthy {version} now? Gosthy and its session server will restart, ending running shells."
+// in the language the app shows.
+func UpdateReadyDetail(version string) string { return In(i18n.Locale()).UpdateReadyDetail(version) }
+
+// UpdateReadyDetail says "Install Gosthy {version} now? Gosthy and its session server will restart, ending running shells."
+// in the language of msgs.
+func (msgs Messages) UpdateReadyDetail(version string) string {
+	return Catalog.Format(msgs.locale, "updateReadyDetail", map[string]any{"version": version})
+}
+
+// UpdateInstallNow says "Install Now"
+// in the language the app shows.
+func UpdateInstallNow() string { return In(i18n.Locale()).UpdateInstallNow() }
+
+// UpdateInstallNow says "Install Now"
+// in the language of msgs.
+func (msgs Messages) UpdateInstallNow() string {
+	return Catalog.Format(msgs.locale, "updateInstallNow", nil)
+}
+
+// UpdateLater says "Later"
+// in the language the app shows.
+func UpdateLater() string { return In(i18n.Locale()).UpdateLater() }
+
+// UpdateLater says "Later"
+// in the language of msgs.
+func (msgs Messages) UpdateLater() string {
+	return Catalog.Format(msgs.locale, "updateLater", nil)
+}
+
+// UpdateInstall says "Install"
+// in the language the app shows.
+func UpdateInstall() string { return In(i18n.Locale()).UpdateInstall() }
+
+// UpdateInstall says "Install"
+// in the language of msgs.
+func (msgs Messages) UpdateInstall() string {
+	return Catalog.Format(msgs.locale, "updateInstall", nil)
+}
+
+// UpdateInstalling says "Installing update…"
+// in the language the app shows.
+func UpdateInstalling() string { return In(i18n.Locale()).UpdateInstalling() }
+
+// UpdateInstalling says "Installing update…"
+// in the language of msgs.
+func (msgs Messages) UpdateInstalling() string {
+	return Catalog.Format(msgs.locale, "updateInstalling", nil)
+}
+
+// UpdateInstallFailed says "Could not install the update"
+// in the language the app shows.
+func UpdateInstallFailed() string { return In(i18n.Locale()).UpdateInstallFailed() }
+
+// UpdateInstallFailed says "Could not install the update"
+// in the language of msgs.
+func (msgs Messages) UpdateInstallFailed() string {
+	return Catalog.Format(msgs.locale, "updateInstallFailed", nil)
+}
+
 // UpdateCheckFailed says "Could not check for updates"
 // in the language the app shows.
 func UpdateCheckFailed() string { return In(i18n.Locale()).UpdateCheckFailed() }

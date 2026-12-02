@@ -83,6 +83,48 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+func TestDownloadedAndCleanDownloads(t *testing.T) {
+	dir := t.TempDir()
+	data := []byte("update")
+	pkg := &Package{
+		Version: "0.1.2",
+		name:    "gosthy-0.1.2.dmg",
+		size:    int64(len(data)),
+		digest:  sha256.Sum256(data),
+	}
+	path := pkg.Path(dir)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !pkg.Downloaded(dir) {
+		t.Fatal("downloaded package not found")
+	}
+	pkg.digest[0] ^= 1
+	if pkg.Downloaded(dir) {
+		t.Fatal("a changed digest was accepted")
+	}
+	pkg.digest[0] ^= 1
+
+	for _, version := range []string{"0.1.1", "0.1.2", "0.1.3"} {
+		if err := os.MkdirAll(filepath.Join(dir, version), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	CleanDownloads(dir, "0.1.2")
+	for _, tc := range []struct {
+		version string
+		exists  bool
+	}{{"0.1.1", false}, {"0.1.2", false}, {"0.1.3", true}} {
+		_, err := os.Stat(filepath.Join(dir, tc.version))
+		if got := err == nil; got != tc.exists {
+			t.Errorf("version %s exists=%v, want %v", tc.version, got, tc.exists)
+		}
+	}
+}
+
 func TestReleaseTokenStaysOnGitHubAPI(t *testing.T) {
 	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		response := &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("package"))}

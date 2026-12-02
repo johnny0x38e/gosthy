@@ -35,6 +35,7 @@ func Run() error {
 	ignore(session.PrepareDirs())
 	theme.RegisterFonts()
 	config.Load()
+	mygo.App.SetWindowStateStore(config.WindowStore{})
 	theme.TermFont.Family = theme.TermFamily(config.Prefs.TermFontFamily)
 	theme.TermFont.Size = config.Prefs.FontSize
 	theme.TermFont.LineHeight = config.Prefs.LineHeight
@@ -49,6 +50,7 @@ func Run() error {
 		a.chosenLocale = mygo.App.ChosenLocale()
 		a.updateLocale(mygo.App.Locale())
 		a.updates.version = mygo.App.Version()
+		update.CleanDownloads(session.TmpDir(), a.updates.version)
 		a.open()
 		a.scheduleUpdateCheck()
 	})
