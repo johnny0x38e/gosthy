@@ -53,17 +53,17 @@ func installArchive(download string) error {
 		return err
 	}
 	defer func() {
-		if err := os.RemoveAll(dir); err != nil {
-			log.Printf("removing the update directory: %v", err)
+		if removeErr := os.RemoveAll(dir); removeErr != nil {
+			log.Printf("removing the update directory: %v", removeErr)
 		}
 	}()
-	if err := run("tar", "-xzf", download, "-C", dir); err != nil {
-		return err
+	if tarErr := run("tar", "-xzf", download, "-C", dir); tarErr != nil {
+		return tarErr
 	}
 	var installer string
-	err = filepath.WalkDir(dir, func(path string, entry os.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
+	walkErr := filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
 		if !entry.IsDir() && entry.Name() == "install.sh" {
 			installer = path
@@ -72,8 +72,8 @@ func installArchive(download string) error {
 		return nil
 	})
 	if installer == "" {
-		if err != nil && err.Error() != "found" {
-			return err
+		if walkErr != nil && walkErr.Error() != "found" {
+			return walkErr
 		}
 		return errors.New("the update has no install.sh")
 	}
