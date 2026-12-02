@@ -20,7 +20,10 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                os: [macos-latest, ubuntu-latest]
+                # macOS 26 arm64 runners are capacity-constrained and can sit
+                # queued for 15 minutes without being assigned. The Intel pool
+                # runs the same pure-Go checks and stays available.
+                os: [macos-15-intel, ubuntu-latest]
         steps:
             - uses: actions/checkout@v5
 
@@ -135,13 +138,19 @@ jobs:
 
     icon:
         name: Compile AppIcon.icon
-        runs-on: macos-latest
+        runs-on: macos-15-intel
         timeout-minutes: 10
         steps:
             - uses: actions/checkout@v5
 
+            # The Intel image ships Xcode 26 beside an older default. Select
+            # the newest 26.x so actool understands Icon Composer documents.
             - name: Xcode and actool
               run: |
+                  set -euo pipefail
+                  app="$(ls -d /Applications/Xcode_26*.app | sort | tail -1)"
+                  test -n "$app"
+                  sudo xcode-select -s "$app"
                   xcodebuild -version
                   xcrun --find actool
                   xcrun actool --version
