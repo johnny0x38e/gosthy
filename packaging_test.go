@@ -65,6 +65,7 @@ func TestPackagedApp(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "typed")
 	t.Setenv("GOSTHY_DIR", dir)
+	t.Setenv("GOSTHY_LOG_DIR", filepath.Join(dir, "logs"))
 	t.Setenv("GOSTHY_DEBUG", dir)
 	t.Setenv("MYGO_GHOSTTY_VT", "")
 	t.Setenv("PACKAGE_SMOKE_MARKER", marker)
@@ -87,7 +88,7 @@ func TestPackagedApp(t *testing.T) {
 	t.Cleanup(func() { logFile.Close() })
 	t.Cleanup(func() {
 		if t.Failed() {
-			for _, path := range []string{logPath, filepath.Join(dir, "server.log")} {
+			for _, path := range []string{logPath, session.LogPath()} {
 				contents, _ := os.ReadFile(path)
 				t.Logf("%s:\n%s", filepath.Base(path), contents)
 			}

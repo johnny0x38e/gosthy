@@ -50,6 +50,7 @@ func newTestApp(t *testing.T) (*App, *ui.Tester) {
 	t.Helper()
 	dir := testDir(t)
 	t.Setenv("GOSTHY_DIR", dir)
+	t.Setenv("GOSTHY_LOG_DIR", filepath.Join(dir, "logs"))
 	t.Setenv("SHELL", testShell.path)
 	prevPrefs := config.Prefs
 	t.Cleanup(func() { config.Prefs = prevPrefs })

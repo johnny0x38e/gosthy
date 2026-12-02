@@ -57,10 +57,10 @@ const attachEndedReply = "{\"error\":\"" + sessionEndedMessage + "\"}\n"
 // once when another server already runs.
 func Serve() error {
 	dir := Dir()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := PrepareDirs(); err != nil {
 		return err
 	}
-	lock, err := os.OpenFile(filepath.Join(dir, "server.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	lock, err := os.OpenFile(filepath.Join(RunDir(), "server.lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return err
 	}
@@ -418,12 +418,11 @@ func connectOrSpawn() (net.Conn, error) {
 	if conn, err := net.DialTimeout("unix", sock, 100*time.Millisecond); err == nil {
 		return conn, nil
 	}
-	dir := Dir()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := PrepareDirs(); err != nil {
 		return nil, err
 	}
 	deadline := time.Now().Add(5 * time.Second)
-	startup, err := waitForLock(filepath.Join(dir, "spawn.lock"), deadline)
+	startup, err := waitForLock(filepath.Join(RunDir(), "spawn.lock"), deadline)
 	if err != nil {
 		return nil, err
 	}
@@ -434,7 +433,7 @@ func connectOrSpawn() (net.Conn, error) {
 	if conn, dialErr := net.DialTimeout("unix", sock, 100*time.Millisecond); dialErr == nil {
 		return conn, nil
 	}
-	server, err := waitForLock(filepath.Join(dir, "server.lock"), deadline)
+	server, err := waitForLock(filepath.Join(RunDir(), "server.lock"), deadline)
 	if err != nil {
 		if conn, dialErr := net.DialTimeout("unix", sock, 100*time.Millisecond); dialErr == nil {
 			return conn, nil
@@ -496,7 +495,10 @@ func startServer() error {
 	if err != nil {
 		return err
 	}
-	logf, err := os.OpenFile(filepath.Join(Dir(), "server.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if prepErr := PrepareDirs(); prepErr != nil {
+		return prepErr
+	}
+	logf, err := os.OpenFile(LogPath(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
@@ -509,7 +511,7 @@ func startServer() error {
 	cmd := exec.Command(exe, "-server")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = devnull, logf, logf
 	cmd.SysProcAttr = detached()
-	// The named helper runs from the session directory, outside the app's resources.
+	// The named helper runs from the state's bin directory, outside the app's resources.
 	if library != "" {
 		cmd.Env = append(cmd.Environ(), "MYGO_GHOSTTY_VT="+library)
 	}
@@ -527,7 +529,10 @@ func namedExecutable(src string) (string, error) {
 	if IsProcessName(filepath.Base(src)) {
 		return src, nil
 	}
-	dest := filepath.Join(Dir(), processFile())
+	if err := os.MkdirAll(BinDir(), 0o700); err != nil {
+		return "", err
+	}
+	dest := filepath.Join(BinDir(), processFile())
 	if err := publishExecutable(src, dest); err != nil {
 		return "", err
 	}

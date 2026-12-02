@@ -45,10 +45,11 @@ func TestServer(t *testing.T) {
 	}
 	defer os.RemoveAll(dir)
 	t.Setenv("GOSTHY_DIR", dir)
+	t.Setenv("GOSTHY_LOG_DIR", filepath.Join(dir, "logs"))
 	go Serve()
 	var c *Client
 	for range 100 {
-		if _, statErr := os.Stat(filepath.Join(dir, "server.sock")); statErr == nil {
+		if _, statErr := os.Stat(SocketPath()); statErr == nil {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -123,6 +124,30 @@ func TestDir(t *testing.T) {
 	d := Dir()
 	if !strings.HasSuffix(d, "Gosthy") {
 		t.Fatalf("default Dir %q", d)
+	}
+}
+
+func TestPrepareDirs(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOSTHY_DIR", dir)
+	t.Setenv("GOSTHY_LOG_DIR", filepath.Join(t.TempDir(), "logs"))
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := PrepareDirs(); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{Dir(), RunDir(), BinDir(), LogDir()} {
+		st, err := os.Stat(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !st.IsDir() {
+			t.Errorf("%s is not a directory", d)
+		}
+		if runtime.GOOS != "windows" && st.Mode().Perm() != 0o700 {
+			t.Errorf("%s mode %o, want 700", d, st.Mode().Perm())
+		}
 	}
 }
 
@@ -343,7 +368,12 @@ func TestIdleAfterUnattachedShellExits(t *testing.T) {
 
 func testServer(t *testing.T, idleAfter time.Duration) *Server {
 	t.Helper()
-	t.Setenv("GOSTHY_DIR", t.TempDir())
+	dir := t.TempDir()
+	t.Setenv("GOSTHY_DIR", dir)
+	t.Setenv("GOSTHY_LOG_DIR", filepath.Join(dir, "logs"))
+	if err := PrepareDirs(); err != nil {
+		t.Fatal(err)
+	}
 	ln, err := net.Listen("unix", SocketPath())
 	if err != nil {
 		t.Fatal(err)
@@ -372,7 +402,12 @@ func testServer(t *testing.T, idleAfter time.Duration) *Server {
 }
 
 func TestConcurrentConnectAndSpawnWithStaleSocket(t *testing.T) {
-	t.Setenv("GOSTHY_DIR", t.TempDir())
+	dir := t.TempDir()
+	t.Setenv("GOSTHY_DIR", dir)
+	t.Setenv("GOSTHY_LOG_DIR", filepath.Join(dir, "logs"))
+	if err := PrepareDirs(); err != nil {
+		t.Fatal(err)
+	}
 	ln, listenErr := net.ListenUnix("unix", &net.UnixAddr{Name: SocketPath(), Net: "unix"})
 	if listenErr != nil {
 		t.Fatal(listenErr)

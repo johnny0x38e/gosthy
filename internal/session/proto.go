@@ -140,7 +140,7 @@ type Attach struct {
 	CursorShape int    `json:"cursorShape,omitzero"`
 }
 
-// Dir returns the directory of the server's socket, log and state.
+// Dir returns the directory of the server's state and saved layout.
 func Dir() string {
 	if d := os.Getenv("GOSTHY_DIR"); d != "" {
 		return d
@@ -152,10 +152,48 @@ func Dir() string {
 	return filepath.Join(base, "Gosthy")
 }
 
-// SocketPath returns the path of the server's socket: in Dir, unless that
+// PrepareDirs creates the state, run, bin, and log directories, private to
+// the user. Existing directories are tightened too: MyGo may create the
+// state root with its broader default before the server first runs.
+func PrepareDirs() error {
+	for _, dir := range []string{Dir(), RunDir(), BinDir(), LogDir()} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+		// Windows has no Unix mode bits; the call still clears read-only.
+		_ = os.Chmod(dir, 0o700)
+	}
+	return nil
+}
+
+// RunDir holds the socket and the server's lock files.
+func RunDir() string { return filepath.Join(Dir(), "run") }
+
+// BinDir holds the named server executable.
+func BinDir() string { return filepath.Join(Dir(), "bin") }
+
+// LogDir holds the server's log: the user's Logs directory on macOS, and a
+// logs directory beside the state elsewhere. GOSTHY_LOG_DIR overrides it,
+// as tests and portable installs need.
+func LogDir() string {
+	if dir := os.Getenv("GOSTHY_LOG_DIR"); dir != "" {
+		return dir
+	}
+	if runtime.GOOS == "darwin" {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, "Library", "Logs", filepath.Base(Dir()))
+		}
+	}
+	return filepath.Join(Dir(), "logs")
+}
+
+// LogPath returns the server's log file.
+func LogPath() string { return filepath.Join(LogDir(), "server.log") }
+
+// SocketPath returns the path of the server's socket: in RunDir, unless that
 // is too long a path for a socket, then in the temporary directory.
 func SocketPath() string {
-	p := filepath.Join(Dir(), "server.sock")
+	p := filepath.Join(RunDir(), "server.sock")
 	if len(p) < 100 {
 		return p
 	}

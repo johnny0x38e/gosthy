@@ -32,6 +32,7 @@ func Run() error {
 			ignore(os.Setenv("GOSTHY_DIR", dir))
 		}
 	}
+	ignore(session.PrepareDirs())
 	theme.RegisterFonts()
 	config.Load()
 	theme.TermFont.Family = theme.TermFamily(config.Prefs.TermFontFamily)
