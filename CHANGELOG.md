@@ -9,6 +9,10 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
 
 ## [Unreleased]
 
+## [v0.1.1] - 2026-12-02
+
+- Build release packages on GitHub Actions for each platform.
+
 ## [v0.1.0] - 2026-12-02
 
 The first stable release.

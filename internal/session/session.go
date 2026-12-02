@@ -176,7 +176,7 @@ func sessionEnv(id string, extra []string) []string {
 		"TERM=xterm-256color",
 		"COLORTERM=truecolor",
 		"TERM_PROGRAM=Gosthy",
-		"TERM_PROGRAM_VERSION=0.1.0",
+		"TERM_PROGRAM_VERSION=0.1.1",
 		"GOSTHY_SESSION="+id,
 	)
 	if !hasLang {
