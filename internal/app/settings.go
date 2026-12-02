@@ -271,7 +271,7 @@ func (a *App) openSettings() {
 		Height:          680,
 		MinWidth:        640,
 		MinHeight:       480,
-		StateKey:        "settings-v3",
+		StateKey:        "settings",
 		AutoHideMenuBar: true,
 		Vibrancy:        mygo.VibrancyGlass,
 		VibrancyTint:    a.windowTint(),

@@ -12,6 +12,7 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
 ## [v0.1.1] - 2026-12-02
 
 - Build release packages on GitHub Actions for each platform.
+- Use a stable `settings` key for the settings window's saved state.
 
 ## [v0.1.0] - 2026-12-02
 
