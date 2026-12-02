@@ -74,25 +74,19 @@ func (a *App) open() {
 	a.reset()
 	a.applyWindowDefaults()
 	opts := mygo.WindowOptions{
-		Title:                "Gosthy",
-		Width:                1000,
-		Height:               620,
-		MinWidth:             640,
-		MinHeight:            340,
-		StateKey:             "main",
-		AutoHideMenuBar:      true, // the custom chrome stays clear; Alt shows the menu
-		TitleBarStyle:        mygo.TitleBarHidden,
-		TrafficLightPosition: &mygo.Point{X: trafficLightX, Y: int(trafficLightY(mainChromeH()))},
-		TitleBarHeight:       titleH,
-		Vibrancy:             mygo.VibrancyGlass,
-		VibrancyTint:         a.windowTint(),
-		BackgroundColor:      a.windowBackground(),
-		Content:              ui.View(a.view),
+		Title:           "Gosthy",
+		Width:           1000,
+		Height:          620,
+		MinWidth:        640,
+		MinHeight:       340,
+		StateKey:        "main",
+		AutoHideMenuBar: true,
+		Vibrancy:        mygo.VibrancyGlass,
+		VibrancyTint:    a.windowTint(),
+		BackgroundColor: a.windowBackground(),
+		Content:         ui.View(a.view),
 	}
-	if ownControls {
-		// The title bar draws the window's controls (windowControls).
-		opts.TitleBarStyle, opts.Frameless = mygo.TitleBarDefault, true
-	}
+	setWindowTitleBar(&opts, mainChromeH())
 	win := mygo.NewWindow(opts)
 	a.win = win
 	watchMainTrafficLights(win)
@@ -117,6 +111,20 @@ func (a *App) open() {
 		a.client = nil
 		a.win = nil
 	})
+}
+
+func setWindowTitleBar(opts *mygo.WindowOptions, macChromeHeight float32) {
+	opts.TitleBarStyle = mygo.TitleBarHidden
+	opts.TitleBarHeight = titleH
+	switch runtime.GOOS {
+	case "darwin":
+		opts.TrafficLightPosition = new(mygo.Point{X: trafficLightX, Y: int(trafficLightY(macChromeHeight))})
+	case "windows":
+		opts.TitleBarHeight = windowsTitleH
+	case "linux":
+		opts.TitleBarStyle = mygo.TitleBarDefault
+		opts.TitleBarHeight = 0
+	}
 }
 
 func connectServer() (*session.Client, session.Hello, error) {

@@ -887,12 +887,8 @@ func TestSidebarResizeDrag(t *testing.T) {
 			config.Prefs.TabBarPosition = pos
 			rightInset := sidebarPadRight()
 			if pos == config.TabBarRight {
-				if ownControls {
-					rightInset = windowControlsW
-				} else {
-					rightInset = 100
-					tt.SetTitleBar(ui.TitleBar{Right: rightInset})
-				}
+				rightInset = 100
+				tt.SetTitleBar(ui.TitleBar{Right: rightInset})
 			}
 			tt.Frame()
 			nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
@@ -1235,11 +1231,7 @@ func TestCollapsedRightSidebarToggle(t *testing.T) {
 		t.Fatalf("right sidebar toggle %+v should follow the close pane button %+v with a 14-point gap",
 			toggle, closePane)
 	}
-	inset := float32(80)
-	if ownControls {
-		inset = windowControlsW
-	}
-	if want := rightPane.bounds.X + rightPane.bounds.W - 8 - inset; abs(toggle.X+toggle.W-want) > 0.5 {
+	if want := rightPane.bounds.X + rightPane.bounds.W - 8 - 80; abs(toggle.X+toggle.W-want) > 0.5 {
 		t.Errorf("toggle right edge = %v, want %v with window controls", toggle.X+toggle.W, want)
 	}
 

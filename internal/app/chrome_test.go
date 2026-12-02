@@ -14,41 +14,84 @@ import (
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
-// TestWindowControlsClearTopPaneHeader checks that the top-right pane's
-// header makes room for the window controls on Windows when there is no
-// title bar (left sidebar and bottom tabs), and not where a title bar or
-// the right sidebar holds them.
-func TestWindowControlsClearTopPaneHeader(t *testing.T) {
-	previous := ownControls
-	t.Cleanup(func() { ownControls = previous })
-	_, tt := newTestApp(t)
-	config.Prefs.SidebarCollapsed = false
+// A caption above the panes leaves their buttons at the edge of the card.
+func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+	windowsChrome = true
+	a, tt := newTestApp(t)
+	const width = 640
+	bar := ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH}
+	tt.SetSize(width, 400)
+	tt.SetTitleBar(bar)
 
-	for _, tc := range []struct {
-		tabBar string
-		shift  float32
-	}{
-		{config.TabBarLeft, windowControlsW},
-		{config.TabBarBottom, windowControlsW},
-		{config.TabBarTop, 0},
-		{config.TabBarRight, 0},
-	} {
-		config.Prefs.TabBarPosition = tc.tabBar
-		ownControls = false
-		tt.Frame()
-		clearAt, ok := tt.Find("Close Pane")
-		if !ok {
-			t.Fatalf("%s: no Close Pane button", tc.tabBar)
+	for _, position := range []string{config.TabBarLeft, config.TabBarRight, config.TabBarTop, config.TabBarBottom} {
+		config.Prefs.TabBarPosition = position
+		for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
+			config.Prefs.PaneStyle = style
+			tt.Frame()
+			settleSidebar(tt)
+			// Pane bounds are sampled from the preceding layout.
+			tt.Frame()
+			title, titleOK := tt.AccessByRole(ui.RoleBanner, "Title Bar")
+			closePane, closeOK := tt.Find("Close Pane")
+			pane := a.tab().Focus.bounds
+			if !titleOK || title.Bounds.Y != 0 || title.Bounds.H != bar.Bottom || abs(pane.Y-bar.Bottom) > 0.5 {
+				t.Errorf("%s/%s: caption %+v should end at the top of pane %+v", position, style, title.Bounds, pane)
+			}
+			if !closeOK || closePane.Y < bar.Bottom || abs(closePane.X+closePane.W-(pane.X+pane.W-8)) > 0.5 {
+				t.Errorf("%s/%s: Close Pane %+v should sit at the right of pane %+v", position, style, closePane, pane)
+			}
+			if position == config.TabBarTop {
+				button, ok := tt.Find("Settings")
+				if !ok || abs(midY(button)-bar.Bottom/2) > 0.5 || button.X+button.W > width-bar.Right {
+					t.Errorf(
+						"%s/%s: settings button %+v overlaps caption buttons or leaves the title row",
+						position,
+						style,
+						button,
+					)
+				}
+			}
+			if config.Prefs.VerticalTabs() {
+				toggle, ok := tt.Find("Toggle Sidebar")
+				if !ok || abs(midY(toggle)-bar.Bottom/2) > 0.5 || toggle.X+toggle.W > width-bar.Right {
+					t.Errorf(
+						"%s/%s: sidebar toggle %+v overlaps caption buttons or leaves the title row",
+						position,
+						style,
+						toggle,
+					)
+				}
+				if !config.Prefs.SidebarCollapsed {
+					if err := tt.Click("Toggle Sidebar"); err != nil {
+						t.Fatal(err)
+					}
+					settleSidebar(tt)
+					if got, ok := tt.Find("Toggle Sidebar"); !ok || got != toggle || !config.Prefs.SidebarCollapsed {
+						t.Errorf("%s/%s: toggle moved or failed to collapse the sidebar", position, style)
+					}
+					config.Prefs.SidebarCollapsed = false
+				}
+			}
 		}
-		ownControls = true
-		tt.Frame()
-		chromeAt, ok := tt.Find("Close Pane")
-		if !ok {
-			t.Fatalf("%s: no Close Pane button with window controls", tc.tabBar)
-		}
-		if shift := clearAt.X - chromeAt.X; math.Abs(float64(shift-tc.shift)) > 1 {
-			t.Errorf("%s: Close Pane moved %v, want %v", tc.tabBar, shift, tc.shift)
-		}
+	}
+
+	config.Prefs.PaneStyle = config.PaneComfortable
+	tt.SetTitleBar(ui.TitleBar{})
+	tt.Frame()
+	tt.Frame()
+	if y := a.tab().Focus.bounds.Y; abs(y-paneInset()) > 0.5 {
+		t.Errorf("without a caption, pane starts at %v, want %v", y, paneInset())
+	}
+
+	settings := ui.NewTester(a.settingsView, 640, 480)
+	settings.SetTitleBar(bar)
+	settings.Frame()
+	sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
+	if !ok || abs(sheet.Bounds.Y-(bar.Bottom+paneInset())) > 0.5 {
+		t.Errorf("settings sheet %+v should start below the caption", sheet.Bounds)
 	}
 }
 

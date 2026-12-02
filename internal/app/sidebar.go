@@ -231,11 +231,15 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	}
 	h := col.Bounds().H
 	col.Role(ui.RoleNavigation).Label("Sessions").Children(func() {
-		a.sidebarHeader(c, k)
+		var headerHeight float32
+		if windowsTitleHeight(c) == 0 {
+			headerHeight = mainChromeH()
+			a.sidebarHeader(c, k)
+		}
 		ui.Column(c).Width(full).Shrink(0).MinHeight(0).
 			Padding(0, 0, padBottom, 0).Children(func() {
 			a.sidebarHost(c, k)
-			listH := max(h-mainChromeH()-sidebarHostH-sidebarListGap-sidebarFooterH, 40)
+			listH := max(h-headerHeight-sidebarHostH-sidebarListGap-sidebarFooterH, 40)
 			rightPad := sidebarPadRight()
 			var thumbInset float32
 			if config.Prefs.TabBar() == config.TabBarLeft {
@@ -315,7 +319,7 @@ func (a *App) sidebarHeaderInsets(c *ui.Context) (left, right float32) {
 	if config.Prefs.TabBar() == config.TabBarLeft {
 		return chromeLeft(c.TitleBar()), right
 	}
-	return 0, max(right, a.chromeRight(c))
+	return 0, max(right, c.TitleBar().Right)
 }
 
 func (a *App) sidebarHeaderFits(c *ui.Context) bool {
@@ -327,14 +331,17 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 	left, right := a.sidebarHeaderInsets(c)
 	ui.Row(c).FillWidth().Height(mainChromeH()).Padding(0, right, 0, left).Gap(sidebarHeaderGap).
 		AlignItems(ui.Center).Justify(ui.End).DragWindow().Children(func() {
-		if !a.sidebarHeaderFits(c) {
-			return
+		if a.sidebarHeaderFits(c) {
+			a.sidebarActions(c, k)
 		}
-		if chromeButton(c, k, "plus", "New Session").Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
-			a.newTab(a.currentDir())
-		}
-		a.sidebarToggle(c, k)
 	})
+}
+
+func (a *App) sidebarActions(c *ui.Context, k *theme.Colors) {
+	if chromeButton(c, k, "plus", "New Session").Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
+		a.newTab(a.currentDir())
+	}
+	a.sidebarToggle(c, k)
 }
 
 func (a *App) sidebarHost(c *ui.Context, k *theme.Colors) {

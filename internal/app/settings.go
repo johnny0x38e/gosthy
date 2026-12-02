@@ -258,27 +258,12 @@ func (a *App) openSettings() {
 		MinHeight:       480,
 		StateKey:        "settings-v3",
 		AutoHideMenuBar: true,
-		TitleBarHeight:  titleH,
 		Vibrancy:        mygo.VibrancyGlass,
 		VibrancyTint:    a.windowTint(),
 		BackgroundColor: a.windowBackground(),
 		Content:         ui.View(a.settingsView),
 	}
-	switch runtime.GOOS {
-	case "darwin":
-		// The content draws the title bar, as the main window does: the
-		// traffic lights sit over the settings sidebar.
-		opts.TitleBarStyle = mygo.TitleBarHidden
-		opts.TrafficLightPosition = &mygo.Point{X: trafficLightX, Y: int(trafficLightY(titleH))}
-	case "windows":
-		// As the main window, the content draws the controls, on the
-		// right of the settings header.
-		opts.TitleBarStyle, opts.Frameless = mygo.TitleBarDefault, true
-	default:
-		// Linux keeps the desktop's title buttons and the content makes
-		// room for them where the desktop puts them.
-		opts.TitleBarStyle = mygo.TitleBarHidden
-	}
+	setWindowTitleBar(&opts, titleH)
 	win := mygo.NewWindow(opts)
 	a.settingsWin = win
 	watchSettingsTrafficLights(win)
@@ -371,7 +356,10 @@ func (a *App) settingsView(c *ui.Context) {
 		c.OnWindowShortcut(ui.Ctrl, ui.KeyComma, win.Focus)
 	}
 	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Fill().Children(func() {
+		if height := windowsTitleHeight(c); height > 0 {
+			windowTitleRow(c, height)
+		}
+		ui.Row(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
 			a.settingsSidebar(c, k, m)
 			ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(m.outer).Children(func() {
 				a.settingsSheet(c, k, m)
@@ -384,7 +372,9 @@ func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics)
 	nav := ui.Column(c.Key("settings-navigation")).Width(m.sidebarW).FillHeight().Shrink(0).
 		Role(ui.RoleNavigation).Label("Settings")
 	nav.Children(func() {
-		ui.Row(c).Height(settingsChromeH(c)).DragWindow().Role(ui.RoleBanner).Label("Title Bar")
+		if windowsTitleHeight(c) == 0 {
+			ui.Row(c).Height(settingsChromeH(c)).DragWindow().Role(ui.RoleBanner).Label("Title Bar")
+		}
 		ui.Column(c).FillWidth().Padding(m.topContentOffset, m.sidebarXPad, 0, m.sidebarXPad).
 			Gap(m.navGap).Children(func() {
 			for i, page := range settingsPages {
@@ -438,29 +428,18 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	})
 }
 
-// settingsHeader is the sheet's title bar: the page's title on the left
-// and, on Windows, the drawn window controls on the right. On Linux the
-// desktop's title buttons at the top right keep their room.
-// settingsChromeH is the room the platform's window controls take at the
-// top of the Settings window: 52, or more where the desktop's title
-// buttons need it.
+// settingsChromeH keeps the navigation aligned with the settings sheet header.
 func settingsChromeH(c *ui.Context) float32 { return max(titleH, c.TitleBar().Bottom) }
 
 func (a *App) settingsHeader(c *ui.Context, k *theme.Colors, m settingsMetrics) {
-	bar := c.TitleBar()
-	right := float32(10)
-	if bar.Right > m.outer {
-		right += bar.Right - m.outer
+	row := ui.Row(c.Key("settings-header")).Height(settingsChromeH(c)-2*m.outer).Padding(0, 10, 0, m.contentX).
+		Gap(12).AlignItems(ui.Center).Role(ui.RoleBanner).Label("Settings")
+	if windowsTitleHeight(c) == 0 {
+		row.DragWindow()
 	}
-	ui.Row(c.Key("settings-header")).Height(settingsChromeH(c)-2*m.outer).Padding(0, right, 0, m.contentX).
-		Gap(12).AlignItems(ui.Center).DragWindow().
-		Role(ui.RoleBanner).Label("Settings").Children(func() {
+	row.Children(func() {
 		ui.Text(c, settingsPages[a.settingsPage].label).FontSize(m.titleSize).FontWeight(600).TextColor(k.Text).
 			Margin(2*m.topContentOffset, 0, 0, 0).Role(ui.RoleHeading).Level(1)
-		ui.Spacer(c)
-		if runtime.GOOS == "windows" {
-			a.windowControlsFor(c, k, a.settingsWin)
-		}
 	})
 }
 

@@ -15,9 +15,10 @@ import (
 )
 
 const (
-	gap    = 8  // between panes, and around them, in comfortable style
-	titleH = 52 // title bar and bottom tab strip
-	cardR  = 12 // the panes' corners in comfortable style
+	gap           = 8  // between panes, and around them, in comfortable style
+	titleH        = 52 // title bar and bottom tab strip
+	windowsTitleH = 36
+	cardR         = 12 // the panes' corners in comfortable style
 
 	// tightScrollbarThumbW and tightScrollbarTrackW are the terminal and
 	// session-list scrollbars, in DIPs: a 5 DIP thumb in a 5.4 DIP track,
@@ -79,13 +80,6 @@ func (a *App) view(c *ui.Context) {
 	ui.Column(c).Fill().Children(func() {
 		a.layout(c, k)
 	})
-	if a.separateWindowControls() {
-		ui.Overlay(c, func() {
-			ui.Row(c).Absolute().Top(0).Left(0).Right(0).Height(mainChromeH()).
-				Padding(0, 10, 0, 0).Justify(ui.End).AlignItems(ui.Center).PassThrough().
-				Children(func() { a.windowControls(c, k) })
-		})
-	}
 	if a.err != "" {
 		a.errorBanner(c, k)
 	}
@@ -105,9 +99,19 @@ func (a *App) view(c *ui.Context) {
 	}
 }
 
-// ownControls tells that the title bar draws the window's controls: on
-// Windows, whose own would look like none of the rest of it.
-var ownControls = runtime.GOOS == "windows"
+var windowsChrome = runtime.GOOS == "windows"
+
+func windowsTitleHeight(c *ui.Context) float32 {
+	bar := c.TitleBar()
+	if windowsChrome && bar.Right > 0 {
+		return bar.Bottom
+	}
+	return 0
+}
+
+func windowTitleRow(c *ui.Context, height float32) ui.Element {
+	return ui.Row(c).FillWidth().Height(height).Shrink(0).DragWindow().Role(ui.RoleBanner).Label("Title Bar")
+}
 
 func (a *App) sidebarVisible() bool {
 	return config.Prefs.VerticalTabs() && !config.Prefs.SidebarCollapsed
@@ -171,7 +175,11 @@ func (a *App) layout(c *ui.Context, k *theme.Colors) {
 	if !config.Prefs.VerticalTabs() {
 		a.sidebarSlotW = 0
 	}
-	switch config.Prefs.TabBar() {
+	position := config.Prefs.TabBar()
+	if height := windowsTitleHeight(c); height > 0 && position != config.TabBarTop {
+		a.windowsTitleBar(c, k, height)
+	}
+	switch position {
 	case config.TabBarTop:
 		a.titleBar(c, k)
 		a.workspace(c, k)
@@ -180,6 +188,20 @@ func (a *App) layout(c *ui.Context, k *theme.Colors) {
 		a.bottomTabs(c, k)
 	default:
 		a.splitLayout(c, k)
+	}
+}
+
+func (a *App) windowsTitleBar(c *ui.Context, k *theme.Colors, height float32) {
+	row := windowTitleRow(c, height).Padding(0, c.TitleBar().Right+8, 0, 12).
+		Gap(sidebarHeaderGap).AlignItems(ui.Center)
+	if paneOnlyGlass(c) {
+		row.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
+	}
+	if config.Prefs.TabBar() == config.TabBarRight {
+		row.Justify(ui.End)
+	}
+	if config.Prefs.VerticalTabs() {
+		row.Children(func() { a.sidebarActions(c, k) })
 	}
 }
 
@@ -205,9 +227,11 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 	top, bottom, left := inset, inset, inset
 	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label("Terminal")
 	if inset > 0 {
-		switch config.Prefs.TabBar() {
-		case config.TabBarTop:
+		position := config.Prefs.TabBar()
+		if position == config.TabBarTop || windowsTitleHeight(c) > 0 {
 			top = 0
+		}
+		switch position {
 		case config.TabBarBottom:
 			bottom = 0
 		case config.TabBarLeft:
@@ -250,19 +274,17 @@ func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
 	})
 }
 
-// titleBar draws the chrome of the top tab strip: the host, the tabs, the
-// actions and, on Windows, the window controls. The bottom tab strip has no
-// title bar: its pane starts at the top, and the bottom bar holds the buttons.
+// titleBar draws the host, tabs and actions when tabs are at the top.
 func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 	bar := c.TitleBar()
-	row := ui.Row(c).
-		Height(titleH).
+	height := float32(titleH)
+	if windowsHeight := windowsTitleHeight(c); windowsHeight > 0 {
+		height = windowsHeight
+	}
+	row := windowTitleRow(c, height).
 		Padding(0, max(bar.Right, 10), 0, chromeLeft(bar)).
 		Gap(14).
-		AlignItems(ui.Center).
-		DragWindow().
-		Role(ui.RoleBanner).
-		Label("Title Bar")
+		AlignItems(ui.Center)
 	if paneOnlyGlass(c) {
 		row.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 	}
@@ -273,7 +295,6 @@ func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 		// window, and a double click on which zooms it.
 		ui.Spacer(c).MinWidth(titleFree - 14)
 		a.chromeActions(c, k)
-		a.windowControls(c, k)
 	})
 }
 
@@ -287,88 +308,6 @@ func (a *App) chromeActions(c *ui.Context, k *theme.Colors) {
 		a.settingsButton(c, k)
 	})
 }
-
-// windowControls draws the buttons that minimize, maximize and close the
-// window, when it has none of its own: they are the title bar's other
-// buttons, and close's face turns red, as Windows has it.
-func (a *App) windowControls(c *ui.Context, k *theme.Colors) {
-	a.windowControlsFor(c, k, a.win)
-}
-
-// windowControlsFor draws the buttons that minimize, maximize and close
-// win, when it has none of its own. Close turns red, as Windows has it.
-func (a *App) windowControlsFor(c *ui.Context, k *theme.Colors, win *mygo.Window) {
-	if !ownControls || win == nil || win.IsFullScreen() {
-		return
-	}
-	maximized := win.IsMaximized()
-	ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-		ui.Box(c).Size(1, 16).Margin(0, 6).Background(k.TabSep)
-		if iconButton(c, k, "minus", "Minimize", 30, 16).Tooltip("Minimize").Clicked() {
-			win.Minimize()
-		}
-		glyph, label := "square", "Maximize"
-		if maximized {
-			glyph, label = "copy", "Restore"
-		}
-		if iconButton(c, k, glyph, label, 30, 13).Tooltip(label).Clicked() {
-			if maximized {
-				win.Unmaximize()
-			} else {
-				win.Maximize()
-			}
-		}
-		b := ui.Box(c).
-			Size(30, 30).
-			Center().
-			Radius(30 / 2.6).
-			Cursor(ui.CursorPointer).
-			Role(ui.RoleButton).
-			Label("Close").
-			Tooltip("Close")
-		col := k.IconMuted
-		if b.Pressed() {
-			b.Background(closeRed.Alpha(0.8))
-			col = ui.Hex("#ffffff")
-		} else if b.Hovered() {
-			b.Background(closeRed)
-			col = ui.Hex("#ffffff")
-		}
-		b.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
-		b.Children(func() {
-			ui.Icon(c, programs.Icon("x")).Size(17, 17).TextColor(col)
-		})
-		if b.Clicked() {
-			win.Close()
-		}
-	})
-}
-
-// windowControlsW is the room the drawn window controls take at the top
-// right: their buttons, gaps and separator, with a little air.
-const windowControlsW float32 = 122
-
-// separateWindowControls reports whether the drawn controls float over the
-// workspace and sidebar.
-func (a *App) separateWindowControls() bool {
-	return ownControls && config.Prefs.TabBar() != config.TabBarTop
-}
-
-// chromeRight is the room the window controls take at the top right of the
-// window: Gosthy's own on Windows, and the desktop's title buttons on Linux
-// when the desktop puts them there. macOS has them on the left.
-func (a *App) chromeRight(c *ui.Context) float32 {
-	if ownControls {
-		if a.win != nil && a.win.IsFullScreen() {
-			return 0
-		}
-		return windowControlsW
-	}
-	return c.TitleBar().Right
-}
-
-// closeRed is the face of the close button under the pointer: Windows 11's.
-var closeRed = ui.Hex("#c42b1c")
 
 // tip is the tooltip of a button that runs a command: its label and its
 // keys.
@@ -804,18 +743,19 @@ func (a *App) paneHeader(
 	}
 	pad := a.paneLead(c, lead)
 	position := config.Prefs.TabBar()
-	showToggle := config.Prefs.VerticalTabs() && !a.sidebarVisible() && !a.sidebarHeaderFits(c)
+	windowControlsAbove := windowsTitleHeight(c) > 0
+	showToggle := !windowControlsAbove && config.Prefs.VerticalTabs() && !a.sidebarVisible() && !a.sidebarHeaderFits(c)
 	rowH := paneChromeH(atTop)
-	// DragWindow belongs on this row, as on titleBar and the sidebar
-	// header: empty space then hits a handle of Height(rowH). A
-	// zero-height spacer would miss the press, and card.Pressed() would
-	// take it as a click.
-	dragChrome := atTop && position != config.TabBarTop
+	if windowControlsAbove {
+		rowH = headerH
+	}
+	// A full-height drag target keeps presses from reaching the pane card.
+	dragChrome := atTop && position != config.TabBarTop && !windowControlsAbove
 	right := float32(8)
 	if dragChrome && rightmost && (position != config.TabBarRight || !a.sidebarVisible()) {
 		// The top-right pane meets the window controls: keep its
 		// buttons left of them.
-		right += a.chromeRight(c)
+		right += c.TitleBar().Right
 	}
 	h := ui.Row(c).Height(rowH).Padding(0, right, 0, pad).Gap(paneHeaderGap).AlignItems(ui.Center).MinWidth(0)
 	if dragChrome {
