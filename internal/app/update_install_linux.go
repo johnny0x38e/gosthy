@@ -83,7 +83,7 @@ func installArchive(download string) error {
 	if err != nil {
 		return fmt.Errorf("install.sh: %w: %s", err, strings.TrimSpace(string(out)))
 	}
-	return launchUpdated()
+	return nil
 }
 
 func launchUpdated() error {
