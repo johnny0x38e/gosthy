@@ -9,6 +9,10 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
 
 ## [Unreleased]
 
+## [v0.1.2] - 2026-12-03
+
+- Verify downloading and installing an update from inside the app.
+
 ## [v0.1.1] - 2026-12-02
 
 - Build release packages on GitHub Actions for each platform.
