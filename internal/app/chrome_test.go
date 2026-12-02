@@ -25,6 +25,10 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	bar := ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH}
 	tt.SetSize(width, 400)
 	tt.SetTitleBar(bar)
+	// The close button belongs to a pane of a split tab: a tab's last pane
+	// leaves closing to its window.
+	a.split(false)
+	tt.Frame()
 
 	for _, position := range []string{config.TabBarLeft, config.TabBarRight, config.TabBarTop, config.TabBarBottom} {
 		config.Prefs.TabBarPosition = position
@@ -275,6 +279,42 @@ func TestGlassSurfaceHighlights(t *testing.T) {
 					position, surface.name, contrast)
 			}
 		}
+	}
+}
+
+// TestGlassTabKeepsItsOwnSelection guards the selected tab's glass tint:
+// ui.Selected paints the system accent as a background, which a translucent
+// tab shows through. Only the accessibility state should mark it selected.
+func TestGlassTabKeepsItsOwnSelection(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarTop
+	config.Prefs.Material = config.MaterialGlass
+	config.Prefs.GlassIntensity = 80
+	a.newTab(a.currentDir())
+	a.tab().Name = "active"
+	tt.SetSize(1400, 900)
+	tt.SetVibrancy(true)
+	tt.SetDark(true)
+	tt.Frame()
+	tt.Advance(300 * time.Millisecond)
+	tt.Frame()
+
+	name, detail := a.tab().label()
+	tab, ok := tt.AccessByRole(ui.RoleTab, name+" "+detail)
+	if !ok {
+		t.Fatal("active tab not found")
+	}
+	if !tab.Selected {
+		t.Error("active tab is not announced as selected")
+	}
+	img := tt.Image()
+	pane := a.tab().Focus.bounds
+	if c := img.RGBAAt(int(pane.X+pane.W/2), int(pane.Y+pane.H/2)); c.A == 255 {
+		t.Fatalf("glass is not active: pane pixel %v", c)
+	}
+	c := img.RGBAAt(int(tab.Bounds.X+tab.Bounds.W/2), int(tab.Bounds.Y+3))
+	if spread := int(max(c.R, c.G, c.B)) - int(min(c.R, c.G, c.B)); spread > 12 {
+		t.Errorf("active glass tab is tinted by the accent: %v", c)
 	}
 }
 

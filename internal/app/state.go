@@ -66,6 +66,9 @@ type Pane struct {
 	title string
 	// lastData is when the session last printed, in Unix nanoseconds.
 	lastData atomic.Int64
+	// scrollAt is when the mouse last scrolled this pane's scrollback,
+	// which shows its scroll bar for a moment in scrollbar scroll mode.
+	scrollAt time.Time
 	// attention marks a pane that rang the bell or whose program finished
 	// while it was out of sight; seen clears it.
 	attention bool
@@ -223,7 +226,7 @@ func (a *App) newPane(dir string, cols, rows int) *Pane {
 
 // attach makes the pane's terminal, attached to its session.
 func (a *App) attach(p *Pane, cols, rows int) {
-	padding := terminal.Padding{X: 6 + terminalExtraRightPad, Y: 4}
+	padding := terminal.Padding{X: 6 + terminalExtraRightPad, Y: terminalPadY}
 	lightTheme, darkTheme := a.paletteFor(false).Theme, a.paletteFor(true).Theme
 	font := theme.TermFont
 	font.Family = theme.TermFamily(config.Prefs.TermFontFamily)
@@ -282,6 +285,10 @@ func (a *App) attach(p *Pane, cols, rows int) {
 				title = "Gosthy"
 			}
 			ignore(mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body}).Show())
+		},
+		OnScroll: func(int) bool {
+			update(func() { p.scrollAt = time.Now() })
+			return false
 		},
 		OnExit: func(int) {
 			err := stream.Err()
@@ -430,6 +437,10 @@ func (a *App) removePane(p *Pane) {
 	}
 	if a.tab() == t {
 		a.focusReq = t.Focus
+	}
+	// A zoomed tab that collapsed to one pane has nothing left to zoom.
+	if t.Zoom != nil && len(t.panes()) == 1 {
+		t.Zoom = nil
 	}
 	a.changed()
 }

@@ -36,6 +36,9 @@ type Settings struct {
 	TabBarPosition string `json:"tabBarPosition,omitempty"`
 	// PaneStyle is "comfortable" or "compact". Empty follows PaneComfortable.
 	PaneStyle string `json:"paneStyle,omitempty"`
+	// ScrollbarMode is when terminal panes show their scroll bars:
+	// "scroll", "hover", or "always". Empty follows ScrollbarWhileScrolling.
+	ScrollbarMode string `json:"scrollbarMode,omitempty"`
 	// Material is "classic" or "glass". Empty follows MaterialClassic.
 	Material string `json:"material,omitempty"`
 	// PaneMaterial is "classic", "glass", or empty to follow Material.
@@ -88,6 +91,10 @@ const (
 	PaneComfortable = "comfortable"
 	PaneCompact     = "compact"
 
+	ScrollbarWhileScrolling = "scroll"
+	ScrollbarOnHover        = "hover"
+	ScrollbarAlways         = "always"
+
 	SplitRight = "right"
 	SplitDown  = "down"
 
@@ -127,6 +134,7 @@ func loadSettings() Settings {
 	}
 	settings.TabBarPosition = NormalizeTabBar(settings.TabBarPosition)
 	settings.PaneStyle = NormalizePaneStyle(settings.PaneStyle)
+	settings.ScrollbarMode = NormalizeScrollbarMode(settings.ScrollbarMode)
 	settings.SplitDirection = NormalizeSplitDirection(settings.SplitDirection)
 	settings.Material = NormalizeMaterial(settings.Material)
 	settings.PaneMaterial = NormalizePaneMaterial(settings.PaneMaterial)
@@ -231,6 +239,26 @@ func NormalizePaneStyle(s string) string {
 	default:
 		return ""
 	}
+}
+
+// NormalizeScrollbarMode returns a stored scrollbar mode, or empty for
+// the default (show while scrolling). Unknown strings fall back to empty.
+func NormalizeScrollbarMode(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	switch s {
+	case ScrollbarOnHover, ScrollbarAlways:
+		return s
+	default:
+		return ""
+	}
+}
+
+// Scrollbar returns when terminal panes show their scroll bars.
+func (s Settings) Scrollbar() string {
+	if mode := NormalizeScrollbarMode(s.ScrollbarMode); mode != "" {
+		return mode
+	}
+	return ScrollbarWhileScrolling
 }
 
 // NormalizeMaterial returns a stored material: "glass", else "classic".

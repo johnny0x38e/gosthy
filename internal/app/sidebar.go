@@ -14,11 +14,15 @@ import (
 )
 
 const (
-	sidebarRowH      = 28
-	sidebarSessH     = 32 // Rex-style single-line session pill
-	sidebarHostH     = 28
-	sidebarListGap   = 6
-	sidebarFooterH   = 36
+	sidebarRowH    = 28
+	sidebarSessH   = 32 // Rex-style single-line session pill
+	sidebarHostH   = 28
+	sidebarListGap = 6
+	sidebarFooterH = 36
+	// compactHostDrop nudges the host row toward the first prompt line in
+	// compact mode. The compact header leaves no room to lift the terminal
+	// further without covering its buttons.
+	compactHostDrop  = 6
 	sidebarSlide     = 200 * time.Millisecond
 	sidebarHeaderGap = 4
 )
@@ -240,7 +244,7 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 		ui.Column(c).Width(full).Shrink(0).MinHeight(0).
 			Padding(0, 0, padBottom, 0).Children(func() {
 			a.sidebarHost(c, k)
-			listH := max(h-headerHeight-sidebarHostH-sidebarListGap-sidebarFooterH, 40)
+			listH := max(h-headerHeight-sidebarHostH-sidebarListGap-sidebarFooterH-sidebarHostDrop(), 40)
 			rightPad := sidebarPadRight()
 			var thumbInset float32
 			if config.Prefs.TabBar() == config.TabBarLeft {
@@ -285,7 +289,7 @@ func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, w float32) {
 			if right {
 				x += r.W/2 - 0.5
 			}
-			p.Fill(ui.Rect{X: x, Y: r.Y, W: 1, H: r.H}, k.TabSep, 0)
+			p.Fill(ui.Rect{X: x, Y: r.Y, W: 1, H: r.H}, k.PaneDivider, 0)
 		})
 	}
 	if dx, _, pressed := div.Dragged(); pressed {
@@ -351,8 +355,17 @@ func (a *App) sidebarActions(c *ui.Context, k *theme.Colors) {
 	a.sidebarToggle(c, k)
 }
 
+// sidebarHostDrop keeps the host row aligned with the top pane's first
+// prompt line in compact mode, where the pane header cannot give more room.
+func sidebarHostDrop() float32 {
+	if compactPanes() {
+		return compactHostDrop
+	}
+	return 0
+}
+
 func (a *App) sidebarHost(c *ui.Context, k *theme.Colors) {
-	ui.Row(c).Height(sidebarHostH).Margin(0, 0, sidebarListGap, 0).
+	ui.Row(c).Height(sidebarHostH).Margin(sidebarHostDrop(), 0, sidebarListGap, 0).
 		Padding(0, sidebarPadRight(), 0, sidebarPadLeft()).
 		AlignItems(ui.Center).Children(func() { a.sidebarHostButton(c, k) })
 }

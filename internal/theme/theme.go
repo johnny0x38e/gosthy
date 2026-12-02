@@ -23,7 +23,11 @@ type Colors struct {
 	Hover, Pressed                        ui.Color
 
 	Track, TrackBorder, TabActive, TabBorder, TabSep ui.Color
-	TileRim                                          ui.Color
+	// PaneDivider is the 1 DIP line between flush compact panes. It is
+	// fainter than TabSep: panes share one surface, so the line only marks
+	// where a drag changes their split, not a change of surface.
+	PaneDivider ui.Color
+	TileRim     ui.Color
 
 	Busy, Attention, Exited ui.Color
 
@@ -57,6 +61,7 @@ var lightColors = Colors{
 	TabActive:   ui.RGBA(255, 255, 255, 0.97),
 	TabBorder:   ui.RGBA(0, 0, 0, 0.09),
 	TabSep:      ui.RGBA(0, 0, 0, 0.13),
+	PaneDivider: ui.RGBA(0, 0, 0, 0.04),
 	TileRim:     ui.RGBA(255, 255, 255, 0.95),
 
 	Busy:      ui.Hex("#34a853"),
@@ -89,6 +94,7 @@ var darkColors = Colors{
 	TabActive:   ui.RGBA(255, 255, 255, 0.16),
 	TabBorder:   ui.RGBA(255, 255, 255, 0.11),
 	TabSep:      ui.RGBA(255, 255, 255, 0.12),
+	PaneDivider: ui.RGBA(255, 255, 255, 0.04),
 	TileRim:     ui.RGBA(255, 255, 255, 0.24),
 
 	Busy:      ui.Hex("#4ade80"),

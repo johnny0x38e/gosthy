@@ -96,7 +96,7 @@ const titleFree = 56
 func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float32) {
 	active := i == a.active
 	e := ui.Row(c.Key(t.ID)).Height(tabH).Basis(width).Shrink(1).MinWidth(64).
-		Padding(0, 10, 0, 6).Gap(9).AlignItems(ui.Center).Radius(tabH / 2).Role(ui.RoleTab).Selected(active)
+		Padding(0, 10, 0, 6).Gap(9).AlignItems(ui.Center).Radius(tabH / 2).Role(ui.RoleTab).AccessSelected(active)
 	name, detail := t.label()
 	e.Label(name + " " + detail)
 	if active {

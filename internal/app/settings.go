@@ -201,6 +201,15 @@ func (a *App) setSplitDirection(dir string) {
 	a.savePreferences()
 }
 
+func (a *App) setScrollbar(mode string) {
+	mode = config.NormalizeScrollbarMode(mode)
+	if config.Prefs.ScrollbarMode == mode {
+		return
+	}
+	config.Prefs.ScrollbarMode = mode
+	a.savePreferences()
+}
+
 func (a *App) setPaneStyle(style string) {
 	style = config.NormalizePaneStyle(style)
 	if style == "" {
@@ -654,6 +663,19 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 				settingOption{messages.Block(), theme.TermCursorBlock},
 				settingOption{messages.Bar(), theme.TermCursorBar},
 				settingOption{messages.Underline(), theme.TermCursorUnderline},
+			)
+		})
+		settingsRow(c, k, m, "scrollbars", messages.ScrollbarVisibility(), false, func() {
+			settingsChoice(
+				c,
+				k,
+				m,
+				messages.ScrollbarVisibility(),
+				config.Prefs.Scrollbar(),
+				a.setScrollbar,
+				settingOption{messages.ScrollbarWhileScrolling(), config.ScrollbarWhileScrolling},
+				settingOption{messages.ScrollbarOnHover(), config.ScrollbarOnHover},
+				settingOption{messages.ScrollbarAlways(), config.ScrollbarAlways},
 			)
 		})
 		settingsRow(c, k, m, "scrollback", messages.Scrollback(), true, func() {

@@ -458,8 +458,8 @@ func TestPaneStyleComfortableCompact(t *testing.T) {
 	a, tt := newTestApp(t)
 	config.Prefs.TabBarPosition = config.TabBarLeft
 	config.Prefs.PaneStyle = config.PaneComfortable
-	if paneInset() != gap || splitGap() != gap {
-		t.Fatalf("comfortable inset=%v split=%v", paneInset(), splitGap())
+	if paneInset() != gap || splitGap(true) != gap || splitGap(false) != columnGap {
+		t.Fatalf("comfortable inset=%v stack=%v column=%v", paneInset(), splitGap(true), splitGap(false))
 	}
 	tt.Frame()
 	comfort := a.tab().Focus.bounds
@@ -467,8 +467,14 @@ func TestPaneStyleComfortableCompact(t *testing.T) {
 		t.Fatalf("comfortable pane has no bounds %+v", comfort)
 	}
 	config.Prefs.PaneStyle = config.PaneCompact
-	if paneInset() != 0 || splitGap() != 1 {
-		t.Fatalf("compact inset=%v split=%v style=%q", paneInset(), splitGap(), config.Prefs.Density())
+	if paneInset() != 0 || splitGap(true) != compactSplitGap || splitGap(false) != compactSplitGap {
+		t.Fatalf(
+			"compact inset=%v stack=%v column=%v style=%q",
+			paneInset(), splitGap(true), splitGap(false), config.Prefs.Density(),
+		)
+	}
+	if paneRadius() != compactRadius {
+		t.Fatalf("compact radius=%v, want %v", paneRadius(), compactRadius)
 	}
 	tt.Frame()
 	compact := a.tab().Focus.bounds
@@ -631,6 +637,21 @@ func TestHostButtonLayouts(t *testing.T) {
 	}
 	if btn.Bounds.X > nav.Bounds.X+40 {
 		t.Errorf("host button not at the sidebar left: btn=%+v nav=%+v", btn.Bounds, nav.Bounds)
+	}
+	config.Prefs.PaneStyle = config.PaneCompact
+	tt.Frame()
+	btn, ok = hostButton(tt)
+	if !ok {
+		t.Fatal("compact mode lost the host button")
+	}
+	if got, want := midY(btn.Bounds)-nav.Bounds.Y, mainChromeH()+compactHostDrop+sidebarHostH/2; abs(got-want) > 0.5 {
+		t.Errorf("compact host center relative to sidebar = %v, want %v", got, want)
+	}
+	config.Prefs.PaneStyle = config.PaneComfortable
+	tt.Frame()
+	btn, ok = hostButton(tt)
+	if !ok {
+		t.Fatal("comfortable mode lost the host button")
 	}
 	if _, hasBar := tt.AccessByRole(ui.RoleBanner, "Title Bar"); hasBar {
 		t.Fatal("left mode drew a top bar over the terminal")
@@ -1114,9 +1135,10 @@ func TestTopChromeCenterline(t *testing.T) {
 }
 
 func TestChromeControlSize(t *testing.T) {
-	_, tt := newTestApp(t)
+	a, tt := newTestApp(t)
 	config.Prefs.TabBarPosition = config.TabBarLeft
 	config.Prefs.SidebarCollapsed = false
+	a.split(false)
 	tt.Frame()
 	names := []string{
 		"Toggle Sidebar", "New Session", "Command Palette",

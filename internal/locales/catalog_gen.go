@@ -792,6 +792,46 @@ func (msgs Messages) Scrollback() string {
 	return Catalog.Format(msgs.locale, "scrollback", nil)
 }
 
+// ScrollbarVisibility says "Terminal scrollbars"
+// in the language the app shows.
+func ScrollbarVisibility() string { return In(i18n.Locale()).ScrollbarVisibility() }
+
+// ScrollbarVisibility says "Terminal scrollbars"
+// in the language of msgs.
+func (msgs Messages) ScrollbarVisibility() string {
+	return Catalog.Format(msgs.locale, "scrollbarVisibility", nil)
+}
+
+// ScrollbarWhileScrolling says "While scrolling"
+// in the language the app shows.
+func ScrollbarWhileScrolling() string { return In(i18n.Locale()).ScrollbarWhileScrolling() }
+
+// ScrollbarWhileScrolling says "While scrolling"
+// in the language of msgs.
+func (msgs Messages) ScrollbarWhileScrolling() string {
+	return Catalog.Format(msgs.locale, "scrollbarWhileScrolling", nil)
+}
+
+// ScrollbarOnHover says "On hover"
+// in the language the app shows.
+func ScrollbarOnHover() string { return In(i18n.Locale()).ScrollbarOnHover() }
+
+// ScrollbarOnHover says "On hover"
+// in the language of msgs.
+func (msgs Messages) ScrollbarOnHover() string {
+	return Catalog.Format(msgs.locale, "scrollbarOnHover", nil)
+}
+
+// ScrollbarAlways says "Always"
+// in the language the app shows.
+func ScrollbarAlways() string { return In(i18n.Locale()).ScrollbarAlways() }
+
+// ScrollbarAlways says "Always"
+// in the language of msgs.
+func (msgs Messages) ScrollbarAlways() string {
+	return Catalog.Format(msgs.locale, "scrollbarAlways", nil)
+}
+
 // Session says "Session"
 // in the language the app shows.
 func Session() string { return In(i18n.Locale()).Session() }

@@ -84,6 +84,23 @@ func TestNormalizeTabBarAndPaneStyle(t *testing.T) {
 	if NormalizePaneStyle("cozy") != "" {
 		t.Errorf("invalid pane style %q", NormalizePaneStyle("cozy"))
 	}
+	for _, c := range []struct{ in, want string }{
+		{"", ""},
+		{"scroll", ""},
+		{"HOVER", ScrollbarOnHover},
+		{" always ", ScrollbarAlways},
+		{"never", ""},
+	} {
+		if got := NormalizeScrollbarMode(c.in); got != c.want {
+			t.Errorf("NormalizeScrollbarMode(%q)=%q, want %q", c.in, got, c.want)
+		}
+	}
+	if got := (Settings{}).Scrollbar(); got != ScrollbarWhileScrolling {
+		t.Errorf("default scrollbar mode %q, want %q", got, ScrollbarWhileScrolling)
+	}
+	if got := (Settings{ScrollbarMode: ScrollbarAlways}).Scrollbar(); got != ScrollbarAlways {
+		t.Errorf("saved scrollbar mode %q, want %q", got, ScrollbarAlways)
+	}
 	s := Settings{}
 	if s.TabBar() != TabBarLeft || s.Density() != PaneComfortable || !s.VerticalTabs() {
 		t.Fatalf("defaults tab=%q density=%q vertical=%v", s.TabBar(), s.Density(), s.VerticalTabs())

@@ -64,3 +64,11 @@ func TestComfortableCardBorders(t *testing.T) {
 		}
 	}
 }
+
+func TestCompactPaneDividerIsSubtle(t *testing.T) {
+	for _, k := range []*Colors{&lightColors, &darkColors} {
+		if k.PaneDivider.A == 0 || k.PaneDivider.A >= k.TabSep.A || k.PaneDivider.A > 16 {
+			t.Errorf("compact divider alpha %d, tab separator alpha %d", k.PaneDivider.A, k.TabSep.A)
+		}
+	}
+}

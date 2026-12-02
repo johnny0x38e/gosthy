@@ -110,6 +110,93 @@ func TestTerminalScrollbarOpacity(t *testing.T) {
 	}
 }
 
+// TestTerminalScrollbarVisibility covers the scroll mode: hovering alone
+// leaves the bar hidden, while a scroll reveals it for scrollbarReveal.
+func TestTerminalScrollbarVisibility(t *testing.T) {
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Settings{TermPaletteDark: theme.TermPaletteDark}
+	conn, peer := net.Pipe()
+	t.Cleanup(func() { ignore(conn.Close()); ignore(peer.Close()) })
+	term, err := terminal.New(terminal.Options{
+		Conn: conn, Transparent: true, Theme: theme.LightTerm, DarkTheme: theme.DarkTerm,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ignore(term.Close()) })
+	p := &Pane{}
+	a := &App{}
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.windowColors(c)
+		bg := a.paletteFor(c.Theme().Dark).Theme.Background
+		ui.Themed(c, terminalScrollbarTheme(c, theme.DarkTerm.Foreground, p)).Fill().Background(bg).Children(func() {
+			terminal.View(c, term).Fill()
+		})
+	}, 400, 200)
+	tt.SetDark(true)
+	term.Feed([]byte(strings.Repeat("line\r\n", 200)))
+	tt.Move(100, 100)
+	shown := func() bool {
+		t.Helper()
+		tt.Frame()
+		img := tt.Image()
+		bar, bg := img.RGBAAt(397, 190), img.RGBAAt(390, 190)
+		return int(bar.R) > int(bg.R)+25
+	}
+
+	config.Prefs.ScrollbarMode = config.ScrollbarOnHover
+	if !shown() {
+		t.Fatal("hover mode hides the scrollbar while the pointer is over the terminal")
+	}
+	config.Prefs.ScrollbarMode = config.ScrollbarWhileScrolling
+	p.scrollAt = time.Time{}
+	if shown() {
+		t.Fatal("scroll mode shows the scrollbar without a mouse scroll")
+	}
+	p.scrollAt = time.Now()
+	if !shown() {
+		t.Fatal("scroll mode hides the scrollbar after a mouse scroll")
+	}
+	p.scrollAt = time.Now().Add(-2 * time.Second)
+	if shown() {
+		t.Fatal("scroll mode keeps the scrollbar past scrollbarReveal")
+	}
+}
+
+// TestScrollbarRevealOnWheel checks the mouse-only trigger of scroll mode:
+// output does not reveal the bar, and the wheel does.
+func TestScrollbarRevealOnWheel(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.ScrollbarMode = config.ScrollbarWhileScrolling
+	tt.Frame()
+	p := a.tab().Focus
+	if p == nil || p.term == nil {
+		t.Fatal("no terminal")
+	}
+	p.term.Feed([]byte(strings.Repeat("line\r\n", 300)))
+	tt.Frame()
+	x, y := p.bounds.X+p.bounds.W/2, p.bounds.Y+p.bounds.H/2
+	tt.Move(x, y)
+	tt.Frame()
+	if !p.scrollAt.IsZero() {
+		t.Fatal("hover set scrollAt")
+	}
+	tt.Wheel(x, y, 0, -120)
+	tt.Frame()
+	tt.Frame()
+	first := p.scrollAt
+	if first.IsZero() {
+		t.Fatal("the wheel did not reveal the scrollbar")
+	}
+	p.term.Feed([]byte(strings.Repeat("more\r\n", 100)))
+	tt.Frame()
+	tt.Frame()
+	if !p.scrollAt.Equal(first) {
+		t.Error("output scrolling revealed the scrollbar")
+	}
+}
+
 // TestContainerScrollbarMatchesTerminal checks that a list painting the app's
 // scroll bar shows it exactly as the terminal does.
 func TestContainerScrollbarMatchesTerminal(t *testing.T) {

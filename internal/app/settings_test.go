@@ -251,6 +251,19 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	click("Collapse sidebar")
 	click("Start collapsed")
 	click("Terminal")
+	if !settings.HasText("Terminal scrollbars") || !settings.HasText("While scrolling") {
+		t.Fatalf("terminal scrollbar setting is missing: %v", settings.Texts())
+	}
+	for _, step := range []struct{ label, mode string }{
+		{"On hover", config.ScrollbarOnHover},
+		{"Always", config.ScrollbarAlways},
+		{"While scrolling", config.ScrollbarWhileScrolling},
+	} {
+		click(step.label)
+		if got := config.Prefs.Scrollbar(); got != step.mode {
+			t.Fatalf("scrollbar mode %q, want %q", got, step.mode)
+		}
+	}
 	a.systemFonts = []ui.FontFamily{{Name: "Example Mono", Monospaced: true}, {Name: "Example Sans"}}
 	settings.Frame()
 	click("Choose font family")

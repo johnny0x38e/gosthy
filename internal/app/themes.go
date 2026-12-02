@@ -79,6 +79,7 @@ func (a *App) windowColors(c *ui.Context) *theme.Colors {
 	}
 	k.TabBorder = fg.Alpha(0.11)
 	k.TabSep, k.TileRim = k.PanelBorder, k.CardBorderFocused
+	k.PaneDivider = fg.Alpha(0.04)
 	k.PanelSel = selection.Over(bg)
 	k.Busy = palette.Theme.Palette[2]
 	k.Attention = palette.Theme.Palette[3]

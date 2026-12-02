@@ -320,6 +320,35 @@ func TestCloseButtons(t *testing.T) {
 	if ps := tab.panes(); len(ps) != 1 || ps[0] == left {
 		t.Fatalf("%d panes after clicking the left pane's close button", len(ps))
 	}
+
+	// A single pane has no zoom or close-pane. The last tab's window owns
+	// its close button; a single pane with another tab offers Close Tab.
+	tt.Frame()
+	if _, found := tt.Find("Zoom"); found {
+		t.Error("a single pane still shows Zoom")
+	}
+	if _, found := tt.Find("Close Pane"); found {
+		t.Error("a single pane still shows Close Pane")
+	}
+	if _, found := tt.Find("Close Tab"); found {
+		t.Error("the last tab shows a tab close in its pane header")
+	}
+
+	a.newTab(os.TempDir())
+	tt.Frame()
+	a.selectTab(0)
+	tt.Frame()
+	closeTab, found := tt.Find("Close Tab")
+	if !found {
+		t.Fatalf("a single pane with another tab lost its close button; texts %q", tt.Texts())
+	}
+	tt.Press(closeTab.X+closeTab.W/2, closeTab.Y+closeTab.H/2)
+	tt.Frame()
+	tt.Release(closeTab.X+closeTab.W/2, closeTab.Y+closeTab.H/2)
+	tt.Frame()
+	if len(a.tabs) != 1 {
+		t.Fatalf("%d tabs after closing a single-pane tab", len(a.tabs))
+	}
 }
 
 // TestPaletteScrolls checks that the wheel scrolls a palette longer than

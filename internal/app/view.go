@@ -16,10 +16,22 @@ import (
 )
 
 const (
-	gap           = 8  // between panes, and around them, in comfortable style
+	gap           = 8  // around the panes, and between stacked ones, in comfortable style
+	columnGap     = 6  // between side-by-side panes, where no header breaks the gap
 	titleH        = 52 // title bar and bottom tab strip
 	windowsTitleH = 36
 	cardR         = 12 // the panes' corners in comfortable style
+
+	// Compact panes are flush and flat: a 1 DIP divider is their only
+	// edge, with no gap, rounding, border, or shadow, so a glass pane's
+	// tint and blur reach its edge unchanged. The divider takes the pointer
+	// in a wider band: compactSplitHit DIPs on each side of the header, and
+	// compactSplitRight DIPs into the right pane's padding in the body,
+	// where the left pane's scroll bar runs along the edge.
+	compactSplitGap   = 1
+	compactRadius     = 0
+	compactSplitHit   = 3
+	compactSplitRight = 5
 
 	// tightScrollbarThumbW and tightScrollbarTrackW are the terminal and
 	// session-list scrollbars, in DIPs: a 5 DIP thumb in a 5.4 DIP track,
@@ -28,15 +40,22 @@ const (
 	tightScrollbarThumbW  float32 = 5
 	tightScrollbarTrackW  float32 = 5.4
 	terminalExtraRightPad         = 2
-	headerH                       = 33 // pane headers away from the window edge
-	compactChromeH                = 39
-	trafficLightFrameH            = 16 // initial estimate, before AppKit lays out the buttons
-	trafficLightNudge     float32 = 0  // disc centering, measured from the rendered title row
-	trafficLightX                 = 16
-	chromeBtn                     = 24 // hover pill of sidebar, footer, and pane-header icons
-	chromeIcon                    = 15 // lucide glyph inside chromeBtn
-	paneHeaderGap                 = 7
-	activeFor                     = 1500 * time.Millisecond
+	terminalPadY                  = 4
+	// paneContentGap is the space between a pane header's buttons and the
+	// terminal grid, in DIPs. The grid's lift follows from it and the
+	// header's height, rather than being tuned per density.
+	paneContentGapComfortable         = 2
+	paneContentGapCompact             = 1.5
+	headerH                           = 33 // pane headers away from the window edge
+	compactChromeH                    = 39
+	trafficLightFrameH                = 16 // initial estimate, before AppKit lays out the buttons
+	trafficLightNudge         float32 = 0  // disc centering, measured from the rendered title row
+	trafficLightX                     = 16
+	chromeBtn                         = 24 // hover pill of sidebar, footer, and pane-header icons
+	chromeIcon                        = 15 // lucide glyph inside chromeBtn
+	paneHeaderGap                     = 7
+	activeFor                         = 1500 * time.Millisecond
+	scrollbarReveal                   = 1000 * time.Millisecond
 )
 
 // mainChromeH sets the window-relative centerline of the top row.
@@ -127,18 +146,34 @@ func (a *App) sidebarVisible() bool {
 
 func compactPanes() bool { return config.Prefs.Density() == config.PaneCompact }
 
-func splitGap() float32 {
-	if compactPanes() {
-		return 1
+// splitGap returns the divider's thickness: stacked panes keep the outer
+// inset, while side-by-side panes sit closer, as their gap has no header row
+// across it to read as space.
+func splitGap(stacked bool) float32 {
+	switch {
+	case compactPanes():
+		return compactSplitGap
+	case stacked:
+		return gap
+	default:
+		return columnGap
 	}
-	return gap
 }
 
 func paneRadius() float32 {
 	if compactPanes() {
-		return 0
+		return compactRadius
 	}
 	return cardR
+}
+
+// paneContentGap is the space between a pane header's buttons and the
+// terminal grid.
+func paneContentGap() float32 {
+	if compactPanes() {
+		return paneContentGapCompact
+	}
+	return paneContentGapComfortable
 }
 
 func paneInset() float32 {
@@ -425,7 +460,7 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead,
 	}
 	box.MinWidth(0).MinHeight(0).AlignItems(ui.Stretch)
 	bounds := box.Bounds()
-	g := splitGap()
+	g := splitGap(n.Vertical)
 	compact := compactPanes()
 	// The tree may change as its panes build, as a split: build the
 	// children it has now.
@@ -433,19 +468,50 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead,
 	box.Children(func() {
 		a.node(c, k, t, first, atTop, lead, rightmost && n.Vertical).
 			Grow(ratio).Basis(0).MinWidth(0).MinHeight(0)
-		div := ui.Box(c.Key("divider")).Role(ui.RoleSplitter).Label(locales.In(c.Locale()).Divider())
+		div := ui.Box(c.Key("divider"))
 		if n.Vertical {
-			div.Height(g).Cursor(ui.CursorResizeRow)
+			div.Height(g)
 		} else {
-			div.Width(g).Cursor(ui.CursorResizeColumn)
+			div.Width(g)
 		}
-		if paneOnlyGlass(c) {
-			div.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
-		}
+		hit := div
 		if compact {
-			div.Background(k.TabSep)
+			div.ZIndex(1).Background(k.PaneDivider)
+			header := paneChromeH(atTop)
+			if windowsTitleHeight(c) > 0 {
+				header = headerH
+			}
+			div.Children(func() {
+				hit = ui.Box(c.Key("divider-hit")).
+					Absolute().
+					Role(ui.RoleSplitter).
+					Label(locales.In(c.Locale()).Divider())
+				if n.Vertical {
+					hit.Left(0).Right(0).Top(-compactSplitHit).Bottom(-compactSplitHit).Cursor(ui.CursorResizeRow)
+					return
+				}
+				// A side-by-side split's left pane keeps its scroll bar on
+				// the edge, so the handle leans into the right pane's padding.
+				// Over the body it starts at the line; the header has no bar
+				// and takes both sides.
+				hit.Left(-compactSplitHit).Right(-compactSplitRight).Top(0).Bottom(0).
+					Cursor(ui.CursorResizeColumn).
+					HitTest(func(x, y float32, r ui.Rect) bool {
+						return y-r.Y < header || x-r.X >= compactSplitHit
+					})
+			})
+		} else {
+			div.Role(ui.RoleSplitter).Label(locales.In(c.Locale()).Divider())
+			if n.Vertical {
+				div.Cursor(ui.CursorResizeRow)
+			} else {
+				div.Cursor(ui.CursorResizeColumn)
+			}
+			if paneOnlyGlass(c) {
+				div.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
+			}
 		}
-		if dx, dy, ok := div.Dragged(); ok {
+		if dx, dy, ok := hit.Dragged(); ok {
 			total := bounds.W - g
 			d := dx
 			if n.Vertical {
@@ -456,7 +522,7 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead,
 				a.changed()
 			}
 		}
-		if div.DoubleClicked() {
+		if hit.DoubleClicked() {
 			n.Ratio = 0.5
 			a.changed()
 		}
@@ -516,6 +582,36 @@ func tightScrollbarTheme(c *ui.Context, thumb ui.Color) *ui.Theme {
 	return &t
 }
 
+// terminalScrollbarTheme is tightScrollbarTheme with the pane's visibility
+// mode: a scroll shows the bar for scrollbarReveal, and hover keeps the
+// view's own hover rule. Always keeps the visible colors too, but mygo's
+// terminal draws its bar only while hovered, so it still needs the pointer
+// over the pane until that can change upstream.
+func terminalScrollbarTheme(c *ui.Context, thumb ui.Color, p *Pane) *ui.Theme {
+	t := tightScrollbarTheme(c, thumb)
+	if config.Prefs.Scrollbar() != config.ScrollbarWhileScrolling {
+		return t
+	}
+	age := time.Since(p.scrollAt)
+	if p.scrollAt.IsZero() || age >= scrollbarReveal {
+		hideScrollbar(t)
+		return t
+	}
+	c.After(scrollbarReveal - age + time.Millisecond)
+	return t
+}
+
+// hideScrollbar clears a theme's thumb colors and shrinks its hit area, so
+// an invisible bar takes no clicks at the pane's edge. A color with no alpha
+// differs from the zero color, which Resolve would replace with the theme's.
+func hideScrollbar(t *ui.Theme) {
+	clear := ui.RGBA(255, 255, 255, 0)
+	s := t.ScrollbarStyle
+	s.Thumb, s.Hover, s.Active = clear, clear, clear
+	s.TrackWidth = 0.01
+	t.ScrollbarStyle = s
+}
+
 // paneCard draws a pane: a card with a header over its terminal.
 func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, lead, rightmost bool) ui.Element {
 	focused := t.Focus == p
@@ -527,7 +623,12 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 	radius := paneRadius()
 	card := ui.Column(c.Key(p.ID)).Radius(radius).Clip().MinWidth(0).MinHeight(0)
 	strength := glassStrength(c, config.Prefs.PaneGlass())
-	stylePaneCard(card, k, palette.Theme.Background, radius, strength, focused, palette.Dark() != c.Theme().Dark)
+	oppositeAppearance := palette.Dark() != c.Theme().Dark
+	if compact {
+		styleFlatPaneCard(card, palette.Theme.Background, strength, oppositeAppearance)
+	} else {
+		stylePaneCard(card, k, palette.Theme.Background, radius, strength, focused, oppositeAppearance)
+	}
 	hovered := card.Hovered()
 	card.Children(func() {
 		a.paneHeader(c, k, t, p, focused, hovered, atTop, lead, rightmost)
@@ -544,14 +645,26 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 				// Extend the terminal and its scrollbar into 3 DIP of the body's right padding.
 				rightMargin = -3
 			}
+			header := paneChromeH(atTop)
+			if windowsTitleHeight(c) > 0 {
+				header = headerH
+			}
+			lift := max((header-float32(chromeBtn))/2+terminalPadY-paneContentGap(), 0)
 			// MyGo pads both sides of the grid. Offset the extra left padding to keep column one in place.
-			ui.Themed(c, tightScrollbarTheme(c, palette.Theme.Foreground)).
+			ui.Themed(c, terminalScrollbarTheme(c, palette.Theme.Foreground, p)).
 				FillHeight().
 				AlignSelf(ui.Stretch).
 				Background(ui.Transparent).
-				Margin(0, rightMargin, 0, -terminalExtraRightPad).
+				Margin(-lift, rightMargin, 0, -terminalExtraRightPad).
 				Children(func() {
 					tv := terminal.View(c, p.term).Fill()
+					if lift > 0 {
+						// The lifted view's top padding lies in the header's
+						// button band; let those presses reach the buttons.
+						tv.HitTest(func(_, y float32, r ui.Rect) bool {
+							return y-r.Y >= terminalPadY
+						})
+					}
 					if a.focusReq == p && a.tab() == t {
 						tv.Focus()
 						a.focusReq = nil
@@ -605,23 +718,36 @@ func styleWindowBackground(c *ui.Context, win *mygo.Window, background ui.Color,
 	root.Background(tone)
 }
 
-func stylePaneCard(
-	card ui.Element, k *theme.Colors, tint ui.Color, radius, strength float32, focused, oppositeAppearance bool,
-) {
+// styleFlatPaneCard paints a compact pane's background without the edges of
+// a card: no border, rim, or shadow. Flush panes then read as one surface cut
+// by the splitter's line, and a glass pane keeps its tint and blur.
+func styleFlatPaneCard(card ui.Element, tint ui.Color, strength float32, oppositeAppearance bool) {
+	paintPaneSurface(card, tint, 0, strength, oppositeAppearance)
+}
+
+// paintPaneSurface fills a pane behind its header and terminal, with the
+// glass tone when the material is on and the palette color otherwise.
+func paintPaneSurface(card ui.Element, tint ui.Color, radius, strength float32, oppositeAppearance bool) {
 	color := ui.RGB(tint.R, tint.G, tint.B)
 	if strength == 0 {
 		card.Background(color)
-	} else {
-		// Native glass forces synchronous presents; restore it when MyGo fixes input latency.
-		toneOpacity := glassToneOpacity(strength)
-		// Keep the palette legible when the window uses the opposite appearance.
-		if oppositeAppearance {
-			toneOpacity = 1 - 0.3*strength
-		}
-		card.Draw(func(p *ui.Painter, r ui.Rect) {
-			paintGlassTone(p, r, color.Alpha(toneOpacity), radius, strength)
-		})
+		return
 	}
+	// Native glass forces synchronous presents; restore it when MyGo fixes input latency.
+	toneOpacity := glassToneOpacity(strength)
+	// Keep the palette legible when the window uses the opposite appearance.
+	if oppositeAppearance {
+		toneOpacity = 1 - 0.3*strength
+	}
+	card.Draw(func(p *ui.Painter, r ui.Rect) {
+		paintGlassTone(p, r, color.Alpha(toneOpacity), radius, strength)
+	})
+}
+
+func stylePaneCard(
+	card ui.Element, k *theme.Colors, tint ui.Color, radius, strength float32, focused, oppositeAppearance bool,
+) {
+	paintPaneSurface(card, tint, radius, strength, oppositeAppearance)
 	border, shadow := k.CardBorder, k.Shadow
 	if focused {
 		border, shadow = k.CardBorderFocused, k.ShadowFocused
@@ -856,22 +982,33 @@ func (a *App) paneHeader(
 				t.setFocus(p)
 				a.split(secondaryDown)
 			}
-			zoom, label := "maximize-2", messages.Zoom()
-			if t.Zoom == p {
-				zoom, label = "minimize-2", messages.Unzoom()
+			single, lastTab := len(t.panes()) == 1, len(a.tabs) == 1
+			if !single {
+				zoom, label := "maximize-2", messages.Zoom()
+				if t.Zoom == p {
+					zoom, label = "minimize-2", messages.Unzoom()
+				}
+				if chromeButton(c, k, zoom, label).Tooltip(tip(label, &cmdZoom)).Clicked() {
+					t.setFocus(p)
+					a.toggleZoom()
+				}
 			}
-			if chromeButton(c, k, zoom, label).Tooltip(tip(label, &cmdZoom)).Clicked() {
-				t.setFocus(p)
-				a.toggleZoom()
-			}
-			if chromeButton(
-				c,
-				k,
-				"x",
-				locales.In(c.Locale()).ClosePane(),
-			).Tooltip(tip(locales.In(c.Locale()).ClosePane(), &cmdClosePane)).
-				Clicked() {
-				a.later(c, func() { a.closePane(p) })
+			// Closing the only tab would close the window, so that action
+			// belongs to the window's own button. ⌘W still ends the session.
+			if !single || !lastTab {
+				closeLabel, closeCmd := messages.ClosePane(), &cmdClosePane
+				if single {
+					closeLabel, closeCmd = messages.CloseTab(), &cmdCloseTab
+				}
+				if chromeButton(c, k, "x", closeLabel).Tooltip(tip(closeLabel, closeCmd)).Clicked() {
+					a.later(c, func() {
+						if single {
+							a.closeTab(t)
+						} else {
+							a.closePane(p)
+						}
+					})
+				}
 			}
 		})
 		if showToggle && atTop && rightmost && position == config.TabBarRight {
