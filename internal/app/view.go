@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
@@ -83,6 +84,7 @@ func (a *App) view(c *ui.Context) {
 	if a.err != "" {
 		a.errorBanner(c, k)
 	}
+	a.updateToast(c, k)
 	a.shortcuts(c)
 	a.palette(c, k)
 	if a.saveDue && time.Since(a.lastSave) > time.Second {
@@ -110,7 +112,13 @@ func windowsTitleHeight(c *ui.Context) float32 {
 }
 
 func windowTitleRow(c *ui.Context, height float32) ui.Element {
-	return ui.Row(c).FillWidth().Height(height).Shrink(0).DragWindow().Role(ui.RoleBanner).Label("Title Bar")
+	return ui.Row(c).
+		FillWidth().
+		Height(height).
+		Shrink(0).
+		DragWindow().
+		Role(ui.RoleBanner).
+		Label(locales.In(c.Locale()).TitleBar())
 }
 
 func (a *App) sidebarVisible() bool {
@@ -225,7 +233,7 @@ func (a *App) splitLayout(c *ui.Context, k *theme.Colors) {
 func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 	inset := paneInset()
 	top, bottom, left := inset, inset, inset
-	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label("Terminal")
+	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label(locales.In(c.Locale()).Terminal())
 	if inset > 0 {
 		position := config.Prefs.TabBar()
 		if position == config.TabBarTop || windowsTitleHeight(c) > 0 {
@@ -301,7 +309,13 @@ func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 // chromeActions draws the buttons shared by the top and bottom tab bars.
 func (a *App) chromeActions(c *ui.Context, k *theme.Colors) {
 	ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-		if chromeButton(c, k, "plus", "New Session").Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
+		if chromeButton(
+			c,
+			k,
+			"plus",
+			locales.In(c.Locale()).NewSession(),
+		).Tooltip(tip(locales.In(c.Locale()).NewSession(), &cmdNewTab)).
+			Clicked() {
 			a.newTab(a.currentDir())
 		}
 		a.paletteButton(c, k)
@@ -370,15 +384,20 @@ func iconButton(c *ui.Context, k *theme.Colors, name, label string, size, iconSi
 }
 
 func (a *App) paletteButton(c *ui.Context, k *theme.Colors) {
-	if chromeButton(c, k, "command", "Command Palette").
-		Tooltip(tip("Command Palette", &cmdPalette)).
+	if chromeButton(c, k, "command", locales.In(c.Locale()).CommandPalette()).
+		Tooltip(tip(locales.In(c.Locale()).CommandPalette(), &cmdPalette)).
 		Clicked() {
 		a.openPalette()
 	}
 }
 
 func (a *App) settingsButton(c *ui.Context, k *theme.Colors) {
-	chromeButton(c, k, "settings", "Settings").Tooltip(tip("Settings", &cmdSettings)).
+	chromeButton(
+		c,
+		k,
+		"settings",
+		locales.In(c.Locale()).Settings(),
+	).Tooltip(tip(locales.In(c.Locale()).Settings(), &cmdSettings)).
 		OnClick(func() { a.run(&cmdSettings) })
 }
 
@@ -414,7 +433,7 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead,
 	box.Children(func() {
 		a.node(c, k, t, first, atTop, lead, rightmost && n.Vertical).
 			Grow(ratio).Basis(0).MinWidth(0).MinHeight(0)
-		div := ui.Box(c.Key("divider")).Role(ui.RoleSplitter).Label("Divider")
+		div := ui.Box(c.Key("divider")).Role(ui.RoleSplitter).Label(locales.In(c.Locale()).Divider())
 		if n.Vertical {
 			div.Height(g).Cursor(ui.CursorResizeRow)
 		} else {
@@ -801,7 +820,7 @@ func (a *App) paneHeader(
 		if dragChrome {
 			// Same handle as the row: a press on this strip must not fall
 			// through to the pane card's Pressed() click.
-			fill.DragWindow().Role(ui.RoleGroup).Label("Move Window")
+			fill.DragWindow().Role(ui.RoleGroup).Label(locales.In(c.Locale()).MoveWindow())
 		} else {
 			if fill.DoubleClicked() {
 				t.setFocus(p)
@@ -817,12 +836,13 @@ func (a *App) paneHeader(
 			if !show {
 				return
 			}
+			messages := locales.In(c.Locale())
 			primaryDown := config.Prefs.SplitIsDown()
-			primaryIcon, primary := "columns-2", "Split Right"
-			secondaryIcon, secondary, secondaryDown := "rows-2", "Split Down", true
+			primaryIcon, primary := "columns-2", messages.SplitRight()
+			secondaryIcon, secondary, secondaryDown := "rows-2", messages.SplitDown(), true
 			if primaryDown {
-				primaryIcon, primary = "rows-2", "Split Down"
-				secondaryIcon, secondary, secondaryDown = "columns-2", "Split Right", false
+				primaryIcon, primary = "rows-2", messages.SplitDown()
+				secondaryIcon, secondary, secondaryDown = "columns-2", messages.SplitRight(), false
 			}
 			if chromeButton(c, k, primaryIcon, primary).Tooltip(tip(primary, &cmdSplit)).Clicked() {
 				t.setFocus(p)
@@ -836,15 +856,21 @@ func (a *App) paneHeader(
 				t.setFocus(p)
 				a.split(secondaryDown)
 			}
-			zoom, label := "maximize-2", "Zoom"
+			zoom, label := "maximize-2", messages.Zoom()
 			if t.Zoom == p {
-				zoom, label = "minimize-2", "Unzoom"
+				zoom, label = "minimize-2", messages.Unzoom()
 			}
-			if chromeButton(c, k, zoom, "Zoom").Tooltip(tip(label, &cmdZoom)).Clicked() {
+			if chromeButton(c, k, zoom, label).Tooltip(tip(label, &cmdZoom)).Clicked() {
 				t.setFocus(p)
 				a.toggleZoom()
 			}
-			if chromeButton(c, k, "x", "Close Pane").Tooltip(tip("Close Pane", &cmdClosePane)).Clicked() {
+			if chromeButton(
+				c,
+				k,
+				"x",
+				locales.In(c.Locale()).ClosePane(),
+			).Tooltip(tip(locales.In(c.Locale()).ClosePane(), &cmdClosePane)).
+				Clicked() {
 				a.later(c, func() { a.closePane(p) })
 			}
 		})
@@ -886,7 +912,12 @@ func (a *App) activityBadge(c *ui.Context, k *theme.Colors, p *Pane) {
 	case statusRunning:
 		activityDot(c, k.Busy, 6)
 	case statusAttention:
-		ui.Box(c).Size(7, 7).Radius(4).Background(k.Attention).Margin(0, 0, 0, 2).Tooltip("Needs attention")
+		ui.Box(c).
+			Size(7, 7).
+			Radius(4).
+			Background(k.Attention).
+			Margin(0, 0, 0, 2).
+			Tooltip(locales.In(c.Locale()).NeedsAttention())
 	case statusIdle, statusQuiet:
 	}
 }
@@ -895,7 +926,7 @@ func (a *App) activityBadge(c *ui.Context, k *theme.Colors, p *Pane) {
 // halo. It does not animate, as drawing frames all along would cost more
 // than it tells.
 func activityDot(c *ui.Context, col ui.Color, size float32) {
-	e := ui.Box(c).Size(size+6, size+6).Margin(0, 0, 0, 1).Tooltip("Printing")
+	e := ui.Box(c).Size(size+6, size+6).Margin(0, 0, 0, 1).Tooltip(locales.In(c.Locale()).Printing())
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
 		halo := size/2 + 2.5
@@ -912,7 +943,7 @@ func (a *App) errorBanner(c *ui.Context, k *theme.Colors) {
 				Shadow(0, 8, 24, 0, k.ShadowFocused).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Size(8, 8).Radius(4).Background(ui.Hex("#ef4444"))
 				ui.Text(c, a.err).FontSize(12.5).TextColor(k.Text).MaxWidth(520)
-				if iconButton(c, k, "x", "Dismiss", 22, 14).Clicked() {
+				if iconButton(c, k, "x", locales.In(c.Locale()).Dismiss(), 22, 14).Clicked() {
 					a.err = ""
 				}
 			})

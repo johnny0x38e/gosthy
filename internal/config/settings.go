@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -63,6 +64,11 @@ type Settings struct {
 	SplitDirection string `json:"splitDirection,omitempty"`
 	// SplitEqualize equalizes every pane in the tab after a split.
 	SplitEqualize bool `json:"splitEqualize,omitempty"`
+
+	AutomaticUpdateChecks    bool      `json:"automaticUpdateChecks,omitzero"`
+	AutomaticUpdateDownloads bool      `json:"automaticUpdateDownloads,omitzero"`
+	UpdateCheckFrequency     string    `json:"updateCheckFrequency,omitempty"`
+	LastUpdateCheck          time.Time `json:"lastUpdateCheck,omitzero"`
 }
 
 const (
@@ -84,6 +90,10 @@ const (
 
 	SplitRight = "right"
 	SplitDown  = "down"
+
+	UpdateDaily   = "daily"
+	UpdateWeekly  = "weekly"
+	UpdateMonthly = "monthly"
 
 	MaterialClassic       = "classic"
 	MaterialGlass         = "glass"
@@ -111,6 +121,7 @@ func loadSettings() Settings {
 		}
 	}
 	settings.applyTypographyDefaults()
+	settings.UpdateCheckFrequency = settings.UpdateFrequency()
 	if settings.SidebarWidth != 0 && (settings.SidebarWidth < SidebarMinW || settings.SidebarWidth > SidebarMaxW) {
 		settings.SidebarWidth = SidebarDefaultW
 	}
@@ -130,6 +141,16 @@ func loadSettings() Settings {
 	}
 	settings.TermPalette = ""
 	return settings
+}
+
+// UpdateFrequency returns the saved interval or the default of daily.
+func (s Settings) UpdateFrequency() string {
+	switch s.UpdateCheckFrequency {
+	case UpdateWeekly, UpdateMonthly:
+		return s.UpdateCheckFrequency
+	default:
+		return UpdateDaily
+	}
 }
 
 // Save writes settings.json.

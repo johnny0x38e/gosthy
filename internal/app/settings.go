@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"strconv"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
@@ -101,12 +103,15 @@ func (a *App) editThemeFiles(edit func(*mygo.Window)) {
 }
 
 func (a *App) importTerminalTheme(source themeImportSource, dark bool) {
+	messages := locales.In(a.locale)
 	a.editThemeFiles(func(parent *mygo.Window) {
 		opts := source.dialogOptions()
+		opts.Title = messages.ImportThemeTitle(string(source))
+		opts.ButtonLabel = messages.Import()
 		opts.Parent = parent
 		paths, err := mygo.Dialog.Open(opts)
 		if err != nil {
-			mygo.Dialog.Error("Could not import the theme", err.Error())
+			mygo.Dialog.Error(messages.CouldNotImportTheTheme(), err.Error())
 			return
 		}
 		if len(paths) == 0 {
@@ -114,7 +119,7 @@ func (a *App) importTerminalTheme(source themeImportSource, dark bool) {
 		}
 		name, err := theme.ImportThemeFile(paths[0], dark)
 		if err != nil {
-			mygo.Dialog.Error("Could not import the theme", err.Error())
+			mygo.Dialog.Error(messages.CouldNotImportTheTheme(), err.Error())
 			return
 		}
 		imports := theme.ImportedPalettes()
@@ -127,20 +132,21 @@ func (a *App) importTerminalTheme(source themeImportSource, dark bool) {
 }
 
 func (a *App) confirmRemoveImportedTheme(name string) {
+	messages := locales.In(a.locale)
 	a.editThemeFiles(func(parent *mygo.Window) {
 		result, err := mygo.Dialog.Message(mygo.MessageOptions{
 			Parent:             parent,
 			Type:               mygo.MessageWarning,
-			Message:            fmt.Sprintf("Remove %q?", name),
-			Detail:             "Gosthy will remove its imported copy. Your original theme file is kept.",
-			Buttons:            []string{"Cancel", "Remove"},
+			Message:            messages.RemoveThemeConfirmation(strconv.Quote(name)),
+			Detail:             messages.RemoveThemeDetail(),
+			Buttons:            []string{messages.Cancel(), messages.Remove()},
 			DestructiveButtons: []int{1},
 		})
 		if err != nil || result.Button != 1 {
 			return
 		}
 		if err := theme.RemoveImportedTheme(name); err != nil {
-			mygo.Dialog.Error("Could not remove the theme", err.Error())
+			mygo.Dialog.Error(messages.CouldNotRemoveTheTheme(), err.Error())
 			return
 		}
 		imports := theme.ImportedPalettes()
@@ -251,7 +257,7 @@ func (a *App) openSettings() {
 	a.settingsMonoOnly = !config.Prefs.ShowAllTermFonts
 	a.importedPalettes = theme.ImportedPalettes()
 	opts := mygo.WindowOptions{
-		Title:           "Settings",
+		Title:           locales.In(a.locale).Settings(),
 		Width:           720,
 		Height:          680,
 		MinWidth:        640,
@@ -300,10 +306,16 @@ func (a *App) checkPreferenceMenu(id string) {
 	}
 }
 
-var settingsPages = [...]struct{ label, icon string }{
-	{"Interface", "layout-grid"},
-	{"Themes", "sparkles"},
-	{"Terminal", "terminal"},
+const settingsUpdatesPage = 3
+
+var settingsPages = [...]struct {
+	label func(locales.Messages) string
+	icon  string
+}{
+	{locales.Messages.Interface, "layout-grid"},
+	{locales.Messages.Themes, "sparkles"},
+	{locales.Messages.Terminal, "terminal"},
+	{locales.Messages.Updates, "rotate-ccw"},
 }
 
 // terminalScrollbackSizes are the scrollback lengths Settings offers, in
@@ -370,16 +382,21 @@ func (a *App) settingsView(c *ui.Context) {
 
 func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	nav := ui.Column(c.Key("settings-navigation")).Width(m.sidebarW).FillHeight().Shrink(0).
-		Role(ui.RoleNavigation).Label("Settings")
+		Role(ui.RoleNavigation).Label(locales.In(c.Locale()).Settings())
 	nav.Children(func() {
 		if windowsTitleHeight(c) == 0 {
-			ui.Row(c).Height(settingsChromeH(c)).DragWindow().Role(ui.RoleBanner).Label("Title Bar")
+			ui.Row(c).
+				Height(settingsChromeH(c)).
+				DragWindow().
+				Role(ui.RoleBanner).
+				Label(locales.In(c.Locale()).TitleBar())
 		}
 		ui.Column(c).FillWidth().Padding(m.topContentOffset, m.sidebarXPad, 0, m.sidebarXPad).
 			Gap(m.navGap).Children(func() {
 			for i, page := range settingsPages {
 				selected := a.settingsPage == i
-				button := ui.Button(c.Key(page.label), "").Label(page.label).FillWidth().Height(m.navH).
+				label := page.label(locales.In(c.Locale()))
+				button := ui.Button(c.Key(i), "").Label(label).FillWidth().Height(m.navH).
 					Padding(0, m.navPad).Gap(m.iconGap).Justify(ui.Start).BorderWidth(0).Radius(m.navRadius).
 					AccessSelected(selected).OnClick(func() { a.settingsPage = i })
 				switch {
@@ -396,7 +413,7 @@ func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics)
 						color = k.Text
 					}
 					ui.Icon(c, programs.Icon(page.icon)).Size(m.navIcon, m.navIcon).TextColor(color)
-					ui.Text(c, page.label).FontSize(m.navFont).FontWeight(500).TextColor(color)
+					ui.Text(c, label).FontSize(m.navFont).FontWeight(500).TextColor(color)
 				})
 			}
 		})
@@ -405,7 +422,7 @@ func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics)
 
 func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	sheet := ui.Column(c.Key("settings-sheet")).Fill().Clip().Radius(m.sheetRadius).
-		Role(ui.RoleMain).Label(settingsPages[a.settingsPage].label)
+		Role(ui.RoleMain).Label(settingsPages[a.settingsPage].label(locales.In(c.Locale())))
 	stylePaneCard(sheet, k, k.Panel, m.sheetRadius, glassStrength(c, config.Prefs.Glass()), c.WindowActive(), false)
 	sheet.Children(func() {
 		a.settingsHeader(c, k, m)
@@ -422,6 +439,8 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 						a.themesSettings(c, k, m)
 					case 2:
 						a.typographySettings(c, k, m)
+					case settingsUpdatesPage:
+						a.updateSettings(c, k, m)
 					}
 				})
 		})
@@ -433,87 +452,140 @@ func settingsChromeH(c *ui.Context) float32 { return max(titleH, c.TitleBar().Bo
 
 func (a *App) settingsHeader(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	row := ui.Row(c.Key("settings-header")).Height(settingsChromeH(c)-2*m.outer).Padding(0, 10, 0, m.contentX).
-		Gap(12).AlignItems(ui.Center).Role(ui.RoleBanner).Label("Settings")
+		Gap(12).AlignItems(ui.Center).Role(ui.RoleBanner).Label(locales.In(c.Locale()).Settings())
 	if windowsTitleHeight(c) == 0 {
 		row.DragWindow()
 	}
 	row.Children(func() {
-		ui.Text(c, settingsPages[a.settingsPage].label).FontSize(m.titleSize).FontWeight(600).TextColor(k.Text).
-			Margin(2*m.topContentOffset, 0, 0, 0).Role(ui.RoleHeading).Level(1)
+		ui.Text(c, settingsPages[a.settingsPage].label(locales.In(c.Locale()))).
+			FontSize(m.titleSize).
+			FontWeight(600).
+			TextColor(k.Text).
+			Margin(2*m.topContentOffset, 0, 0, 0).
+			Role(ui.RoleHeading).
+			Level(1)
 	})
 }
 
 func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
 	glassMode := config.Prefs.Glass() || config.Prefs.PaneGlass()
-	settingsSection(c, k, m, "Appearance", "appearance", func() {
-		settingsRow(c, k, m, "Mode", false, func() {
-			settingsChoice(c, k, m, "Appearance", config.Prefs.Appearance, a.setAppearance,
-				settingOption{"System", ""}, settingOption{"Light", "light"}, settingOption{"Dark", "dark"})
+	settingsSection(c, k, m, messages.Appearance(), "appearance", func() {
+		settingsRow(c, k, m, "mode", messages.Mode(), false, func() {
+			settingsChoice(
+				c,
+				k,
+				m,
+				messages.Appearance(),
+				config.Prefs.Appearance,
+				a.setAppearance,
+				settingOption{
+					messages.System(),
+					"",
+				},
+				settingOption{messages.Light(), "light"},
+				settingOption{messages.Dark(), "dark"},
+			)
 		})
-		settingsRow(c, k, m, "Window material", false, func() {
-			settingsChoice(c, k, m, "Window material", config.NormalizeMaterial(config.Prefs.Material), a.setMaterial,
-				settingOption{"Classic", config.MaterialClassic}, settingOption{"Glass", config.MaterialGlass})
+		settingsRow(c, k, m, "window-material", messages.WindowMaterial(), false, func() {
+			settingsChoice(
+				c,
+				k,
+				m,
+				messages.WindowMaterial(),
+				config.NormalizeMaterial(config.Prefs.Material),
+				a.setMaterial,
+				settingOption{
+					messages.Classic(),
+					config.MaterialClassic,
+				},
+				settingOption{messages.Glass(), config.MaterialGlass},
+			)
 		})
-		settingsRow(c, k, m, "Pane material", !glassMode, func() {
-			settingsChoice(c, k, m, "Pane material", config.Prefs.PaneMaterial, a.setPaneMaterial,
-				settingOption{"Match Window", ""}, settingOption{"Classic", config.MaterialClassic},
-				settingOption{"Glass", config.MaterialGlass})
+		settingsRow(c, k, m, "pane-material", messages.PaneMaterial(), !glassMode, func() {
+			settingsChoice(c, k, m, messages.PaneMaterial(), config.Prefs.PaneMaterial, a.setPaneMaterial,
+				settingOption{messages.MatchWindow(), ""}, settingOption{messages.Classic(), config.MaterialClassic},
+				settingOption{messages.Glass(), config.MaterialGlass})
 		})
 		if glassMode {
-			settingsRow(c, k, m, "Glass intensity", true, func() {
+			settingsRow(c, k, m, "glass-intensity", messages.GlassIntensity(), true, func() {
 				ui.Row(c).Gap(m.rowGap).AlignItems(ui.Center).Children(func() {
 					ui.Slider(c.Key("glass-intensity"), &config.Prefs.GlassIntensity, 0, 100).
-						Step(1).Width(132).Label("Liquid Glass intensity").OnChange(a.savePreferences)
+						Step(1).Width(132).Label(messages.LiquidGlassIntensity()).OnChange(a.savePreferences)
 					ui.Textf(c, "%.0f%%", config.Prefs.GlassIntensity).
 						Width(38).TextAlign(ui.End).FontSize(m.controlFont).TextColor(k.TextMuted)
 				})
 			})
 		}
 	})
-	settingsSection(c, k, m, "Layout", "layout", func() {
-		settingsRow(c, k, m, "Tab bar position", false, func() {
-			settingsChoice(c, k, m, "Tab bar position", config.Prefs.TabBar(), a.setTabBar,
-				settingOption{"Top", config.TabBarTop}, settingOption{"Left", config.TabBarLeft},
-				settingOption{"Right", config.TabBarRight}, settingOption{"Bottom", config.TabBarBottom})
+	settingsSection(c, k, m, messages.Layout(), "layout", func() {
+		settingsRow(c, k, m, "tab-bar-position", messages.TabBarPosition(), false, func() {
+			settingsChoice(
+				c,
+				k,
+				m,
+				messages.TabBarPosition(),
+				config.Prefs.TabBar(),
+				a.setTabBar,
+				settingOption{messages.Top(), config.TabBarTop},
+				settingOption{messages.Left(), config.TabBarLeft},
+				settingOption{
+					messages.Right(),
+					config.TabBarRight,
+				},
+				settingOption{messages.Bottom(), config.TabBarBottom},
+			)
 		})
-		settingsRow(c, k, m, "Pane style", false, func() {
-			settingsChoice(c, k, m, "Pane style", config.Prefs.Density(), a.setPaneStyle,
-				settingOption{"Comfortable", config.PaneComfortable}, settingOption{"Compact", config.PaneCompact})
+		settingsRow(c, k, m, "pane-style", messages.PaneStyle(), false, func() {
+			settingsChoice(
+				c,
+				k,
+				m,
+				messages.PaneStyle(),
+				config.Prefs.Density(),
+				a.setPaneStyle,
+				settingOption{
+					messages.Comfortable(),
+					config.PaneComfortable,
+				},
+				settingOption{messages.Compact(), config.PaneCompact},
+			)
 		})
-		settingsRow(c, k, m, "Default split direction", false, func() {
-			settingsChoice(c, k, m, "Default split direction", config.Prefs.SplitDir(), a.setSplitDirection,
-				settingOption{"Right", config.SplitRight}, settingOption{"Down", config.SplitDown})
+		settingsRow(c, k, m, "default-split-direction", messages.DefaultSplitDirection(), false, func() {
+			settingsChoice(c, k, m, messages.DefaultSplitDirection(), config.Prefs.SplitDir(), a.setSplitDirection,
+				settingOption{messages.Right(), config.SplitRight}, settingOption{messages.Down(), config.SplitDown})
 		})
-		settingsRow(c, k, m, "Equalize on split", true, func() {
+		settingsRow(c, k, m, "equalize-on-split", messages.EqualizeOnSplit(), true, func() {
 			ui.Switch(c.Key("equalize-split"), &config.Prefs.SplitEqualize).
-				Label("Equalize on split").OnChange(a.savePreferences)
+				Label(messages.EqualizeOnSplit()).OnChange(a.savePreferences)
 		}, func() {
 			config.Prefs.SplitEqualize = !config.Prefs.SplitEqualize
 			a.savePreferences()
 		})
 	})
 	if config.Prefs.VerticalTabs() {
-		settingsSection(c, k, m, "Window", "window", func() {
-			settingsRow(c, k, m, "Collapse sidebar", false, func() {
+		settingsSection(c, k, m, messages.Window(), "window", func() {
+			settingsRow(c, k, m, "collapse-sidebar", messages.CollapseSidebar(), false, func() {
 				ui.Switch(c.Key("collapsed"), &config.Prefs.SidebarCollapsed).
-					Label("Collapse sidebar").OnChange(a.savePreferences)
+					Label(messages.CollapseSidebar()).OnChange(a.savePreferences)
 			}, func() {
 				config.Prefs.SidebarCollapsed = !config.Prefs.SidebarCollapsed
 				a.savePreferences()
 			})
 			if !config.Prefs.SidebarCollapsed {
 				width := sidebarWidth()
-				settingsRow(c, k, m, "Sidebar width", false, func() {
-					settingsNumber(c, k, m, "sidebar width", fmt.Sprintf("%.0f px", width),
+				settingsRow(c, k, m, "sidebar-width", messages.SidebarWidth(), false, func() {
+					settingsNumber(c, k, m, messages.SidebarWidthName(), fmt.Sprintf("%.0f px", width),
 						width > config.SidebarMinW, width < config.SidebarMaxW, func(delta float32) {
 							a.setSidebarWidth(width + 8*delta)
 							a.savePreferences()
 						})
 				})
 			}
-			settingsRow(c, k, m, "Start collapsed", true, func() {
+			settingsRow(c, k, m, "start-collapsed", messages.StartCollapsed(), true, func() {
 				ui.Switch(c.Key("start-collapsed"), &config.Prefs.SidebarDefaultCollapsed).
-					Label("Start collapsed").Tooltip("New main windows start with the sidebar collapsed").
+					Label(messages.StartCollapsed()).
+					Tooltip(messages.StartCollapsedTooltip()).
 					OnChange(a.savePreferences)
 			}, func() {
 				config.Prefs.SidebarDefaultCollapsed = !config.Prefs.SidebarDefaultCollapsed
@@ -521,15 +593,24 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			})
 		})
 	}
+	settingsSection(c, k, m, messages.Language(), "language", func() {
+		settingsRow(c, k, m, "language", messages.Language(), true, func() {
+			settingsChoice(c, k, m, messages.Language(), a.chosenLocale, func(locale string) {
+				a.chosenLocale = locale
+				mygo.App.SetLocale(locale)
+			}, settingOption{messages.System(), ""}, settingOption{messages.English(), "en"}, settingOption{messages.SimplifiedChinese(), "zh-Hans"})
+		})
+	})
 }
 
 func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
 	if a.settingsFont == "" {
 		a.settingsFont = theme.NormalizeTermFamily(config.Prefs.TermFontFamily)
 		a.settingsMonoOnly = !config.Prefs.ShowAllTermFonts
 	}
-	settingsSection(c, k, m, "Typography", "typography", func() {
-		settingsRow(c, k, m, "Font family", false, func() {
+	settingsSection(c, k, m, messages.Typography(), "typography", func() {
+		settingsRow(c, k, m, "font-family", messages.FontFamily(), false, func() {
 			fonts := []string{theme.TermFamilyJetBrains, theme.TermFamilySystem}
 			for _, font := range a.systemFonts {
 				if font.Name != theme.TermFamilyJetBrains && (!a.settingsMonoOnly || font.Monospaced) {
@@ -538,59 +619,67 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 			}
 			combo := ui.Combobox(c.Key("terminal-font"), &a.settingsFont, fonts)
 			styleSettingsCombobox(c, k, m, combo).Width(220).
-				Label("Choose font family").OnChange(func() { a.setTermFontFamily(a.settingsFont) })
+				Label(messages.ChooseFontFamily()).OnChange(func() { a.setTermFontFamily(a.settingsFont) })
 		})
-		settingsRow(c, k, m, "Show only monospaced fonts", false, func() {
+		settingsRow(c, k, m, "show-only-monospaced-fonts", messages.ShowOnlyMonospacedFonts(), false, func() {
 			settingsCheckbox(c.Key("monospaced-fonts"), k, &a.settingsMonoOnly).
-				Label("Show only monospaced fonts").OnChange(a.saveFontFilter)
+				Label(messages.ShowOnlyMonospacedFonts()).OnChange(a.saveFontFilter)
 		}, func() {
 			a.settingsMonoOnly = !a.settingsMonoOnly
 			a.saveFontFilter()
 		})
-		settingsRow(c, k, m, "Font size", false, func() {
+		settingsRow(c, k, m, "font-size", messages.FontSize(), false, func() {
 			size := theme.TermFont.Size
-			settingsNumber(c, k, m, "font size", fmt.Sprintf("%g pt", size),
+			settingsNumber(c, k, m, messages.FontSizeName(), fmt.Sprintf("%g pt", size),
 				size > 8, size < 32, func(delta float32) {
 					a.setFontSize(size + delta)
 				})
 		})
-		settingsRow(c, k, m, "Line height", false, func() {
+		settingsRow(c, k, m, "line-height", messages.LineHeight(), false, func() {
 			height := theme.TermFont.LineHeight
-			settingsNumber(c, k, m, "line height", fmt.Sprintf("%.2f×", height),
+			settingsNumber(c, k, m, messages.LineHeightName(), fmt.Sprintf("%.2f×", height),
 				height > 0.75, height < 2, func(delta float32) {
 					next := float32(math.Round(float64(height+0.05*delta)*100) / 100)
 					a.setLineHeight(next)
 				})
 		})
-		settingsRow(c, k, m, "Cursor", false, func() {
-			settingsChoice(c, k, m, "Cursor", theme.NormalizeTermCursor(config.Prefs.TermCursor), a.setTermCursor,
-				settingOption{"Block", theme.TermCursorBlock},
-				settingOption{"Bar", theme.TermCursorBar},
-				settingOption{"Underline", theme.TermCursorUnderline})
+		settingsRow(c, k, m, "cursor", messages.Cursor(), false, func() {
+			settingsChoice(
+				c,
+				k,
+				m,
+				messages.Cursor(),
+				theme.NormalizeTermCursor(config.Prefs.TermCursor),
+				a.setTermCursor,
+				settingOption{messages.Block(), theme.TermCursorBlock},
+				settingOption{messages.Bar(), theme.TermCursorBar},
+				settingOption{messages.Underline(), theme.TermCursorUnderline},
+			)
 		})
-		settingsRow(c, k, m, "Scrollback", true, func() {
+		settingsRow(c, k, m, "scrollback", messages.Scrollback(), true, func() {
 			a.scrollbackSelect(c, k, m)
 		})
 	})
 	a.terminalPreview(c, k, m)
-	settingsSection(c, k, m, "Session", "session", func() {
-		settingsRow(c, k, m, "Shell", false, func() {
+	settingsSection(c, k, m, messages.Session(), "session", func() {
+		settingsRow(c, k, m, "shell", messages.Shell(), false, func() {
 			input := settingsTextInput(c.Key("terminal-shell"), k, m, &config.Prefs.TermShell).
-				Placeholder("Login shell").Label("Default shell")
+				Placeholder(messages.LoginShell()).Label(messages.DefaultShell())
 			if input.Changed() {
 				a.savePreferences()
 			}
 		})
-		settingsRow(c, k, m, "Working directory", true, func() {
+		settingsRow(c, k, m, "working-directory", messages.WorkingDirectory(), true, func() {
 			input := settingsTextInput(c.Key("terminal-dir"), k, m, &config.Prefs.TermDir).
-				Placeholder("Home").Label("Working directory")
+				Placeholder(messages.Home()).Label(messages.WorkingDirectory())
 			if input.Changed() {
 				a.savePreferences()
 			}
 		})
 	})
-	ui.Text(c, "Scrollback and shell apply to new sessions. New tabs and splits inherit the focused pane’s directory.").
-		FontSize(m.noteFont).TextColor(k.TextFaint)
+	ui.Text(c, messages.TerminalSessionDescription()).
+		FontSize(m.noteFont).
+		TextColor(k.TextFaint)
 }
 
 func (a *App) saveFontFilter() {
@@ -603,10 +692,18 @@ func (a *App) terminalPreview(c *ui.Context, k *theme.Colors, m settingsMetrics)
 	font := theme.TermFont
 	font.Family = theme.TermFamily(config.Prefs.TermFontFamily)
 	ui.Column(c.Key("preview")).FillWidth().Gap(m.sectionGap).Children(func() {
-		ui.Text(c, "Preview").FontSize(m.sectionFont).FontWeight(600).TextColor(k.TextMuted)
-		ui.Column(c.Key("terminal-preview")).Label("Terminal preview").FillWidth().Padding(m.previewPad).
-			Radius(m.groupRadius).Border(1, k.PanelBorder).Background(background).
-			Font(font.Family).FontSize(font.Size).LineHeight(font.LineHeight).TextColor(foreground).
+		ui.Text(c, locales.In(c.Locale()).Preview()).FontSize(m.sectionFont).FontWeight(600).TextColor(k.TextMuted)
+		ui.Column(c.Key("terminal-preview")).
+			Label(locales.In(c.Locale()).TerminalPreview()).
+			FillWidth().
+			Padding(m.previewPad).
+			Radius(m.groupRadius).
+			Border(1, k.PanelBorder).
+			Background(background).
+			Font(font.Family).
+			FontSize(font.Size).
+			LineHeight(font.LineHeight).
+			TextColor(foreground).
 			Children(func() {
 				ui.Text(c, "$ go test ./...")
 				ui.Text(c, "ok  gosthy/internal/app")
@@ -620,7 +717,9 @@ func (a *App) terminalPreview(c *ui.Context, k *theme.Colors, m settingsMetrics)
 
 func settingsSection(c *ui.Context, k *theme.Colors, m settingsMetrics, title, key string, rows func()) {
 	ui.Column(c.Key(key)).FillWidth().Gap(m.sectionGap).Children(func() {
-		ui.Text(c, title).FontSize(m.sectionFont).FontWeight(500).TextColor(k.TextMuted)
+		if title != "" {
+			ui.Text(c, title).FontSize(m.sectionFont).FontWeight(500).TextColor(k.TextMuted)
+		}
 		ui.Column(c).FillWidth().Clip().Radius(m.groupRadius).Background(k.Hover.Alpha(0.72)).Children(rows)
 	})
 }
@@ -631,12 +730,12 @@ func settingsRow(
 	c *ui.Context,
 	k *theme.Colors,
 	m settingsMetrics,
-	label string,
+	key, label string,
 	last bool,
 	control func(),
 	clickLabel ...func(),
 ) {
-	ui.Row(c.Key(label)).FillWidth().Height(m.rowH).Padding(0, m.rowPad).Gap(m.rowGap).
+	ui.Row(c.Key(key)).FillWidth().Height(m.rowH).Padding(0, m.rowPad).Gap(m.rowGap).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 		text := ui.Text(c, label).FontSize(m.rowFont).TextColor(k.Text)
 		if len(clickLabel) > 0 && clickLabel[0] != nil {
@@ -672,7 +771,7 @@ func settingsChoice(
 				}
 			}
 			active := option.value == selected
-			button := ui.Button(c.Key(option.label), "").Label(option.label).Height(m.segmentH).
+			button := ui.Button(c.Key(option.value), "").Label(option.label).Height(m.segmentH).
 				Padding(0, m.segmentPad).Radius(m.segmentH / 2).BorderWidth(0).Justify(ui.Center).
 				AccessSelected(active).OnClick(func() { set(option.value) })
 			switch {
@@ -700,17 +799,22 @@ func (a *App) scrollbackSelect(c *ui.Context, k *theme.Colors, m settingsMetrics
 	selected := config.Prefs.ScrollbackMB()
 	labeledValue := fmt.Sprintf("%d MB", selected)
 	sel := ui.SelectBase(c.Key("terminal-scrollback"), &config.Prefs.TermScrollbackMB)
-	sel.Trigger.Label("Scrollback").Value(labeledValue).Height(m.controlH).Gap(10).AlignItems(ui.Center).
-		OnChange(a.savePreferences).Children(func() {
-		ui.Text(c, labeledValue).FontSize(m.controlFont).TextColor(k.Text)
-		badge := ui.Box(c).Size(20, 20).Radius(m.controlRadius).Background(k.Hover).Center()
-		if sel.Trigger.Hovered() {
-			badge.Background(k.Pressed)
-		}
-		badge.Children(func() {
-			ui.Icon(c, programs.Icon("chevron-down")).Size(13, 13).TextColor(k.Text)
+	sel.Trigger.Label(locales.In(c.Locale()).Scrollback()).
+		Value(labeledValue).
+		Height(m.controlH).
+		Gap(10).
+		AlignItems(ui.Center).
+		OnChange(a.savePreferences).
+		Children(func() {
+			ui.Text(c, labeledValue).FontSize(m.controlFont).TextColor(k.Text)
+			badge := ui.Box(c).Size(20, 20).Radius(m.controlRadius).Background(k.Hover).Center()
+			if sel.Trigger.Hovered() {
+				badge.Background(k.Pressed)
+			}
+			badge.Children(func() {
+				ui.Icon(c, programs.Icon("chevron-down")).Size(13, 13).TextColor(k.Text)
+			})
 		})
-	})
 	sel.Popup(func(panel ui.Element) {
 		panel.MinWidth(104).Padding(4).Radius(9).Background(k.Panel).Border(1, k.PanelBorder).
 			Shadow(0, 6, 20, 0, k.Shadow)
@@ -777,17 +881,25 @@ func settingsNumber(
 	ui.Row(c).Height(m.controlH).Gap(10).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, value).Width(m.valueW).TextAlign(ui.End).FontSize(m.controlFont).TextColor(k.Text)
 		ui.Column(c).Width(m.stepW).Height(m.controlH).Radius(m.controlRadius).Background(k.Hover).Children(func() {
+			messages := locales.In(c.Locale())
 			for _, action := range []struct {
 				label        string
 				delta, angle float32
 				enabled      bool
 			}{
-				{"Increase", 1, 180, canIncrease},
-				{"Decrease", -1, 0, canDecrease},
+				{messages.Increase(label), 1, 180, canIncrease},
+				{messages.Decrease(label), -1, 0, canDecrease},
 			} {
-				button := ui.ButtonBase(c.Key(action.label)).Role(ui.RoleButton).Label(action.label + " " + label).
-					FillWidth().Height(m.controlH / 2).Center().Radius(5).FocusRingOffset(-1).
-					Disabled(!action.enabled).OnClick(func() { step(action.delta) })
+				button := ui.ButtonBase(c.Key(action.delta)).
+					Role(ui.RoleButton).
+					Label(action.label).
+					FillWidth().
+					Height(m.controlH / 2).
+					Center().
+					Radius(5).
+					FocusRingOffset(-1).
+					Disabled(!action.enabled).
+					OnClick(func() { step(action.delta) })
 				color := k.Text
 				switch {
 				case !action.enabled:

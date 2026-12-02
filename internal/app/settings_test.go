@@ -18,6 +18,22 @@ import (
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
+func TestSettingsLanguageRendering(t *testing.T) {
+	a := &App{}
+	view := ui.NewTester(a.settingsView, 720, 900)
+	if !view.HasText("Appearance") || !view.HasText("Language") {
+		t.Fatalf("English settings missing labels: %v", view.Texts())
+	}
+	view.SetLocale("zh-Hans")
+	if !view.HasText("外观") || !view.HasText("语言") || !view.HasText("简体中文") {
+		t.Fatalf("Chinese settings missing labels: %v", view.Texts())
+	}
+	view.SetLocale("en")
+	if !view.HasText("Appearance") || !view.HasText("Language") {
+		t.Fatalf("settings did not return to English: %v", view.Texts())
+	}
+}
+
 func TestSetTermPalette(t *testing.T) {
 	a, _ := newTestApp(t)
 	a.setTermPalette(false, theme.TermPaletteDark)

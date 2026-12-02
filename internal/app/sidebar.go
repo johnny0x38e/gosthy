@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
@@ -230,7 +231,7 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 		padBottom = 2
 	}
 	h := col.Bounds().H
-	col.Role(ui.RoleNavigation).Label("Sessions").Children(func() {
+	col.Role(ui.RoleNavigation).Label(locales.In(c.Locale()).Sessions()).Children(func() {
 		var headerHeight float32
 		if windowsTitleHeight(c) == 0 {
 			headerHeight = mainChromeH()
@@ -270,7 +271,7 @@ func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, w float32) {
 		Absolute().Top(0).Bottom(0).
 		Cursor(ui.CursorResizeColumn).
 		Role(ui.RoleSplitter).
-		Label("Sidebar Width")
+		Label(locales.In(c.Locale()).SidebarResizer())
 	right := config.Prefs.TabBar() == config.TabBarRight
 	if right {
 		div.Right(w - gap/2).Width(gap + paneInset())
@@ -306,8 +307,8 @@ func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, w float32) {
 }
 
 func (a *App) sidebarToggle(c *ui.Context, k *theme.Colors) ui.Element {
-	button := chromeButton(c, k, "panel-left", "Toggle Sidebar").
-		Tooltip(tip("Toggle Sidebar", &cmdToggleSidebar))
+	button := chromeButton(c, k, "panel-left", locales.In(c.Locale()).ToggleSidebar()).
+		Tooltip(tip(locales.In(c.Locale()).ToggleSidebar(), &cmdToggleSidebar))
 	if button.Clicked() {
 		a.toggleSidebar()
 	}
@@ -338,7 +339,13 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 }
 
 func (a *App) sidebarActions(c *ui.Context, k *theme.Colors) {
-	if chromeButton(c, k, "plus", "New Session").Tooltip(tip("New Session", &cmdNewTab)).Clicked() {
+	if chromeButton(
+		c,
+		k,
+		"plus",
+		locales.In(c.Locale()).NewSession(),
+	).Tooltip(tip(locales.In(c.Locale()).NewSession(), &cmdNewTab)).
+		Clicked() {
 		a.newTab(a.currentDir())
 	}
 	a.sidebarToggle(c, k)
@@ -404,9 +411,9 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 		row.ContextMenu(func(m *ui.Menu) { a.sessionMenu(m, t) })
 		row.Children(func() {
 			if len(t.panes()) > 1 {
-				ch, label := "chevron-right", "Expand Panes"
+				ch, label := "chevron-right", locales.In(c.Locale()).ExpandPanes()
 				if expanded {
-					ch, label = "chevron-down", "Collapse Panes"
+					ch, label = "chevron-down", locales.In(c.Locale()).CollapsePanes()
 				}
 				if iconButton(c, k, ch, label, 18, 12).Clicked() {
 					a.toggleSessionFold(t)
@@ -436,14 +443,14 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 				ui.Box(c).Size(7, 7).Radius(4).Background(k.Attention)
 			}
 			if hovered && a.renaming != t {
-				if iconButton(c, k, "pencil", "Rename Session", 20, 12).
-					Tooltip(tip("Rename Session", &cmdRenameTab)).
+				if iconButton(c, k, "pencil", locales.In(c.Locale()).RenameSession(), 20, 12).
+					Tooltip(tip(locales.In(c.Locale()).RenameSession(), &cmdRenameTab)).
 					Clicked() {
 					a.startRenameTab(t)
 				}
 				if len(a.tabs) > 1 {
-					if iconButton(c, k, "x", "Close Session", 20, 12).
-						Tooltip(tip("Close Session", &cmdCloseTab)).
+					if iconButton(c, k, "x", locales.In(c.Locale()).CloseSession(), 20, 12).
+						Tooltip(tip(locales.In(c.Locale()).CloseSession(), &cmdCloseTab)).
 						Clicked() {
 						a.later(c, func() { a.closeTab(t) })
 					}
@@ -502,10 +509,10 @@ func (a *App) sidebarPane(c *ui.Context, k *theme.Colors, t *Tab, ti int, b pane
 }
 
 func (a *App) sessionMenu(m *ui.Menu, t *Tab) {
-	if m.Item("Rename Session…").Chosen() {
+	if m.Item(locales.In(a.locale).RenameSessionEllipsis()).Chosen() {
 		a.startRenameTab(t)
 	}
-	if t.Name != "" && m.Item("Reset Name").Chosen() {
+	if t.Name != "" && m.Item(locales.In(a.locale).ResetName()).Chosen() {
 		t.Name = ""
 		a.changed()
 	}
@@ -514,13 +521,13 @@ func (a *App) sessionMenu(m *ui.Menu, t *Tab) {
 	if runtime.GOOS != "darwin" {
 		mods, key = cmdNewTab.Other.Mods, cmdNewTab.Other.Key
 	}
-	if m.Item("New Session").Shortcut(mods, key).Chosen() {
+	if m.Item(locales.In(a.locale).NewSession()).Shortcut(mods, key).Chosen() {
 		a.newTab(a.currentDir())
 	}
-	if m.Item("Close Session").Chosen() {
+	if m.Item(locales.In(a.locale).CloseSession()).Chosen() {
 		a.laterService(func() { a.closeTab(t) })
 	}
-	if m.Item("Close Other Sessions").Disabled(len(a.tabs) < 2).Chosen() {
+	if m.Item(locales.In(a.locale).CloseOtherSessions()).Disabled(len(a.tabs) < 2).Chosen() {
 		a.laterService(func() {
 			for _, o := range slices.Clone(a.tabs) {
 				if o != t {

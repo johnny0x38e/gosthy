@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+
+	"github.com/johnny0x38e/gosthy/internal/locales"
 )
 
 // debugHook lets a script drive the app while GOSTHY_DEBUG names a
@@ -86,8 +88,9 @@ func (a *App) debug(dir, line string) {
 		fmtSscan(arg, &w, &h)
 		win.SetSize(w, h)
 	default:
+		messages := locales.In("en")
 		for _, cmd := range commands {
-			if strings.EqualFold(strings.ReplaceAll(cmd.Title, " ", "-"), verb) {
+			if strings.EqualFold(strings.ReplaceAll(cmd.Title(messages), " ", "-"), verb) {
 				a.run(cmd)
 			}
 		}

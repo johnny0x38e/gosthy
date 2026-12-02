@@ -9,11 +9,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
-func (a *App) hostInfo() (name, glyph string) {
+func (a *App) hostInfo(messages locales.Messages) (name, glyph string) {
 	h := a.hello.Host
 	name = h.Name
 	model := h.Model
@@ -22,7 +23,7 @@ func (a *App) hostInfo() (name, glyph string) {
 		ignore(err)
 		name = strings.TrimSuffix(n, ".local")
 		if name == "" {
-			name = thisMachine()
+			name = thisMachine(messages)
 		}
 	}
 	glyph = "mac-studio"
@@ -38,14 +39,16 @@ func (a *App) hostInfo() (name, glyph string) {
 }
 
 func (a *App) hostButton(c *ui.Context, k *theme.Colors, above bool) {
-	name, glyph := a.hostInfo()
-	b := chromeButton(c, k, glyph, "Host "+name).Tooltip("Session server")
+	messages := locales.In(c.Locale())
+	name, glyph := a.hostInfo(messages)
+	b := chromeButton(c, k, glyph, messages.HostName(name)).Tooltip(messages.SessionServer())
 	a.hostPopover(c, k, b, name, glyph, above)
 }
 
 func (a *App) sidebarHostButton(c *ui.Context, k *theme.Colors) {
-	name, glyph := a.hostInfo()
-	b := ui.ButtonBase(c.Key("sidebar-host")).Label("Host "+name).Tooltip("Session server").
+	messages := locales.In(c.Locale())
+	name, glyph := a.hostInfo(messages)
+	b := ui.ButtonBase(c.Key("sidebar-host")).Label(messages.HostName(name)).Tooltip(messages.SessionServer()).
 		Height(chromeBtn).MaxWidthPercent(100).Padding(0, 8).Gap(8).Radius(7).
 		AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer)
 	color := k.TextMuted
@@ -83,6 +86,7 @@ func (a *App) hostPopover(c *ui.Context, k *theme.Colors, b ui.Element, name, gl
 }
 
 func (a *App) hostPanel(c *ui.Context, k *theme.Colors, name, glyph string) {
+	messages := locales.In(c.Locale())
 	h := a.hello.Host
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 		ui.Box(c).Size(38, 38).Radius(10).Background(k.Hover).Center().Children(func() {
@@ -92,7 +96,7 @@ func (a *App) hostPanel(c *ui.Context, k *theme.Colors, name, glyph string) {
 			ui.Text(c, name).FontSize(14).FontWeight(700).TextColor(k.Text).SingleLine().Ellipsis("…")
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Size(7, 7).Radius(4).Background(k.Busy)
-				ui.Text(c, thisMachine()).FontSize(12).TextColor(k.TextFaint)
+				ui.Text(c, thisMachine(messages)).FontSize(12).TextColor(k.TextFaint)
 			})
 		})
 	})
@@ -107,13 +111,13 @@ func (a *App) hostPanel(c *ui.Context, k *theme.Colors, name, glyph string) {
 		})
 	}
 	ui.Column(c).Gap(7).Children(func() {
-		row("Model", h.Model)
-		row("Chip", h.Chip)
+		row(messages.Model(), h.Model)
+		row(messages.Chip(), h.Chip)
 		if h.Memory > 0 {
-			row("Memory", fmt.Sprintf("%d GB", h.Memory>>30))
+			row(messages.Memory(), fmt.Sprintf("%d GB", h.Memory>>30))
 		}
-		row("System", h.OS)
-		row("User", h.User)
+		row(messages.HostOS(), h.OS)
+		row(messages.User(), h.User)
 	})
 	ui.Divider(c)
 	sessions, running := 0, 0
@@ -126,10 +130,10 @@ func (a *App) hostPanel(c *ui.Context, k *theme.Colors, name, glyph string) {
 		}
 	}
 	ui.Column(c).Gap(7).Children(func() {
-		row("Server", fmt.Sprintf("pid %d · up %s", a.hello.PID, roundDur(time.Since(a.hello.Started))))
-		row("Sessions", fmt.Sprintf("%d open, %d running a program", sessions, running))
+		row(messages.Server(), messages.ServerUptime(a.hello.PID, roundDur(time.Since(a.hello.Started))))
+		row(messages.Sessions(), messages.HostSessionCounts(sessions, running))
 	})
-	ui.Text(c, "Sessions live in the server: quit Gosthy and they keep running, and come back as they were when it opens again.").
+	ui.Text(c, messages.HostSessionDescription()).
 		FontSize(11.5).
 		TextColor(k.TextFaint).
 		LineHeight(1.35)
@@ -148,12 +152,12 @@ func roundDur(d time.Duration) string {
 }
 
 // thisMachine names the machine the app runs on, as its system does.
-func thisMachine() string {
+func thisMachine(messages locales.Messages) string {
 	switch runtime.GOOS {
 	case "darwin":
-		return "This Mac"
+		return messages.ThisMac()
 	case "windows":
-		return "This PC"
+		return messages.ThisPC()
 	}
-	return "This computer"
+	return messages.ThisComputer()
 }

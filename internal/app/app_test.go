@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/session"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
@@ -323,6 +324,21 @@ func TestCloseButtons(t *testing.T) {
 
 // TestPaletteScrolls checks that the wheel scrolls a palette longer than
 // it shows, and that the keys bring the selection back into view.
+func TestChineseCommandSearch(t *testing.T) {
+	a := &App{locale: "zh-Hans"}
+	if got := a.menu().ItemByID("settings"); got == nil || got.Label != "设置…" {
+		t.Fatalf("translated settings menu: %+v", got)
+	}
+	for _, query := range []string{"向拆", "split right"} {
+		a.paletteQuery = query
+		if !slices.ContainsFunc(a.paletteItems(), func(item paletteItem) bool {
+			return item.title == "向右拆分"
+		}) {
+			t.Errorf("translated command missing for query %q", query)
+		}
+	}
+}
+
 func TestPaletteScrolls(t *testing.T) {
 	theme.RegisterFonts()
 	a := &App{}
@@ -380,30 +396,31 @@ func TestStaleServer(t *testing.T) {
 }
 
 func TestServerMismatch(t *testing.T) {
+	messages := locales.In("en")
 	exe, at := session.Executable()
 	h := session.Hello{Version: session.ProtocolVersion, Exe: exe, ExeTime: at}
-	if reason := serverMismatch(h); reason != "" {
+	if reason := serverMismatch(h, messages); reason != "" {
 		t.Fatalf("matching server: %s", reason)
 	}
 	h.Version++
-	if reason := serverMismatch(h); !strings.Contains(reason, "protocol version") {
+	if reason := serverMismatch(h, messages); !strings.Contains(reason, "protocol version") {
 		t.Fatalf("protocol mismatch: %q", reason)
 	}
 	h.Version = session.ProtocolVersion
 	h.ExeTime = at.Add(time.Second)
-	if reason := serverMismatch(h); !strings.Contains(reason, "different Gosthy build") {
+	if reason := serverMismatch(h, messages); !strings.Contains(reason, "different Gosthy build") {
 		t.Fatalf("binary mismatch: %q", reason)
 	}
 	h.ExeDigest = session.ExecutableDigest(exe)
 	if h.ExeDigest == "" {
 		t.Fatal("could not read test executable")
 	}
-	if reason := serverMismatch(h); reason != "" {
+	if reason := serverMismatch(h, messages); reason != "" {
 		t.Fatalf("matching digest with different mtime: %q", reason)
 	}
 	h.ExeTime = at
 	h.ExeDigest = strings.Repeat("0", len(h.ExeDigest))
-	if reason := serverMismatch(h); !strings.Contains(reason, "different Gosthy build") {
+	if reason := serverMismatch(h, messages); !strings.Contains(reason, "different Gosthy build") {
 		t.Fatalf("different digest with matching mtime: %q", reason)
 	}
 }

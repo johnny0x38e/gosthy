@@ -2,6 +2,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -14,8 +15,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/session"
 	"github.com/johnny0x38e/gosthy/internal/theme"
+	"github.com/johnny0x38e/gosthy/internal/update"
 )
 
 // Run starts the Gosthy window. The session server is started separately
@@ -34,10 +37,20 @@ func Run() error {
 	theme.TermFont.Family = theme.TermFamily(config.Prefs.TermFontFamily)
 	theme.TermFont.Size = config.Prefs.FontSize
 	theme.TermFont.LineHeight = config.Prefs.LineHeight
-	a := &App{}
+	updateClient := update.NewClient(os.Getenv(update.TokenEnv))
+	ignore(os.Unsetenv(update.TokenEnv))
+	updateCtx, cancelUpdates := context.WithCancel(context.Background())
+	a := &App{updates: updateState{client: updateClient, ctx: updateCtx, cancel: cancelUpdates}}
 	a.menuBar = a.menu()
 	mygo.App.SetMenu(a.menuBar)
-	mygo.App.WhenReady(a.open)
+	mygo.App.OnLocaleChanged(func(locale string) { a.updateLocale(locale) })
+	mygo.App.WhenReady(func() {
+		a.chosenLocale = mygo.App.ChosenLocale()
+		a.updateLocale(mygo.App.Locale())
+		a.updates.version = mygo.App.Version()
+		a.open()
+		a.scheduleUpdateCheck()
+	})
 	mygo.App.OnActivate(func(hasVisibleWindows bool) {
 		if !hasVisibleWindows && a.win == nil {
 			a.open()
@@ -49,9 +62,21 @@ func Run() error {
 		}
 	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		a.stopUpdates()
 		a.saveNow()
 	})
+	defer a.stopUpdates()
 	return mygo.App.Run()
+}
+
+func (a *App) updateLocale(locale string) {
+	a.locale = locale
+	a.chosenLocale = mygo.App.ChosenLocale()
+	a.menuBar = a.menu()
+	mygo.App.SetMenu(a.menuBar)
+	if a.settingsWin != nil {
+		a.settingsWin.SetTitle(locales.In(locale).Settings())
+	}
 }
 
 // open opens the window, with the tabs the server kept.
@@ -61,10 +86,10 @@ func (a *App) open() {
 	}
 	a.opening = true
 	defer func() { a.opening = false }()
-	client, hello, err := connectServer()
+	client, hello, err := connectServer(a.locale)
 	if err != nil {
 		log.Print(err)
-		mygo.Dialog.Error("Gosthy could not connect to its session server", err.Error())
+		mygo.Dialog.Error(locales.In(a.locale).GosthyCouldNotConnectToItsSessionServer(), err.Error())
 	}
 	if client == nil {
 		mygo.App.Quit()
@@ -127,7 +152,7 @@ func setWindowTitleBar(opts *mygo.WindowOptions, macChromeHeight float32) {
 	}
 }
 
-func connectServer() (*session.Client, session.Hello, error) {
+func connectServer(locale string) (*session.Client, session.Hello, error) {
 	client, err := session.Connect()
 	if err != nil {
 		return nil, session.Hello{}, err
@@ -137,16 +162,17 @@ func connectServer() (*session.Client, session.Hello, error) {
 		ignore(client.Close())
 		return nil, session.Hello{}, fmt.Errorf("Checking the session server: %w", err)
 	}
-	reason := serverMismatch(hello)
+	messages := locales.In(locale)
+	reason := serverMismatch(hello, messages)
 	if reason == "" {
 		return client, hello, nil
 	}
 	if !mygo.IsDev() || hello.Version != session.ProtocolVersion {
 		result, dialogErr := mygo.Dialog.Message(mygo.MessageOptions{
 			Type:               mygo.MessageWarning,
-			Message:            "The session server needs to restart",
-			Detail:             reason + " Restarting ends all running terminal sessions. Quit to leave them running.",
-			Buttons:            []string{"Quit", "End Sessions and Restart"},
+			Message:            messages.ServerRestartTitle(),
+			Detail:             messages.ServerRestartDetail(reason),
+			Buttons:            []string{messages.Quit(), messages.EndSessionsAndRestart()},
 			DestructiveButtons: []int{1},
 		})
 		if dialogErr != nil || result.Button != 1 {
@@ -163,22 +189,19 @@ func connectServer() (*session.Client, session.Hello, error) {
 		ignore(client.Close())
 		return nil, session.Hello{}, fmt.Errorf("Checking the restarted session server: %w", err)
 	}
-	if reason := serverMismatch(hello); reason != "" {
+	if reason := serverMismatch(hello, messages); reason != "" {
 		ignore(client.Close())
 		return nil, session.Hello{}, fmt.Errorf("%s Close other Gosthy installations and reopen this one", reason)
 	}
 	return client, hello, nil
 }
 
-func serverMismatch(h session.Hello) string {
+func serverMismatch(h session.Hello, messages locales.Messages) string {
 	if h.Version != session.ProtocolVersion {
-		return fmt.Sprintf(
-			"The running server uses protocol version %d. This build requires version %d.",
-			h.Version, session.ProtocolVersion,
-		)
+		return messages.ServerProtocolMismatch(h.Version, session.ProtocolVersion)
 	}
 	if staleServer(h) {
-		return "The running server was started by a different Gosthy build."
+		return messages.ServerBuildMismatch()
 	}
 	return ""
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
@@ -32,7 +33,7 @@ func (a *App) tabStrip(c *ui.Context, k *theme.Colors) {
 	}
 	track := ui.Row(c).Basis(total).Shrink(1).MinWidth(0).Height(tabH+4).Padding(2).Radius((tabH+4)/2).
 		Background(k.Track).Border(0.5, k.TrackBorder).AlignItems(ui.Center).ClipX().
-		DragWindow().Role(ui.RoleTabList).Label("Tabs")
+		DragWindow().Role(ui.RoleTabList).Label(locales.In(c.Locale()).Tabs())
 	tabs := slices.Clone(a.tabs)
 	track.Children(func() {
 		for i, t := range tabs {
@@ -140,7 +141,14 @@ func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float
 			fadeText(p, r, tabLabel(name, detail, nameColor, detailColor))
 		})
 		if hovered && len(a.tabs) > 1 {
-			x := iconButton(c, k, "x", "Close Tab", 18, 12).Tooltip("Close Tab")
+			x := iconButton(
+				c,
+				k,
+				"x",
+				locales.In(c.Locale()).CloseTab(),
+				18,
+				12,
+			).Tooltip(locales.In(c.Locale()).CloseTab())
 			if x.Clicked() {
 				a.later(c, func() { a.closeTab(t) })
 			}
@@ -208,20 +216,20 @@ func (a *App) moveTab(t *Tab, to int) {
 }
 
 func (a *App) tabMenu(m *ui.Menu, t *Tab) {
-	if m.Item("Rename Tab…").Chosen() {
+	if m.Item(locales.In(a.locale).RenameTabEllipsis()).Chosen() {
 		a.selectTab(slices.Index(a.tabs, t))
 		a.startRename()
 	}
-	if t.Name != "" && m.Item("Reset Name").Chosen() {
+	if t.Name != "" && m.Item(locales.In(a.locale).ResetName()).Chosen() {
 		t.Name = ""
 		a.changed()
 	}
 	m.Separator()
 	i := slices.Index(a.tabs, t)
-	if m.Item("Move Left").Disabled(i <= 0).Chosen() {
+	if m.Item(locales.In(a.locale).MoveLeft()).Disabled(i <= 0).Chosen() {
 		a.moveTab(t, i-1)
 	}
-	if m.Item("Move Right").Disabled(i >= len(a.tabs)-1).Chosen() {
+	if m.Item(locales.In(a.locale).MoveRight()).Disabled(i >= len(a.tabs)-1).Chosen() {
 		a.moveTab(t, i+1)
 	}
 	m.Separator()
@@ -229,13 +237,13 @@ func (a *App) tabMenu(m *ui.Menu, t *Tab) {
 	if runtime.GOOS != "darwin" {
 		mods, key = cmdNewTab.Other.Mods, cmdNewTab.Other.Key
 	}
-	if m.Item("New Tab").Shortcut(mods, key).Chosen() {
+	if m.Item(locales.In(a.locale).NewTab()).Shortcut(mods, key).Chosen() {
 		a.newTab(a.currentDir())
 	}
-	if m.Item("Close Tab").Chosen() {
+	if m.Item(locales.In(a.locale).CloseTab()).Chosen() {
 		a.laterService(func() { a.closeTab(t) })
 	}
-	if m.Item("Close Other Tabs").Disabled(len(a.tabs) < 2).Chosen() {
+	if m.Item(locales.In(a.locale).CloseOtherTabs()).Disabled(len(a.tabs) < 2).Chosen() {
 		a.laterService(func() {
 			for _, o := range slices.Clone(a.tabs) {
 				if o != t {

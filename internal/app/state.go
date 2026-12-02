@@ -91,6 +91,9 @@ type App struct {
 	presets           [2]string
 	editingThemeFiles bool
 	menuBar           *mygo.Menu
+	locale            string
+	chosenLocale      string
+	updates           updateState
 	opening           bool
 	client            *session.Client
 	hello             session.Hello

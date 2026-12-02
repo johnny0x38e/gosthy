@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
@@ -103,29 +104,38 @@ func (a *App) windowColors(c *ui.Context) *theme.Colors {
 var ghosttyPresetNames = sync.OnceValue(terminal.GhosttyThemes)
 
 func (a *App) themesSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
 	a.themeModeSettings(c, k, m, false)
 	a.themeModeSettings(c, k, m, true)
-	settingsSection(c, k, m, "Application", "application-theme", func() {
-		settingsRow(c, k, m, "Use terminal colors throughout Gosthy", true, func() {
+	settingsSection(c, k, m, messages.Application(), "application-theme", func() {
+		settingsRow(c, k, m, "follow-terminal-theme", messages.UseTerminalColorsThroughoutGosthy(), true, func() {
 			ui.Switch(c.Key("follow-terminal-theme"), &config.Prefs.FollowTerminalTheme).
-				Label("Use terminal colors throughout Gosthy").OnChange(a.saveWindowTheme)
+				Label(messages.UseTerminalColorsThroughoutGosthy()).OnChange(a.saveWindowTheme)
 		}, func() {
 			config.Prefs.FollowTerminalTheme = !config.Prefs.FollowTerminalTheme
 			a.saveWindowTheme()
 		})
 	})
-	settingsSection(c, k, m, "Import Theme", "theme-import", func() {
+	settingsSection(c, k, m, messages.ImportTheme(), "theme-import", func() {
 		dark := c.Theme().Dark
 		for _, source := range []themeImportSource{importGhostty, importIterm2} {
-			settingsRow(c, k, m, string(source), source == importIterm2, func() {
-				button := ui.ButtonBase(c.Key(source)).Role(ui.RoleButton).Label("Import "+string(source)+" theme").
-					Height(m.controlH).Padding(0, 10).Radius(m.controlRadius).
-					Background(k.Hover).Border(1, k.TrackBorder).
-					Disabled(a.editingThemeFiles).OnClick(func() { a.importTerminalTheme(source, dark) })
+			settingsRow(c, k, m, string(source), string(source), source == importIterm2, func() {
+				button := ui.ButtonBase(c.Key(source)).
+					Role(ui.RoleButton).
+					Label(messages.ImportThemeAction(string(source))).
+					Height(m.controlH).
+					Padding(0, 10).
+					Radius(m.controlRadius).
+					Background(k.Hover).
+					Border(1, k.TrackBorder).
+					Disabled(a.editingThemeFiles).
+					OnClick(func() { a.importTerminalTheme(source, dark) })
 				if !a.editingThemeFiles && (button.Hovered() || button.Pressed()) {
 					button.Background(k.Pressed)
 				}
-				button.Children(func() { ui.Text(c, "Import…").FontSize(m.controlFont).TextColor(k.Text) })
+				button.Children(
+					func() { ui.Text(c, messages.ImportEllipsis()).FontSize(m.controlFont).TextColor(k.Text) },
+				)
 			})
 		}
 	})
@@ -140,7 +150,7 @@ const (
 
 func (source themeImportSource) dialogOptions() mygo.OpenDialogOptions {
 	home := homeDir()
-	opts := mygo.OpenDialogOptions{Title: "Import " + string(source) + " Theme", ButtonLabel: "Import"}
+	opts := mygo.OpenDialogOptions{}
 	paths := []string{}
 	if source == importGhostty {
 		configHome := os.Getenv("XDG_CONFIG_HOME")
@@ -192,9 +202,10 @@ func (a *App) saveWindowTheme() {
 }
 
 func (a *App) themeModeSettings(c *ui.Context, k *theme.Colors, m settingsMetrics, dark bool) {
-	label, defaultName := "Light Mode", theme.TermPaletteLight
+	messages := locales.In(c.Locale())
+	label, presetLabel, defaultName := messages.LightMode(), messages.LightGhosttyPreset(), theme.TermPaletteLight
 	if dark {
-		label, defaultName = "Dark Mode", theme.TermPaletteDark
+		label, presetLabel, defaultName = messages.DarkMode(), messages.DarkGhosttyPreset(), theme.TermPaletteDark
 	}
 	selected := a.paletteFor(dark)
 	preset := &a.presets[appearanceIndex(dark)]
@@ -204,23 +215,23 @@ func (a *App) themeModeSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			custom = append(custom, imported.Palette)
 		}
 	}
-	ui.Column(c.Key(label)).FillWidth().Gap(m.sectionGap).Children(func() {
+	ui.Column(c.Key(dark)).FillWidth().Gap(m.sectionGap).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, label).FontSize(15).Bold().TextColor(k.Text)
 			if c.Theme().Dark == dark {
-				ui.Text(c, "Active").FontSize(11).TextColor(k.TextMuted)
+				ui.Text(c, messages.Active()).FontSize(11).TextColor(k.TextMuted)
 			}
 			ui.Spacer(c)
 			combo := ui.Combobox(c.Key("ghostty-presets"), preset, ghosttyPresetNames())
 			styleSettingsCombobox(c, k, m, combo).
-				Width(150).Height(m.controlH).Placeholder("Ghostty presets").Label(label + " Ghostty preset").
+				Width(150).Height(m.controlH).Placeholder(messages.GhosttyPresets()).Label(presetLabel).
 				OnChange(func() { a.setTermPalette(dark, *preset) })
 		})
 		ui.ScrollHorizontal(c.Key("palette-gallery")).FillWidth().MinWidth(0).Height(138).
 			Background(k.Hover.Alpha(0.72)).Radius(m.groupRadius).Children(func() {
 			ui.Row(c).Padding(10, 12).Gap(16).Children(func() {
 				ui.Column(c.Key("default")).Gap(6).Children(func() {
-					ui.Text(c, "Default").FontSize(m.sectionFont).TextColor(k.TextMuted)
+					ui.Text(c, messages.Default()).FontSize(m.sectionFont).TextColor(k.TextMuted)
 					ui.Row(c).Gap(8).Children(func() {
 						a.paletteCard(c, k, label, theme.ResolvePalette(defaultName, dark), selected.Name, dark)
 						if selected.Name != defaultName &&
@@ -253,12 +264,12 @@ func (a *App) extraThemeCards(
 		return
 	}
 	ui.Column(c.Key("custom")).Gap(6).Children(func() {
-		ui.Text(c, "Custom").FontSize(m.sectionFont).TextColor(k.TextMuted)
+		ui.Text(c, locales.In(c.Locale()).Custom()).FontSize(m.sectionFont).TextColor(k.TextMuted)
 		ui.Row(c).Gap(8).Children(func() {
 			for _, palette := range custom {
 				card := a.paletteCard(c, k, label, palette, selected.Name, dark)
 				card.ContextMenu(func(menu *ui.Menu) {
-					if menu.Item("Remove Theme…").Disabled(a.editingThemeFiles).Chosen() {
+					if menu.Item(locales.In(c.Locale()).RemoveThemeEllipsis()).Disabled(a.editingThemeFiles).Chosen() {
 						a.confirmRemoveImportedTheme(palette.Name)
 					}
 				})

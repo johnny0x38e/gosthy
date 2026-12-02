@@ -6,13 +6,14 @@
 
 [English](README.md) | **简体中文**
 
-**本地原生终端，支持持久会话，使用 [MyGo](https://github.com/egoist/mygo) 和 [libghostty-vt](https://github.com/ghostty-org/ghostty) 构建。**
+**支持持久会话的本地终端，界面由 [MyGo](https://github.com/egoist/mygo) 原生绘制，终端引擎为 [libghostty-vt](https://github.com/ghostty-org/ghostty)。**
 
 [![CI](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml/badge.svg)](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml)
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=flat)](https://go.dev/dl/)
 [![MyGo](https://img.shields.io/badge/MyGo-v0.10.0-2563EB?style=flat)](https://github.com/egoist/mygo)
 
 ![macOS](https://img.shields.io/badge/macOS-000000?style=flat)
+![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat)
 [![libghostty-vt](https://img.shields.io/badge/libghostty--vt-2B2B2B?style=flat)](https://github.com/ghostty-org/ghostty)
 
@@ -20,24 +21,21 @@
 
 ## 特性
 
-- 仅本地的持久终端：退出应用后 shell 仍继续运行
-- 可折叠、可拖拽侧栏，实时显示前台程序与工作目录
-- 嵌套分屏（标签页、点击聚焦、折叠）
-- 纯 Go，无 cgo
+- **持久会话。** 退出 Gosthy 后 shell 继续运行，重新打开即可接回会话。
+- **纯 Go 直绘界面。** 由 MyGo 原生渲染。
+- **任意拆分窗格。** 每个窗格都能上下或左右继续拆分。
 
 ## 系统要求
 
-| 平台 | 架构 | 安装包与要求 |
-| --- | --- | --- |
-| macOS 13 Ventura 或更高版本 | Apple 芯片和 Intel | 通用 DMG |
-| Windows 11 | x64 和 ARM64 | NSIS 安装器 |
-| Linux | x86-64 和 ARM64 | Ubuntu 24.04 使用 `.deb`，Fedora 44 使用 `.rpm`。需要 GTK 3 和 X11 或 Wayland 会话。 |
-
-macOS 26 或更高版本可显示 Liquid Glass 图标，较早版本使用随应用附带的 `.icns` 图标。
+| 平台                        | 架构               | 安装包与要求                                                                         |
+| --------------------------- | ------------------ | ------------------------------------------------------------------------------------ |
+| macOS 13 Ventura 或更高版本 | Apple 芯片和 Intel | 通用 DMG                                                                             |
+| Windows 11                  | x64 和 ARM64       | NSIS 安装器                                                                          |
+| Linux                       | x86-64 和 ARM64    | Ubuntu 24.04 使用 `.deb`，Fedora 44 使用 `.rpm`。需要 GTK 3 和 X11 或 Wayland 会话。 |
 
 ## 快速开始
 
-需要 [Go](https://go.dev/dl/) 1.27+。
+需要 [Go](https://go.dev/dl/) 1.27+。构建 Gosthy 无需 cgo。
 
 ```sh
 go tool mygo dev      # 开发运行，代码变更时重建

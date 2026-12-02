@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/session"
 )
@@ -639,7 +640,7 @@ func TestHostButtonLayouts(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("MacBook Pro") || !tt.HasText("Apple M4") || !tt.HasText(thisMachine()) {
+	if !tt.HasText("MacBook Pro") || !tt.HasText("Apple M4") || !tt.HasText(thisMachine(locales.In("en"))) {
 		t.Fatalf("popover missing host info; texts %q", tt.Texts())
 	}
 	panel, ok := tt.Find("MacBook Pro")

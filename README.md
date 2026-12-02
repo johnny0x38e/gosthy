@@ -6,13 +6,14 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-**Native local terminal with persistent sessions, built with [MyGo](https://github.com/egoist/mygo) and [libghostty-vt](https://github.com/ghostty-org/ghostty).**
+**A native terminal with persistent local sessions, a [MyGo](https://github.com/egoist/mygo) interface, and the [libghostty-vt](https://github.com/ghostty-org/ghostty) terminal engine.**
 
 [![CI](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml/badge.svg)](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml)
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=flat)](https://go.dev/dl/)
 [![MyGo](https://img.shields.io/badge/MyGo-v0.10.0-2563EB?style=flat)](https://github.com/egoist/mygo)
 
 ![macOS](https://img.shields.io/badge/macOS-000000?style=flat)
+![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat)
 [![libghostty-vt](https://img.shields.io/badge/libghostty--vt-2B2B2B?style=flat)](https://github.com/ghostty-org/ghostty)
 
@@ -20,24 +21,21 @@
 
 ## Features
 
-- Local persistent terminal: shells keep running after you quit the app
-- Collapsible, resizable sidebar with live foreground program and working directory
-- Nested split panes (tabs, click-to-focus, fold)
-- Pure Go, no cgo
+- **Persistent sessions.** Quit and reopen Gosthy without interrupting your shell sessions.
+- **Pure Go UI.** MyGo draws the native interface directly.
+- **Nested splits.** Split any pane horizontally or vertically.
 
 ## Platform Requirements
 
-| Platform | Architecture | Packages and requirements |
-| --- | --- | --- |
-| macOS 13 Ventura or later | Apple silicon and Intel | Universal DMG |
-| Windows 11 | x64 and ARM64 | NSIS installer |
-| Linux | x86-64 and ARM64 | `.deb` for Ubuntu 24.04 and `.rpm` for Fedora 44. Requires GTK 3 and an X11 or Wayland session. |
-
-The Liquid Glass icon is available on macOS 26 or later. Earlier versions use the bundled `.icns` icon.
+| Platform                  | Architecture            | Packages and requirements                                                                       |
+| ------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------- |
+| macOS 13 Ventura or later | Apple silicon and Intel | Universal DMG                                                                                   |
+| Windows 11                | x64 and ARM64           | NSIS installer                                                                                  |
+| Linux                     | x86-64 and ARM64        | `.deb` for Ubuntu 24.04 and `.rpm` for Fedora 44. Requires GTK 3 and an X11 or Wayland session. |
 
 ## Quick Start
 
-Requires [Go](https://go.dev/dl/) 1.27+.
+Requires [Go](https://go.dev/dl/) 1.27+. Gosthy builds without cgo.
 
 ```sh
 go tool mygo dev      # run with live rebuild
