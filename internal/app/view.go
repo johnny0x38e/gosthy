@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 
@@ -75,7 +74,8 @@ func (a *App) view(c *ui.Context) {
 	a.runPosted()
 	k := a.windowColors(c)
 	a.focusedWin = a.win == nil || a.win.IsFocused()
-	styleWindowBackground(c, a.win, k.Bg)
+	// Pane-only glass needs a translucent root; the classic chrome paints over it.
+	styleWindowBackground(c, a.win, k.Bg, config.Prefs.Glass() || paneOnlyGlass(c))
 	ui.Column(c).Fill().Children(func() {
 		a.layout(c, k)
 	})
@@ -202,9 +202,9 @@ func (a *App) splitLayout(c *ui.Context, k *theme.Colors) {
 
 func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 	inset := paneInset()
+	top, bottom, left := inset, inset, inset
 	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label("Terminal")
 	if inset > 0 {
-		top, bottom, left := inset, inset, inset
 		switch config.Prefs.TabBar() {
 		case config.TabBarTop:
 			top = 0
@@ -216,6 +216,20 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 		}
 		col.Padding(top, inset, bottom, left)
 	}
+	if paneOnlyGlass(c) {
+		background := ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B)
+		empty := a.tab() == nil
+		col.Draw(func(p *ui.Painter, r ui.Rect) {
+			if empty {
+				p.Fill(r, background, 0)
+				return
+			}
+			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: top}, background, 0)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - bottom, W: r.W, H: bottom}, background, 0)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y + top, W: left, H: r.H - top - bottom}, background, 0)
+			p.Fill(ui.Rect{X: r.X + r.W - inset, Y: r.Y + top, W: inset, H: r.H - top - bottom}, background, 0)
+		})
+	}
 	col.Children(func() {
 		if t := a.tab(); t != nil {
 			a.tabContent(c, k, t)
@@ -225,6 +239,9 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 
 func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
 	bar := ui.Row(c).Height(titleH).Padding(0, 10).Gap(8).AlignItems(ui.Center).DragWindow()
+	if paneOnlyGlass(c) {
+		bar.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
+	}
 	bar.Children(func() {
 		a.hostButton(c, k, true)
 		a.tabStrip(c, k)
@@ -246,6 +263,9 @@ func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 		DragWindow().
 		Role(ui.RoleBanner).
 		Label("Title Bar")
+	if paneOnlyGlass(c) {
+		row.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
+	}
 	row.Children(func() {
 		a.hostButton(c, k, false)
 		a.tabStrip(c, k)
@@ -461,6 +481,9 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead,
 		} else {
 			div.Width(g).Cursor(ui.CursorResizeColumn)
 		}
+		if paneOnlyGlass(c) {
+			div.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
+		}
 		if compact {
 			div.Background(k.TabSep)
 		}
@@ -494,21 +517,44 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead,
 	return box
 }
 
-// tightScrollbarStyle is a 5 DIP thumb in a 5.4 DIP track, 0.2 DIP from
-// the container's right edge. mygo Resolve keeps these float32 values
-// (it only clamps ThumbWidth to TrackWidth) and thumbRect centers the
-// thumb, so the inset is (5.4-5)/2 = 0.2. Drag-grow does not apply
-// (ThumbWidth+2 > TrackWidth); hover only changes color.
+// tightScrollbarStyle is the app's scroll bar shape: a 5 DIP thumb in a
+// 5.4 DIP track, 0.2 DIP from the view's right edge.
 func tightScrollbarStyle() ui.ScrollbarStyle {
 	return ui.ScrollbarStyle{ThumbWidth: tightScrollbarThumbW, TrackWidth: tightScrollbarTrackW}
 }
 
-// tightScrollbarTheme is the window theme with tightScrollbarStyle, so
-// terminal.View's Resolve(p.Theme()) picks it up.
-func tightScrollbarTheme(c *ui.Context) *ui.Theme {
+// appScrollbarStyle is tightScrollbarStyle with a faint thumb of the given
+// color, shared by the terminal, the session list, the Settings sheets and the
+// command palette.
+func appScrollbarStyle(c *ui.Context, thumb ui.Color) ui.ScrollbarStyle {
+	s := tightScrollbarStyle()
+	t := faintScrollbarThumb(c, thumb)
+	s.Thumb, s.Hover, s.Active = t, t, t
+	return s
+}
+
+// scrollbarMaxOpacity is the most a scroll bar's thumb shows, so a bar over a
+// terminal or the glass stays quiet; High Contrast strengthens it, as MyGo
+// strengthens the theme's own.
+const scrollbarMaxOpacity = 0.35
+
+func faintScrollbarThumb(c *ui.Context, thumb ui.Color) ui.Color {
+	max := float32(scrollbarMaxOpacity)
+	if c.Preferences().HighContrast {
+		max *= 1.6
+	}
+	if float32(thumb.A)/255 > max {
+		return ui.RGBA(thumb.R, thumb.G, thumb.B, max)
+	}
+	return thumb
+}
+
+// tightScrollbarTheme applies appScrollbarStyle to a theme, so
+// terminal.View's Resolve(p.Theme()) picks it up, with the terminal's own text
+// color as the thumb's.
+func tightScrollbarTheme(c *ui.Context, thumb ui.Color) *ui.Theme {
 	t := *c.Theme()
-	t.ScrollbarStyle.ThumbWidth = tightScrollbarThumbW
-	t.ScrollbarStyle.TrackWidth = tightScrollbarTrackW
+	t.ScrollbarStyle = appScrollbarStyle(c, thumb)
 	return &t
 }
 
@@ -541,21 +587,25 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 				rightMargin = -3
 			}
 			// MyGo pads both sides of the grid. Offset the extra left padding to keep column one in place.
-			ui.Themed(c, tightScrollbarTheme(c)).FillHeight().AlignSelf(ui.Stretch).Background(ui.Transparent).
-				Margin(0, rightMargin, 0, -terminalExtraRightPad).Children(func() {
-				tv := terminal.View(c, p.term).Fill()
-				if a.focusReq == p && a.tab() == t {
-					tv.Focus()
-					a.focusReq = nil
-				}
-				if tv.Focused() && t.Focus != p {
-					t.setFocus(p)
-					a.changed()
-				}
-				if tv.Focused() {
-					p.attention = false
-				}
-			})
+			ui.Themed(c, tightScrollbarTheme(c, palette.Theme.Foreground)).
+				FillHeight().
+				AlignSelf(ui.Stretch).
+				Background(ui.Transparent).
+				Margin(0, rightMargin, 0, -terminalExtraRightPad).
+				Children(func() {
+					tv := terminal.View(c, p.term).Fill()
+					if a.focusReq == p && a.tab() == t {
+						tv.Focus()
+						a.focusReq = nil
+					}
+					if tv.Focused() && t.Focus != p {
+						t.setFocus(p)
+						a.changed()
+					}
+					if tv.Focused() {
+						p.attention = false
+					}
+				})
 		})
 	})
 	p.bounds = card.Bounds()
@@ -573,15 +623,19 @@ func glassStrength(c *ui.Context, enabled bool) float32 {
 	return float32(config.Prefs.GlassIntensity / 100)
 }
 
-func styleWindowBackground(c *ui.Context, win *mygo.Window, background ui.Color) {
+func paneOnlyGlass(c *ui.Context) bool {
+	return !config.Prefs.Glass() && config.Prefs.PaneGlass() && c.Vibrancy() && glassStrength(c, true) > 0
+}
+
+func styleWindowBackground(c *ui.Context, win *mygo.Window, background ui.Color, glass bool) {
 	root := c.Root()
 	background = ui.RGB(background.R, background.G, background.B)
-	strength := glassStrength(c, config.Prefs.Glass() && c.Vibrancy())
+	strength := glassStrength(c, glass && c.Vibrancy())
 	if c.Theme().Dark {
 		background = background.Mix(ui.RGB(0, 0, 0), 0.55*strength)
 	}
 	tone := background.Alpha(1 - strength)
-	if runtime.GOOS == "darwin" && strength > 0 && win != nil {
+	if runtime.GOOS == "darwin" && strength > 0 && win != nil && config.Prefs.Glass() {
 		if radius := float32(win.CornerRadius()); radius > 0 {
 			root.Background(ui.Transparent).Draw(func(p *ui.Painter, r ui.Rect) {
 				paintGlassTone(p, r, tone, radius, strength)
@@ -600,30 +654,32 @@ func stylePaneCard(
 	if strength == 0 {
 		card.Background(color)
 	} else {
-		material := glass.Glass{Style: glass.Regular, Clarity: strength, Native: true}
+		// Native glass forces synchronous presents; restore it when MyGo fixes input latency.
 		toneOpacity := glassToneOpacity(strength)
-		// A light glass backdrop can wash out text from a dark terminal palette, and vice versa.
+		// Keep the palette legible when the window uses the opposite appearance.
 		if oppositeAppearance {
-			material.Tint = color.Alpha(0.25)
-			toneOpacity = 1 - strength
+			toneOpacity = 1 - 0.3*strength
 		}
-		card.Material(material).
-			Draw(func(p *ui.Painter, r ui.Rect) {
-				paintGlassTone(p, r, color.Alpha(toneOpacity), radius, strength)
-			})
+		card.Draw(func(p *ui.Painter, r ui.Rect) {
+			paintGlassTone(p, r, color.Alpha(toneOpacity), radius, strength)
+		})
 	}
 	border, shadow := k.CardBorder, k.Shadow
 	if focused {
 		border, shadow = k.CardBorderFocused, k.ShadowFocused
 	}
 	switch {
-	case radius > 0 && strength > 0:
-		glassEdge(card, radius, strength)
+	case strength > 0:
+		glassSurfaceEdge(card, radius, strength)
 	case radius > 0 || (strength == 0 && focused):
 		card.DrawOver(func(p *ui.Painter, r ui.Rect) { p.Stroke(r, border, radius, 0.5) })
 	}
 	if radius > 0 {
-		card.Shadow(0, 1+strength, 4+3*strength, 0, shadow.Alpha(1-0.4*strength))
+		if strength > 0 {
+			card.Shadow(0, 0.5+0.5*strength, 7+3*strength, 0, shadow.Alpha(0.5-0.1*strength))
+		} else {
+			card.Shadow(0, 1, 4, 0, shadow)
+		}
 	}
 	card.Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond})
 }
@@ -667,18 +723,51 @@ func glassEdge(e ui.Element, radius, strength float32) {
 		},
 	}
 	e.DrawOver(func(p *ui.Painter, r ui.Rect) {
-		x, y := r.X+0.25, r.Y+0.25
-		w, h := r.W-0.5, r.H-0.5
-		rad := max(radius-0.25, 0)
-		path := (&ui.Path{}).
-			MoveTo(x+rad, y).
-			LineTo(x+w-rad, y).QuadTo(x+w, y, x+w, y+rad).
-			LineTo(x+w, y+h-rad).QuadTo(x+w, y+h, x+w-rad, y+h).
-			LineTo(x+rad, y+h).QuadTo(x, y+h, x, y+h-rad).
-			LineTo(x, y+rad).QuadTo(x, y, x+rad, y).
-			Close()
-		p.StrokePathGradient(path, 0.5, g)
+		p.StrokePathGradient(glassRimPath(r, radius, 0.25), 0.5, g)
 	})
+}
+
+// glassSurfaceEdge replaces the native material's rim on panes and tabs.
+// The dark outer line gives the white highlight contrast on light surfaces.
+func glassSurfaceEdge(e ui.Element, radius, strength float32) {
+	white := func(a float32) ui.Color { return ui.RGBA(255, 255, 255, a) }
+	rim := ui.LinearGradient{
+		Angle: 180,
+		Stops: []ui.GradientStop{
+			{Color: white(0.20 + 0.15*strength), At: 0},
+			{Color: white(0.14 + 0.12*strength), At: 0.2},
+			{Color: white(0.065 + 0.08*strength), At: 0.5},
+			{Color: white(0.08 + 0.08*strength), At: 0.8},
+			{Color: white(0.12 + 0.12*strength), At: 1},
+		},
+	}
+	e.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		if r.W < 2 || r.H < 2 {
+			return
+		}
+		fade := min(6/r.H, 0.5)
+		p.FillGradient(r, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
+			{Color: white(0.08 + 0.08*strength), At: 0},
+			{Color: white(0), At: fade},
+			{Color: white(0), At: 1 - fade},
+			{Color: white(0.035 + 0.05*strength), At: 1},
+		}}, radius)
+		p.Stroke(r, ui.RGBA(0, 0, 0, 0.08+0.03*strength), radius, 0.5)
+		p.StrokePathGradient(glassRimPath(r, radius, 0.75), 0.75, rim)
+	})
+}
+
+func glassRimPath(r ui.Rect, radius, inset float32) *ui.Path {
+	x, y := r.X+inset, r.Y+inset
+	w, h := r.W-2*inset, r.H-2*inset
+	rad := max(radius-inset, 0)
+	return (&ui.Path{}).
+		MoveTo(x+rad, y).
+		LineTo(x+w-rad, y).QuadTo(x+w, y, x+w, y+rad).
+		LineTo(x+w, y+h-rad).QuadTo(x+w, y+h, x+w-rad, y+h).
+		LineTo(x+rad, y+h).QuadTo(x, y+h, x, y+h-rad).
+		LineTo(x, y+rad).QuadTo(x, y, x+rad, y).
+		Close()
 }
 
 // paneLead reserves space for traffic lights over the top-left pane.

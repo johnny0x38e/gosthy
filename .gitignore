@@ -1,7 +1,10 @@
 .DS_Store
-/build/
-/.mygo/
-/.openidea/
+.zed/
+.openidea/
+.codegraph/
+build/
+.mygo/
 mygo_windows_*.syso
+docs/local/
 TODO.md
-/docs/local/
+HANDOFF.md

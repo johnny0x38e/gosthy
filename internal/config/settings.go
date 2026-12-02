@@ -1,5 +1,4 @@
 // Package config is the user's persisted choices, kept in settings.json.
-// The Settings module (Interface, Themes, Typography) will extend this.
 package config
 
 import (

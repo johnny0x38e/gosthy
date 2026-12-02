@@ -1,7 +1,9 @@
 package app
 
 import (
+	"image"
 	"image/color"
+	"image/draw"
 	"math"
 	"testing"
 	"time"
@@ -71,6 +73,164 @@ func TestGlassStrengthChangesWindowBackdrop(t *testing.T) {
 		tt.SetPreferences(ui.Preferences{ReduceTransparency: true})
 		if got := tt.Image().RGBAAt(90, 375).A; got != 255 {
 			t.Errorf("reduce transparency: got sidebar alpha %d", got)
+		}
+	}
+}
+
+func TestOppositePaletteGlassKeepsTextReadable(t *testing.T) {
+	a, main := newTestApp(t)
+	config.Prefs = config.Settings{
+		Material:         config.MaterialGlass,
+		GlassIntensity:   100,
+		TermPaletteLight: theme.TermPaletteDark,
+		TermPaletteDark:  theme.TermPaletteLight,
+	}
+	a.palettes = [2]theme.Palette{}
+	main.SetVibrancy(true)
+	luminance := func(r, g, b uint8) float64 {
+		linear := func(v uint8) float64 {
+			s := float64(v) / 255
+			if s <= 0.04045 {
+				return s / 12.92
+			}
+			return math.Pow((s+0.055)/1.055, 2.4)
+		}
+		return 0.2126*linear(r) + 0.7152*linear(g) + 0.0722*linear(b)
+	}
+	for _, dark := range []bool{false, true} {
+		main.SetDark(dark)
+		main.Frame()
+		main.Advance(200 * time.Millisecond)
+		pane := a.tab().Focus.bounds
+		x, y := int(pane.X+pane.W/2), int(pane.Y+pane.H/2)
+		frame := main.Image()
+		if alpha := frame.RGBAAt(x, y).A; alpha == 0 || alpha == 255 {
+			t.Errorf("dark=%v: pane %v alpha=%d, want a translucent palette", dark, pane, alpha)
+		}
+		foreground := a.paletteFor(dark).Theme.Foreground
+		fg := luminance(foreground.R, foreground.G, foreground.B)
+		for _, backdrop := range []color.Color{color.Black, color.White} {
+			pixel := image.NewRGBA(image.Rect(0, 0, 1, 1))
+			pixel.Set(0, 0, backdrop)
+			draw.Draw(pixel, pixel.Bounds(), frame, image.Pt(x, y), draw.Over)
+			bg := pixel.RGBAAt(0, 0)
+			back := luminance(bg.R, bg.G, bg.B)
+			ratio := (max(fg, back) + 0.05) / (min(fg, back) + 0.05)
+			if ratio < 4.5 {
+				t.Errorf("dark=%v backdrop=%v: text contrast=%.2f, want at least 4.5", dark, backdrop, ratio)
+			}
+		}
+	}
+}
+
+func TestPaneOnlyGlassKeepsChromeOpaque(t *testing.T) {
+	a, main := newTestApp(t)
+	config.Prefs = config.Settings{
+		Material:       config.MaterialClassic,
+		PaneMaterial:   config.MaterialGlass,
+		GlassIntensity: 45,
+	}
+	main.SetVibrancy(true)
+	a.split(false)
+	for _, position := range []string{config.TabBarTop, config.TabBarBottom, config.TabBarLeft, config.TabBarRight} {
+		config.Prefs.TabBarPosition = position
+		main.Frame()
+		main.Advance(300 * time.Millisecond)
+		main.Frame()
+		panes := a.tab().panes()
+		if len(panes) != 2 {
+			t.Fatalf("%s: got %d panes, want 2", position, len(panes))
+		}
+		frame := main.Image()
+		for _, pane := range panes {
+			r := pane.bounds
+			if alpha := frame.RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2)).A; alpha == 0 || alpha == 255 {
+				t.Errorf("%s: pane %v alpha=%d, want a translucent pane", position, r, alpha)
+			}
+		}
+		var chromeX, chromeY int
+		switch position {
+		case config.TabBarTop:
+			chromeX, chromeY = frame.Bounds().Dx()/2, 5
+		case config.TabBarBottom:
+			chromeX, chromeY = frame.Bounds().Dx()/2, frame.Bounds().Dy()-5
+		case config.TabBarLeft:
+			chromeX, chromeY = 30, frame.Bounds().Dy()/2
+		case config.TabBarRight:
+			chromeX, chromeY = frame.Bounds().Dx()-30, frame.Bounds().Dy()/2
+		}
+		if alpha := frame.RGBAAt(chromeX, chromeY).A; alpha != 255 {
+			t.Errorf("%s: chrome alpha=%d, want 255", position, alpha)
+		}
+		left, right := panes[0].bounds, panes[1].bounds
+		if alpha := frame.RGBAAt(int((left.X+left.W+right.X)/2), int(left.Y+left.H/2)).A; alpha != 255 {
+			t.Errorf("%s: divider alpha=%d, want 255", position, alpha)
+		}
+	}
+	main.SetPreferences(ui.Preferences{ReduceTransparency: true})
+	main.Advance(300 * time.Millisecond)
+	for _, pane := range a.tab().panes() {
+		r := pane.bounds
+		if alpha := main.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2)).A; alpha != 255 {
+			t.Errorf("reduce transparency: pane alpha=%d, want 255", alpha)
+		}
+	}
+}
+
+func TestGlassSurfaceHighlights(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, main := newTestApp(t)
+	config.Prefs = config.Settings{
+		Material:            config.MaterialGlass,
+		GlassIntensity:      31,
+		TermPaletteDark:     "Xcode Dark",
+		FollowTerminalTheme: true,
+	}
+	a.palettes = [2]theme.Palette{}
+	main.SetVibrancy(true)
+	main.SetScale(2)
+	main.SetDark(true)
+
+	// Composite the translucent frame over a dark backdrop before comparing its pixels.
+	luminance := func(c color.RGBA) float64 {
+		remaining := 1 - float64(c.A)/255
+		return 0.2126*(float64(c.R)+32*remaining) +
+			0.7152*(float64(c.G)+32*remaining) +
+			0.0722*(float64(c.B)+38*remaining)
+	}
+	for _, position := range []string{config.TabBarLeft, config.TabBarTop} {
+		config.Prefs.TabBarPosition = position
+		main.Frame()
+		main.Advance(300 * time.Millisecond)
+		main.Frame()
+		var tab ui.AccessInfo
+		var ok bool
+		if position == config.TabBarLeft {
+			tab, ok = main.AccessByRole(ui.RoleButton, a.tab().sidebarLabel())
+		} else {
+			name, detail := a.tab().label()
+			tab, ok = main.AccessByRole(ui.RoleTab, name+" "+detail)
+		}
+		if !ok {
+			t.Fatalf("%s: selected tab not found", position)
+		}
+		frame := main.Image()
+		for _, surface := range []struct {
+			name   string
+			bounds ui.Rect
+		}{{"pane", a.tab().Focus.bounds}, {"tab", tab.Bounds}} {
+			r := surface.bounds
+			x, top := int((r.X+r.W*0.75)*2), int(r.Y*2)
+			inside := luminance(frame.RGBAAt(x, top+10))
+			peak := float64(0)
+			for dy := range 5 {
+				peak = max(peak, luminance(frame.RGBAAt(x, top+dy)))
+			}
+			contrast := peak - inside
+			if contrast < 25 || contrast > 85 {
+				t.Errorf("%s %s: edge brightness differs from the interior by %.1f, want 25–85",
+					position, surface.name, contrast)
+			}
 		}
 	}
 }

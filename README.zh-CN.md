@@ -2,13 +2,11 @@
 
 <img src="resources/icon.png" alt="Gosthy" width="120">
 
-# Gosthy
+# Gosthy (/ˈɡoʊsti/, "ghost-ee")
 
 [English](README.md) | **简体中文**
 
-**带侧栏的本地持久终端。**
-
-使用 [MyGo](https://github.com/egoist/mygo)（原生 GPU UI）与 Ghostty 的 `libghostty-vt` 构建。
+**本地原生终端，支持持久会话，使用 [MyGo](https://github.com/egoist/mygo) 和 [libghostty-vt](https://github.com/ghostty-org/ghostty) 构建。**
 
 [![CI](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml/badge.svg)](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml)
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=flat)](https://go.dev/dl/)

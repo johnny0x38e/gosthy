@@ -362,7 +362,7 @@ func settingsStyle() settingsMetrics {
 func (a *App) settingsView(c *ui.Context) {
 	k := a.windowColors(c)
 	m := settingsStyle()
-	styleWindowBackground(c, a.settingsWin, k.Bg)
+	styleWindowBackground(c, a.settingsWin, k.Bg, config.Prefs.Glass())
 	if runtime.GOOS == "windows" && a.settingsWin != nil {
 		// Windows runs no menu shortcuts in windows of native UI, so the
 		// main window's shortcuts do not hear these here.
@@ -420,7 +420,7 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	sheet.Children(func() {
 		a.settingsHeader(c, k, m)
 		ui.Scroll(c.Key(a.settingsPage)).FillWidth().Grow(1).MinHeight(0).
-			ScrollbarStyle(tightScrollbarStyle()).Children(func() {
+			ScrollbarStyle(appScrollbarStyle(c, k.Text)).Children(func() {
 			ui.Column(c).FillWidth().
 				Padding(m.contentTop+m.topContentOffset, m.contentX, m.contentBottom, m.contentX).
 				Gap(m.contentGap).

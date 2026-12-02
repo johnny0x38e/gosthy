@@ -3,7 +3,7 @@
   "slug": "gosthy",
   "identifier": "dev.gosthy.app",
   "version": "0.1.0",
-  "copyright": "/ˈɡoʊsti/, \"ghost-ee\" \nNative local terminal with persistent sessions, built with mygo and libghostty-vt.",
+  "copyright": "© 2026 Johnny",
   "out": "build",
   "icon": "resources/icon.png",
   "resourcesExclude": ["AppIcon.icon", "AppIcon.icon/**"],
@@ -13,6 +13,7 @@
     "dmgTitle": "Gosthy"
   },
   "linux": {
+    "comment": "Native local terminal with persistent sessions, built with mygo and libghostty-vt.",
     "webview": false,
     "command": ["gosthy"]
   }

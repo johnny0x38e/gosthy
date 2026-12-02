@@ -2,13 +2,11 @@
 
 <img src="resources/icon.png" alt="Gosthy" width="120">
 
-# Gosthy
+# Gosthy (/ˈɡoʊsti/, "ghost-ee")
 
 **English** | [简体中文](README.zh-CN.md)
 
-**Local persistent terminal with a sidebar.**
-
-Built with [MyGo](https://github.com/egoist/mygo) (native GPU UI) and Ghostty's `libghostty-vt`.
+**Native local terminal with persistent sessions, built with [MyGo](https://github.com/egoist/mygo) and [libghostty-vt](https://github.com/ghostty-org/ghostty).**
 
 [![CI](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml/badge.svg)](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml)
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=flat)](https://go.dev/dl/)

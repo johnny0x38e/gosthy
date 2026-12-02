@@ -214,6 +214,9 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	w := full * col.AnimateWith("open", open, sidebarSlide, ui.EaseOut)
 	a.sidebarSlotW = w
 	col.Width(w).Shrink(0).Clip()
+	if paneOnlyGlass(c) {
+		col.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
+	}
 	if config.Prefs.TabBar() == config.TabBarRight {
 		col.AlignItems(ui.End)
 	} else {
@@ -242,7 +245,7 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 			ui.Scroll(c).Height(listH).
 				Padding(0, rightPad, 0, sidebarPadLeft()).
 				ScrollbarInsets(0, thumbInset, 0, 0).
-				ScrollbarStyle(tightScrollbarStyle()).
+				ScrollbarStyle(appScrollbarStyle(c, k.Text)).
 				Children(func() {
 					for i, t := range slices.Clone(a.tabs) {
 						a.sidebarSession(c, k, i, t)

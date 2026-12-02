@@ -716,7 +716,7 @@ func (a *App) palette(c *ui.Context, k *theme.Colors) {
 				}
 			})
 		listH := float32(min(max(len(items), 1)*34+12, 384))
-		ui.Scroll(c).Height(listH).Padding(6).Children(func() {
+		ui.Scroll(c).Height(listH).Padding(6).ScrollbarStyle(appScrollbarStyle(c, k.Text)).Children(func() {
 			if len(items) == 0 {
 				ui.Text(c, "No matches").FontSize(13).TextColor(k.TextFaint).Padding(14)
 			}

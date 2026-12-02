@@ -19,6 +19,13 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   foreground program and working directory, nested split-pane tree with
   click-to-focus and fold, collapsible and draggable sidebar (`Cmd+B` /
   `Ctrl+Shift+B`) with persisted width and collapsed state.
+- Settings window for appearance, window and pane materials, tab and pane
+  layout, terminal fonts, cursor, shell and working directory. Terminal themes
+  can be selected or imported from Ghostty and iTerm2.
+- Windows x64 and ARM64 installer builds and install-and-launch checks in CI;
+  Linux x86-64 and ARM64 `.deb` and `.rpm` builds, tested on Ubuntu 24.04 and
+  Fedora 44. The supported platforms are macOS 13+, Windows 11, Ubuntu 24.04
+  and Fedora 44.
 - `.golangci.yaml` for golangci-lint v2 (standard linters plus bodyclose,
   contextcheck, errorlint, exhaustive, nilerr, unused, unparam, sqlclosecheck;
   gofmt and golines at 120 columns).
@@ -29,8 +36,6 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   pull requests): `go tool mygo vet`, `go test -race ./...`, `go build ./...`,
   golangci-lint v2, icon generator check, and an `actool` job that compiles
   `resources/AppIcon.icon` on `macos-latest` (Xcode 26+) and uploads `Assets.car`.
-- `TODO.md` for the next milestone: the Settings module (entry, persistence,
-  Interface, Themes, Terminal / Typography).
 - `THIRD_PARTY_NOTICES.md` for JetBrains Mono (OFL 1.1), Lucide (ISC + Feather
   MIT), Simple Icons brand marks (with per-icon upstream licenses), and a
   trademark notice. Copies ship in `resources/licenses/` (MyGo installs them
@@ -69,6 +74,13 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
 
 #### Fixed
 
+- Session server startup, shutdown and reconnects use locks and deadlines to
+  avoid overlapping servers, stuck connections and socket removal races.
+- Avoid synchronous presents that can delay typing with Glass enabled by using
+  the window's vibrancy for panes and selected tabs.
+- Scroll bars share one faint style in the terminal, the session list, the
+  Settings sheets and the command palette, instead of a nearly opaque bar that
+  followed the terminal theme.
 - Unix PTY window-size and foreground ioctls use `SyscallConn`, so Close cannot
   race with them under the race detector.
 
@@ -80,6 +92,11 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
 - v1 会话侧栏：本地会话列表（新建 / 切换 / 重命名 / 关闭）、前台程序与工作目录、
   可点击聚焦与折叠的嵌套分屏树、可折叠可拖拽侧栏（`Cmd+B` / `Ctrl+Shift+B`），
   宽度与折叠状态会持久化。
+- 设置窗口：外观、窗口与 pane 材质、标签栏与 pane 布局、终端字体、光标、shell 和
+  工作目录。终端主题可选择预设，也可从 Ghostty 和 iTerm2 导入。
+- CI 构建并安装运行 Windows x64 和 ARM64 安装包；构建 Linux x86-64 和 ARM64 的
+  `.deb`、`.rpm` 包，并在 Ubuntu 24.04 和 Fedora 44 上安装运行。支持的平台为
+  macOS 13 及以上、Windows 11、Ubuntu 24.04 和 Fedora 44。
 - `.golangci.yaml`：golangci-lint v2（标准 linter，另启用 bodyclose、contextcheck、
   errorlint、exhaustive、nilerr、unused、unparam、sqlclosecheck；gofmt 与 golines，
   行宽 120）。
@@ -89,7 +106,6 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
   `go tool mygo vet`、`go test -race ./...`、`go build ./...`、golangci-lint v2、
   图标生成校验，以及在 `macos-latest`（Xcode 26+）上用 `actool` 编译
   `resources/AppIcon.icon` 并上传 `Assets.car` 的作业。
-- `TODO.md`：下一里程碑 Settings 模块（入口、持久化、界面、主题、终端 / 字体）。
 - `THIRD_PARTY_NOTICES.md`：JetBrains Mono（OFL 1.1）、Lucide（ISC + Feather
   MIT）、Simple Icons 品牌图标（含非 CC0 条目的上游许可证）与商标声明。副本
   位于 `resources/licenses/`，MyGo 会装进 `Gosthy.app` 的
@@ -125,5 +141,9 @@ Release CI extracts a version's notes from the matching `## [vX.Y.Z]` heading.
 
 #### 修复
 
+- 会话服务的启动、关闭和重连使用锁与超时，避免服务重叠、连接卡住和套接字删除竞争。
+- pane 和选中标签改用窗口的 vibrancy，避免开启 Glass 后同步呈现可能造成的输入延迟。
+- 终端、会话列表、设置页和命令面板的滚动条统一为同一种淡色样式；此前跟随终端主题时
+  滚动条几乎不透明。
 - Unix PTY 的窗口大小与前台进程 ioctl 改为通过 `SyscallConn` 调用，避免与 Close
   在 race detector 下竞争。
