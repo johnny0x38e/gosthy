@@ -29,6 +29,20 @@ func TestCatalogIconsExist(t *testing.T) {
 	}
 }
 
+func TestCodingAgents(t *testing.T) {
+	for _, tc := range []struct {
+		process, name, glyph string
+	}{
+		{"pi", "Pi Agent", "brand:pi"},
+		{"grok", "Grok Build", "brand:grok-build"},
+	} {
+		p := Of(tc.process)
+		if p.Name != tc.name || p.Glyph != tc.glyph {
+			t.Errorf("Of(%q) = name %q glyph %q, want name %q glyph %q", tc.process, p.Name, p.Glyph, tc.name, tc.glyph)
+		}
+	}
+}
+
 func TestBrandSVGsAreReferenced(t *testing.T) {
 	used := map[string]bool{}
 	collect := func(name string) {

@@ -30,9 +30,10 @@ fonts and Lucide icons also ship inside the app at
 
 ## Brand Icons (`assets/brands/`)
 
-SVGs are taken from [Simple Icons](https://simpleicons.org/) (repository
-license: CC0 1.0 Universal; see `assets/brands/LICENSE.md`). Individual
-marks may carry a different upstream license; those still bundled here:
+Most SVGs are taken from [Simple Icons](https://simpleicons.org/)
+(repository license: CC0 1.0 Universal; see `assets/brands/LICENSE.md`).
+Individual marks may carry a different upstream license; those still
+bundled here:
 
 | File | Mark | Upstream license |
 | --- | --- | --- |
@@ -45,7 +46,10 @@ marks may carry a different upstream license; those still bundled here:
 | `deno.svg` | Deno | [MIT](https://opensource.org/license/mit) |
 
 The remaining bundled brand SVGs are used under Simple Icons’ CC0 1.0
-collection license.
+collection license. `grok-build.svg` is the Grok mark from the
+[Grok logo](https://commons.wikimedia.org/wiki/File:Grok-feb-2025-logo.svg)
+(public domain; the mark remains a trademark of X.AI Corp.) and is not
+part of Simple Icons.
 
 ## Trademark Notice
 

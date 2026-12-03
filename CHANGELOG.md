@@ -13,11 +13,13 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 ### English
 
 - Keep the macOS traffic lights steady while a program updates the window title rapidly.
+- Show Pi Agent and Grok Build in tabs, pane headers, and the sidebar with their brand marks.
 - License Gosthy under the MIT License.
 
 ### 简体中文
 
 - 程序频繁更新窗口标题时，macOS 红绿灯保持原位，不再快速跳动。
+- 标签、窗格标题和侧栏显示 Pi Agent 与 Grok Build 的品牌标识。
 - Gosthy 采用 MIT 许可证。
 
 ## [v0.1.7] - 2026-12-03

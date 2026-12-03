@@ -65,6 +65,18 @@ var (
 			TileBorder: true,
 		},
 		"claude": {Name: "Claude Code", Glyph: "brand:claude", TileBg: ui.Hex("#d97757"), TileFg: ui.Hex("#ffffff")},
+		"pi": {
+			Name:   "Pi Agent",
+			Glyph:  "brand:pi",
+			TileBg: ui.Hex("#f09082"),
+			TileFg: ui.Hex("#241a16"),
+		},
+		"grok": {
+			Name:   "Grok Build",
+			Glyph:  "brand:grok-build",
+			TileBg: ui.Hex("#141414"),
+			TileFg: ui.Hex("#ffffff"),
+		},
 		"node": {
 			Name:      "Node",
 			Glyph:     "node-hex",
