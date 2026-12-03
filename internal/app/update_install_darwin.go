@@ -11,6 +11,19 @@ import (
 	"strings"
 )
 
+// appBundle returns the nearest .app ancestor of exe. A macOS bundle lays out
+// its executable as Gosthy.app/Contents/MacOS/Gosthy.
+func appBundle(exe string) (string, bool) {
+	for dir := filepath.Dir(exe); ; dir = filepath.Dir(dir) {
+		if strings.HasSuffix(dir, ".app") {
+			return dir, true
+		}
+		if parent := filepath.Dir(dir); parent == dir {
+			return "", false
+		}
+	}
+}
+
 // installUpdatePackage mounts the downloaded disk image, replaces the
 // running app bundle with the one inside it, and opens the new bundle. The
 // caller quits this process after it returns.
@@ -25,8 +38,8 @@ func installUpdatePackage(download string) error {
 	if resolved, linkErr := filepath.EvalSymlinks(exe); linkErr == nil {
 		exe = resolved
 	}
-	bundle := filepath.Dir(filepath.Dir(exe))
-	if !strings.HasSuffix(bundle, ".app") {
+	bundle, ok := appBundle(exe)
+	if !ok {
 		return fmt.Errorf("Gosthy is not running from an app bundle: %s", exe)
 	}
 	mount, err := os.MkdirTemp("", "gosthy-update-")

@@ -86,6 +86,7 @@ type App struct {
 	win               *mygo.Window
 	settingsWin       *mygo.Window
 	settingsPage      int
+	settingsQuery     string
 	settingsFont      string
 	settingsMonoOnly  bool
 	systemFonts       []ui.FontFamily

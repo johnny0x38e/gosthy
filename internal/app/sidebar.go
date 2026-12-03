@@ -441,8 +441,12 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 			if name == "" {
 				name = "Shell"
 			}
+			weight := 500
+			if active {
+				weight = 600
+			}
 			ui.RichText(c,
-				ui.Span{Text: name, Weight: 500, Color: k.Text},
+				ui.Span{Text: name, Weight: weight, Color: k.Text},
 				ui.Span{Text: " " + detail, Weight: 400, Color: k.TextMuted},
 			).
 				FontSize(12.5).

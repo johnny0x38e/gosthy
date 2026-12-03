@@ -1,7 +1,6 @@
 package app
 
 import (
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,7 +20,6 @@ func (a *App) debugHook() {
 	if dir == "" {
 		return
 	}
-	log.SetFlags(log.Ltime | log.Lmicroseconds)
 	go func() {
 		for range time.Tick(150 * time.Millisecond) {
 			req := filepath.Join(dir, "do")

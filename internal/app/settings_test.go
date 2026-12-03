@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/session"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
@@ -32,6 +33,72 @@ func TestSettingsLanguageRendering(t *testing.T) {
 	view.SetLocale("en")
 	if !view.HasText("Appearance") || !view.HasText("Language") {
 		t.Fatalf("settings did not return to English: %v", view.Texts())
+	}
+}
+
+func TestSettingsLogs(t *testing.T) {
+	t.Setenv("GOSTHY_LOG_DIR", t.TempDir())
+	a := &App{settingsPage: settingsLogsPage}
+	view := ui.NewTester(a.settingsView, 720, 680)
+	for _, text := range []string{"Logs", "App Log", "Server Log", session.AppLogPath(), session.LogPath()} {
+		if !view.HasText(text) {
+			t.Fatalf("settings missing %q: %v", text, view.Texts())
+		}
+	}
+	reveal := func() int {
+		n := 0
+		for _, access := range view.AccessAll() {
+			if access.Role == ui.RoleButton && access.Name == "Show in File Manager" {
+				n++
+			}
+		}
+		return n
+	}
+	if reveal() != 2 {
+		t.Fatalf("log reveal buttons = %d, want 2", reveal())
+	}
+	view.SetLocale("zh-Hans")
+	for _, text := range []string{"日志", "应用日志", "服务器日志"} {
+		if !view.HasText(text) {
+			t.Fatalf("Chinese settings missing %q: %v", text, view.Texts())
+		}
+	}
+}
+
+func TestSettingsSearch(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	a := &App{}
+	view := ui.NewTester(a.settingsView, 720, 680)
+	focusSearch := func(label string) {
+		t.Helper()
+		field, ok := view.AccessByRole(ui.RoleTextField, label)
+		if !ok {
+			t.Fatalf("missing %q search field: %v", label, view.AccessAll())
+		}
+		view.ClickAt(field.Bounds.X+field.Bounds.W/2, midY(field.Bounds))
+	}
+	focusSearch("Search Settings")
+	view.Type("font")
+	view.Frame()
+	if !view.HasText("Search Results") || !view.HasText("Font size") || !view.HasText("Font family") {
+		t.Fatalf("missing font results: %v", view.Texts())
+	}
+	if err := view.Click("Font size"); err != nil {
+		t.Fatal(err)
+	}
+	if a.settingsQuery != "" || a.settingsPage != 2 {
+		t.Fatalf("search result opened page %d with query %q", a.settingsPage, a.settingsQuery)
+	}
+	if !view.HasText("Font family") || !view.HasText("Font size") {
+		t.Fatalf("terminal settings missing after search: %v", view.Texts())
+	}
+
+	view.SetLocale("zh-Hans")
+	focusSearch("搜索设置")
+	view.Type("日志")
+	view.Frame()
+	if !view.HasText("搜索结果") || !view.HasText("应用日志") || !view.HasText("服务器日志") {
+		t.Fatalf("missing Chinese log results: %v", view.Texts())
 	}
 }
 
@@ -291,10 +358,10 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	if config.Prefs.TermCursor != theme.TermCursorBar {
 		t.Fatalf("cursor %q, want Bar", config.Prefs.TermCursor)
 	}
-	if theme.TermFont.Size != 14 || theme.TermFont.LineHeight != 1.05 {
+	if theme.TermFont.Size != 13.1 || theme.TermFont.LineHeight != 1.01 {
 		t.Fatalf("terminal font: %+v", theme.TermFont)
 	}
-	if !settings.HasText("14 pt") || !settings.HasText("1.05×") {
+	if !settings.HasText("13.1 pt") || !settings.HasText("1.01×") {
 		t.Fatalf("typography values: %v", settings.Texts())
 	}
 	if !settings.HasText("Scrollback") || !settings.HasText("Preview") {

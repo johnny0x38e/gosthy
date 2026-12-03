@@ -105,12 +105,39 @@ func TestNormalizeTabBarAndPaneStyle(t *testing.T) {
 		t.Errorf("saved scrollbar mode %q, want %q", got, ScrollbarAlways)
 	}
 	s := Settings{}
-	if s.TabBar() != TabBarLeft || s.Density() != PaneComfortable || !s.VerticalTabs() {
+	if s.TabBar() != TabBarLeft || s.Density() != PaneCompact || !s.VerticalTabs() {
 		t.Fatalf("defaults tab=%q density=%q vertical=%v", s.TabBar(), s.Density(), s.VerticalTabs())
 	}
 	s.TabBarPosition, s.PaneStyle = TabBarTop, PaneCompact
 	if s.TabBar() != TabBarTop || s.Density() != PaneCompact || s.VerticalTabs() {
 		t.Fatalf("top/compact tab=%q density=%q vertical=%v", s.TabBar(), s.Density(), s.VerticalTabs())
+	}
+}
+
+func TestSettingsDefaults(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	settings := loadSettings()
+	if settings.Density() != PaneCompact {
+		t.Errorf("default density = %q, want %q", settings.Density(), PaneCompact)
+	}
+	if !settings.ShowAllTermFonts {
+		t.Error("new settings should show all terminal fonts")
+	}
+}
+
+func TestShowAllTermFontsPersists(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+	Prefs = Settings{ShowAllTermFonts: false}
+	Save()
+	if loaded := loadSettings(); loaded.ShowAllTermFonts {
+		t.Fatal("show-only-monospaced choice was not saved")
+	}
+	Prefs = Settings{ShowAllTermFonts: true}
+	Save()
+	if loaded := loadSettings(); !loaded.ShowAllTermFonts {
+		t.Fatal("show-all-fonts choice was not saved")
 	}
 }
 
@@ -162,7 +189,7 @@ func TestSettingsJSONRoundTrip(t *testing.T) {
 	if invalid.TabBarPosition != "" || invalid.PaneStyle != "" {
 		t.Fatalf("invalid not cleared: %+v", invalid)
 	}
-	if invalid.TabBar() != TabBarLeft || invalid.Density() != PaneComfortable {
+	if invalid.TabBar() != TabBarLeft || invalid.Density() != PaneCompact {
 		t.Fatalf("fallback tab=%q density=%q", invalid.TabBar(), invalid.Density())
 	}
 

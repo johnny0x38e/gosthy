@@ -10,6 +10,36 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.4] - 2026-12-03
+
+### English
+
+- Fix in-app update installation on macOS.
+- Write application logs to app.log and show both log paths in Settings.
+- Group the Settings navigation and add a settings search field.
+- Make selected tabs and sidebar rows clearer in light glass.
+- Remove the border from Settings inputs and show a thicker accent ring when focused.
+- Default to compact panes and show all terminal fonts.
+- Step font size by 0.1 pt and line height by 0.01.
+- Use the settings pill style for the theme import buttons.
+- Use the standard switch for Show Only Monospaced Fonts.
+
+Install 0.1.4 manually once when coming from an earlier macOS build; their updater cannot install it.
+
+### 简体中文
+
+- 修复 macOS 应用内安装更新时无法识别应用包的问题。
+- 应用日志写入 app.log，并在设置中显示应用和服务器日志路径。
+- 设置侧栏按分组排列，并增加设置搜索框。
+- 提高浅色玻璃模式下选中标签和行的可辨识度。
+- 设置输入框去掉常驻边框，聚焦时显示加粗的强调边框。
+- 默认使用紧凑窗格，并默认显示全部终端字体。
+- 字体大小按 0.1 pt 步进，行高按 0.01 步进。
+- 主题导入按钮改用设置页的胶囊按钮样式。
+- “仅显示等宽字体”改用标准开关。
+
+从更早的 macOS 版本升级时，需要手动安装一次 0.1.4；旧版安装器无法完成这次安装。
+
 ## [v0.1.3] - 2026-12-03
 
 ### English

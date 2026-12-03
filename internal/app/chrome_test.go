@@ -176,6 +176,7 @@ func TestPaneOnlyGlassKeepsChromeOpaque(t *testing.T) {
 		Material:       config.MaterialClassic,
 		PaneMaterial:   config.MaterialGlass,
 		GlassIntensity: 45,
+		PaneStyle:      config.PaneComfortable,
 	}
 	main.SetVibrancy(true)
 	a.split(false)
@@ -232,6 +233,7 @@ func TestGlassSurfaceHighlights(t *testing.T) {
 		GlassIntensity:      31,
 		TermPaletteDark:     "Xcode Dark",
 		FollowTerminalTheme: true,
+		PaneStyle:           config.PaneComfortable,
 	}
 	a.palettes = [2]theme.Palette{}
 	main.SetVibrancy(true)

@@ -57,7 +57,7 @@ func newTestApp(t *testing.T) (*App, *ui.Tester) {
 	config.Prefs.SidebarCollapsed = false
 	config.Prefs.SidebarWidth = 0
 	config.Prefs.TabBarPosition = ""
-	config.Prefs.PaneStyle = ""
+	config.Prefs.PaneStyle = config.PaneComfortable
 	go session.Serve()
 	var client *session.Client
 	for range 100 {

@@ -32,7 +32,11 @@ func Run() error {
 			ignore(os.Setenv("GOSTHY_DIR", dir))
 		}
 	}
-	ignore(session.PrepareDirs())
+	if err := session.PrepareDirs(); err != nil {
+		log.Printf("preparing app directories: %v", err)
+	}
+	stopAppLog := startAppLog()
+	defer stopAppLog()
 	theme.RegisterFonts()
 	config.Load()
 	mygo.App.SetWindowStateStore(config.WindowStore{})
@@ -50,6 +54,7 @@ func Run() error {
 		a.chosenLocale = mygo.App.ChosenLocale()
 		a.updateLocale(mygo.App.Locale())
 		a.updates.version = mygo.App.Version()
+		log.Printf("Gosthy %s started (locale %s)", a.updates.version, a.chosenLocale)
 		update.CleanDownloads(session.TmpDir(), a.updates.version)
 		a.open()
 		a.scheduleUpdateCheck()

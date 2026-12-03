@@ -191,6 +191,9 @@ func LogDir() string {
 	return filepath.Join(Dir(), "logs")
 }
 
+// AppLogPath returns the application's log file.
+func AppLogPath() string { return filepath.Join(LogDir(), "app.log") }
+
 // LogPath returns the server's log file.
 func LogPath() string { return filepath.Join(LogDir(), "server.log") }
 

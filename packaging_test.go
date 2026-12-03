@@ -88,7 +88,7 @@ func TestPackagedApp(t *testing.T) {
 	t.Cleanup(func() { logFile.Close() })
 	t.Cleanup(func() {
 		if t.Failed() {
-			for _, path := range []string{logPath, session.LogPath()} {
+			for _, path := range []string{logPath, session.AppLogPath(), session.LogPath()} {
 				contents, _ := os.ReadFile(path)
 				t.Logf("%s:\n%s", filepath.Base(path), contents)
 			}

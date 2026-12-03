@@ -127,6 +127,17 @@ func TestDir(t *testing.T) {
 	}
 }
 
+func TestLogPaths(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOSTHY_LOG_DIR", dir)
+	if got, want := AppLogPath(), filepath.Join(dir, "app.log"); got != want {
+		t.Errorf("app log path = %q, want %q", got, want)
+	}
+	if got, want := LogPath(), filepath.Join(dir, "server.log"); got != want {
+		t.Errorf("server log path = %q, want %q", got, want)
+	}
+}
+
 func TestPrepareDirs(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GOSTHY_DIR", dir)

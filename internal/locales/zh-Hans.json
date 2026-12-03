@@ -209,5 +209,11 @@
   "updateRetry": "重试",
   "updateProgress": "{value, number, percent}",
   "automaticUpdates": "自动更新",
-  "updateAccessRequired": "需要 GitHub 发布访问权限"
+  "updateAccessRequired": "需要 GitHub 发布访问权限",
+  "searchSettings": "搜索设置",
+  "searchResults": "搜索结果",
+  "logs": "日志",
+  "appLog": "应用日志",
+  "serverLog": "服务器日志",
+  "showInFileManager": "在文件管理器中显示"
 }

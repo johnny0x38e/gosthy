@@ -35,7 +35,7 @@ type Settings struct {
 	// session sidebar; top and bottom are a horizontal tab strip. The two
 	// never show together.
 	TabBarPosition string `json:"tabBarPosition,omitempty"`
-	// PaneStyle is "comfortable" or "compact". Empty follows PaneComfortable.
+	// PaneStyle is "comfortable" or "compact". Empty follows PaneCompact.
 	PaneStyle string `json:"paneStyle,omitempty"`
 	// ScrollbarMode is when terminal panes show their scroll bars:
 	// "scroll", "hover", or "always". Empty follows ScrollbarWhileScrolling.
@@ -50,7 +50,8 @@ type Settings struct {
 	TermPaletteLight    string `json:"termPaletteLight,omitempty"`
 	TermPaletteDark     string `json:"termPaletteDark,omitempty"`
 	FollowTerminalTheme bool   `json:"followTerminalTheme,omitzero"`
-	ShowAllTermFonts    bool   `json:"showAllTermFonts,omitzero"`
+	// ShowAllTermFonts lists non-monospaced fonts too; new settings start true.
+	ShowAllTermFonts bool `json:"showAllTermFonts"`
 	// TermFontFamily is a font family name. Empty uses JetBrains Mono.
 	TermFontFamily string `json:"termFontFamily,omitempty"`
 	// TermCursor is "Block", "Bar", or "Underline". Empty uses Block.
@@ -123,7 +124,7 @@ func Load() {
 }
 
 func loadSettings() Settings {
-	defaults := Settings{GlassIntensity: DefaultGlassIntensity}
+	defaults := Settings{GlassIntensity: DefaultGlassIntensity, ShowAllTermFonts: true}
 	settings := defaults
 	if b, readErr := os.ReadFile(Path()); readErr == nil {
 		if err := json.Unmarshal(b, &settings); err != nil {
@@ -251,7 +252,7 @@ func NormalizeTabBar(s string) string {
 }
 
 // NormalizePaneStyle returns a stored pane style: a known value, or empty
-// for the default (comfortable). Unknown strings fall back to empty.
+// for the default (compact). Unknown strings fall back to empty.
 func NormalizePaneStyle(s string) string {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case PaneComfortable, PaneCompact:
@@ -333,10 +334,10 @@ func (s Settings) TabBar() string {
 	return s.TabBarPosition
 }
 
-// Density is the pane style in effect, defaulting to comfortable.
+// Density is the pane style in effect, defaulting to compact.
 func (s Settings) Density() string {
 	if s.PaneStyle == "" {
-		return PaneComfortable
+		return PaneCompact
 	}
 	return s.PaneStyle
 }

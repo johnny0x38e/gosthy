@@ -5,6 +5,7 @@ import (
 	"math"
 	"runtime"
 	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -226,6 +227,7 @@ func (a *App) setPaneStyle(style string) {
 
 // setFontSize changes the size of the terminals' text, in every pane.
 func (a *App) setFontSize(size float32) {
+	size = float32(math.Round(float64(size)*10) / 10)
 	size = min(max(size, 8), 32)
 	config.Prefs.FontSize = size
 	theme.TermFont.Size = size
@@ -315,16 +317,26 @@ func (a *App) checkPreferenceMenu(id string) {
 	}
 }
 
-const settingsUpdatesPage = 3
+const (
+	settingsInterfacePage = 0
+	settingsThemesPage    = 1
+	settingsTerminalPage  = 2
+	settingsUpdatesPage   = 3
+	settingsLogsPage      = 4
+)
 
+// settingsPages lists Settings in navigation order. A change of group adds
+// a gap between sections.
 var settingsPages = [...]struct {
 	label func(locales.Messages) string
 	icon  string
+	group int
 }{
-	{locales.Messages.Interface, "layout-grid"},
-	{locales.Messages.Themes, "sparkles"},
-	{locales.Messages.Terminal, "terminal"},
-	{locales.Messages.Updates, "rotate-ccw"},
+	{locales.Messages.Interface, "layout-grid", 0},
+	{locales.Messages.Themes, "sparkles", 0},
+	{locales.Messages.Terminal, "terminal", 1},
+	{locales.Messages.Updates, "rotate-ccw", 2},
+	{locales.Messages.Logs, "file-code", 2},
 }
 
 // terminalScrollbackSizes are the scrollback lengths Settings offers, in
@@ -335,9 +347,9 @@ var terminalScrollbackSizes = []int{2, 4, 8, 16, 32, 64}
 // the window's shell, its outer inset and the sheet's corners, while the
 // content keeps the same sizes in both styles.
 type settingsMetrics struct {
-	outer, sheetRadius, sidebarW, sidebarXPad         float32
-	navH, navGap, navRadius, navPad, navIcon, navFont float32
-	iconGap                                           float32
+	outer, sheetRadius, sidebarW, sidebarXPad                      float32
+	navH, navGap, navGroupGap, navRadius, navPad, navIcon, navFont float32
+	iconGap                                                        float32
 
 	titleSize, contentTop, contentX, contentBottom, contentGap float32
 	topContentOffset                                           float32
@@ -355,7 +367,7 @@ type settingsMetrics struct {
 func settingsStyle() settingsMetrics {
 	return settingsMetrics{
 		outer: paneInset(), sheetRadius: paneRadius(), sidebarW: 200, sidebarXPad: 12,
-		navH: 32, navGap: 2, navRadius: 16, navPad: 8, navIcon: 16, navFont: 12.5, iconGap: 8,
+		navH: 32, navGap: 2, navGroupGap: 16, navRadius: 16, navPad: 8, navIcon: 16, navFont: 12.5, iconGap: 8,
 		titleSize: 17, contentTop: 22, contentX: 24, contentBottom: 24, contentGap: 20, topContentOffset: 8,
 		sectionGap: 8, groupRadius: cardR, sectionFont: 12.5,
 		rowH: 44, rowPad: 14, rowGap: 12, rowFont: 13,
@@ -402,12 +414,17 @@ func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics)
 		}
 		ui.Column(c).FillWidth().Padding(m.topContentOffset, m.sidebarXPad, 0, m.sidebarXPad).
 			Gap(m.navGap).Children(func() {
+			a.settingsSearchField(c, k)
+			searching := strings.TrimSpace(a.settingsQuery) != ""
 			for i, page := range settingsPages {
-				selected := a.settingsPage == i
+				if i > 0 && page.group != settingsPages[i-1].group {
+					ui.Box(c).FillWidth().Height(m.navGroupGap)
+				}
+				selected := a.settingsPage == i && !searching
 				label := page.label(locales.In(c.Locale()))
 				button := ui.Button(c.Key(i), "").Label(label).FillWidth().Height(m.navH).
 					Padding(0, m.navPad).Gap(m.iconGap).Justify(ui.Start).BorderWidth(0).Radius(m.navRadius).
-					AccessSelected(selected).OnClick(func() { a.settingsPage = i })
+					AccessSelected(selected).OnClick(func() { a.settingsPage = i; a.settingsQuery = "" })
 				switch {
 				case selected:
 					tabSelection(c, button, k, m.navRadius)
@@ -422,7 +439,11 @@ func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics)
 						color = k.Text
 					}
 					ui.Icon(c, programs.Icon(page.icon)).Size(m.navIcon, m.navIcon).TextColor(color)
-					ui.Text(c, label).FontSize(m.navFont).FontWeight(500).TextColor(color)
+					weight := 500
+					if selected {
+						weight = 600
+					}
+					ui.Text(c, label).FontSize(m.navFont).FontWeight(weight).TextColor(color)
 				})
 			}
 		})
@@ -430,26 +451,42 @@ func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics)
 }
 
 func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
+	searching := strings.TrimSpace(a.settingsQuery) != ""
+	label := settingsPages[a.settingsPage].label(messages)
+	if searching {
+		label = messages.SearchResults()
+	}
 	sheet := ui.Column(c.Key("settings-sheet")).Fill().Clip().Radius(m.sheetRadius).
-		Role(ui.RoleMain).Label(settingsPages[a.settingsPage].label(locales.In(c.Locale())))
+		Role(ui.RoleMain).Label(label)
 	stylePaneCard(sheet, k, k.Panel, m.sheetRadius, glassStrength(c, config.Prefs.Glass()), c.WindowActive(), false)
 	sheet.Children(func() {
 		a.settingsHeader(c, k, m)
-		ui.Scroll(c.Key(a.settingsPage)).FillWidth().Grow(1).MinHeight(0).
+		var scrollKey any = a.settingsPage
+		if searching {
+			scrollKey = "settings-search-results"
+		}
+		ui.Scroll(c.Key(scrollKey)).FillWidth().Grow(1).MinHeight(0).
 			ScrollbarStyle(appScrollbarStyle(c, k.Text)).Children(func() {
 			ui.Column(c).FillWidth().
 				Padding(m.contentTop+m.topContentOffset, m.contentX, m.contentBottom, m.contentX).
 				Gap(m.contentGap).
 				Children(func() {
+					if searching {
+						a.settingsSearchResults(c, k, m)
+						return
+					}
 					switch a.settingsPage {
-					case 0:
+					case settingsInterfacePage:
 						a.interfaceSettings(c, k, m)
-					case 1:
+					case settingsThemesPage:
 						a.themesSettings(c, k, m)
-					case 2:
+					case settingsTerminalPage:
 						a.typographySettings(c, k, m)
 					case settingsUpdatesPage:
 						a.updateSettings(c, k, m)
+					case settingsLogsPage:
+						a.logsSettings(c, k, m)
 					}
 				})
 		})
@@ -460,13 +497,18 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 func settingsChromeH(c *ui.Context) float32 { return max(titleH, c.TitleBar().Bottom) }
 
 func (a *App) settingsHeader(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
+	label := settingsPages[a.settingsPage].label(messages)
+	if strings.TrimSpace(a.settingsQuery) != "" {
+		label = messages.SearchResults()
+	}
 	row := ui.Row(c.Key("settings-header")).Height(settingsChromeH(c)-2*m.outer).Padding(0, 10, 0, m.contentX).
-		Gap(12).AlignItems(ui.Center).Role(ui.RoleBanner).Label(locales.In(c.Locale()).Settings())
+		Gap(12).AlignItems(ui.Center).Role(ui.RoleBanner).Label(messages.Settings())
 	if windowsTitleHeight(c) == 0 {
 		row.DragWindow()
 	}
 	row.Children(func() {
-		ui.Text(c, settingsPages[a.settingsPage].label(locales.In(c.Locale()))).
+		ui.Text(c, label).
 			FontSize(m.titleSize).
 			FontWeight(600).
 			TextColor(k.Text).
@@ -631,7 +673,7 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 				Label(messages.ChooseFontFamily()).OnChange(func() { a.setTermFontFamily(a.settingsFont) })
 		})
 		settingsRow(c, k, m, "show-only-monospaced-fonts", messages.ShowOnlyMonospacedFonts(), false, func() {
-			settingsCheckbox(c.Key("monospaced-fonts"), k, &a.settingsMonoOnly).
+			ui.Switch(c.Key("monospaced-fonts"), &a.settingsMonoOnly).
 				Label(messages.ShowOnlyMonospacedFonts()).OnChange(a.saveFontFilter)
 		}, func() {
 			a.settingsMonoOnly = !a.settingsMonoOnly
@@ -641,14 +683,15 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 			size := theme.TermFont.Size
 			settingsNumber(c, k, m, messages.FontSizeName(), fmt.Sprintf("%g pt", size),
 				size > 8, size < 32, func(delta float32) {
-					a.setFontSize(size + delta)
+					next := float32(math.Round(float64(size+0.1*delta)*10) / 10)
+					a.setFontSize(next)
 				})
 		})
 		settingsRow(c, k, m, "line-height", messages.LineHeight(), false, func() {
 			height := theme.TermFont.LineHeight
 			settingsNumber(c, k, m, messages.LineHeightName(), fmt.Sprintf("%.2f×", height),
 				height > 0.75, height < 2, func(delta float32) {
-					next := float32(math.Round(float64(height+0.05*delta)*100) / 100)
+					next := float32(math.Round(float64(height+0.01*delta)*100) / 100)
 					a.setLineHeight(next)
 				})
 		})
@@ -872,24 +915,14 @@ func styleSettingsCombobox(c *ui.Context, k *theme.Colors, m settingsMetrics, co
 
 func settingsTextInput(c *ui.Context, k *theme.Colors, m settingsMetrics, value *string) ui.Element {
 	input := ui.TextInputBase(c, value).Width(230).Height(m.controlH).Padding(0, 9).
-		Radius(m.controlRadius).Background(k.Hover).Border(1, k.TrackBorder).FontSize(m.controlFont).
-		TextColor(k.Text).FocusRing(true).FocusRingOffset(-1)
-	if input.Hovered() || input.Focused() {
-		input.Background(k.Pressed)
+		Radius(m.controlRadius).Background(k.TabActive).BorderWidth(0).FontSize(m.controlFont).
+		TextColor(k.Text).FocusRing(false)
+	if input.Focused() {
+		input.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			p.Stroke(r, c.Theme().Accent, m.controlRadius, 3)
+		})
 	}
 	return input
-}
-
-func settingsCheckbox(c *ui.Context, k *theme.Colors, checked *bool) ui.Element {
-	checkbox := ui.CheckboxBase(c, checked).Size(19, 19).Center().Radius(6).
-		Background(k.Hover).Border(1, k.TrackBorder)
-	if checkbox.Hovered() || checkbox.Pressed() || *checked {
-		checkbox.Background(k.Pressed)
-	}
-	if *checked {
-		checkbox.Children(func() { ui.Icon(c, programs.Icon("check")).Size(13, 13).TextColor(k.Text) })
-	}
-	return checkbox
 }
 
 func settingsNumber(

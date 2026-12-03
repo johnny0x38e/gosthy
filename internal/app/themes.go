@@ -125,18 +125,18 @@ func (a *App) themesSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 					Role(ui.RoleButton).
 					Label(messages.ImportThemeAction(string(source))).
 					Height(m.controlH).
-					Padding(0, 10).
-					Radius(m.controlRadius).
+					Padding(0, 12).
+					Radius(m.controlH / 2).
 					Background(k.Hover).
-					Border(1, k.TrackBorder).
+					BorderWidth(0).
 					Disabled(a.editingThemeFiles).
 					OnClick(func() { a.importTerminalTheme(source, dark) })
 				if !a.editingThemeFiles && (button.Hovered() || button.Pressed()) {
 					button.Background(k.Pressed)
 				}
-				button.Children(
-					func() { ui.Text(c, messages.ImportEllipsis()).FontSize(m.controlFont).TextColor(k.Text) },
-				)
+				button.Children(func() {
+					ui.Text(c, messages.ImportEllipsis()).FontSize(m.controlFont).FontWeight(500).TextColor(k.Text)
+				})
 			})
 		}
 	})

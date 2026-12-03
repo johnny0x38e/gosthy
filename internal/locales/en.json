@@ -210,5 +210,11 @@
   "updateRetry": "Retry",
   "updateProgress": "{value, number, percent}",
   "automaticUpdates": "Automatic Updates",
-  "updateAccessRequired": "GitHub release access required"
+  "updateAccessRequired": "GitHub release access required",
+  "searchSettings": "Search Settings",
+  "searchResults": "Search Results",
+  "logs": "Logs",
+  "appLog": "App Log",
+  "serverLog": "Server Log",
+  "showInFileManager": "Show in File Manager"
 }

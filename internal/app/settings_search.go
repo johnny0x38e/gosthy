@@ -1,0 +1,180 @@
+package app
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/johnny0x38e/gosthy/internal/locales"
+	"github.com/johnny0x38e/gosthy/internal/programs"
+	"github.com/johnny0x38e/gosthy/internal/theme"
+)
+
+type settingsSearchItem struct {
+	page      int
+	label     func(locales.Messages) string
+	pageEntry bool
+}
+
+// settingsSearchItems indexes the settings by page. A page entry opens the
+// page itself; the entries after it find a setting on that page. Keep the
+// list in sync with the settingsRow labels on each page.
+var settingsSearchItems = []settingsSearchItem{
+	{settingsInterfacePage, locales.Messages.Interface, true},
+	{settingsInterfacePage, locales.Messages.Appearance, false},
+	{settingsInterfacePage, locales.Messages.Layout, false},
+	{settingsInterfacePage, locales.Messages.Mode, false},
+	{settingsInterfacePage, locales.Messages.WindowMaterial, false},
+	{settingsInterfacePage, locales.Messages.PaneMaterial, false},
+	{settingsInterfacePage, locales.Messages.GlassIntensity, false},
+	{settingsInterfacePage, locales.Messages.TabBarPosition, false},
+	{settingsInterfacePage, locales.Messages.PaneStyle, false},
+	{settingsInterfacePage, locales.Messages.DefaultSplitDirection, false},
+	{settingsInterfacePage, locales.Messages.EqualizeOnSplit, false},
+	{settingsInterfacePage, locales.Messages.CollapseSidebar, false},
+	{settingsInterfacePage, locales.Messages.SidebarWidth, false},
+	{settingsInterfacePage, locales.Messages.StartCollapsed, false},
+	{settingsInterfacePage, locales.Messages.Language, false},
+
+	{settingsThemesPage, locales.Messages.Themes, true},
+	{settingsThemesPage, locales.Messages.Light, false},
+	{settingsThemesPage, locales.Messages.Dark, false},
+	{settingsThemesPage, locales.Messages.UseTerminalColorsThroughoutGosthy, false},
+	{settingsThemesPage, locales.Messages.ImportTheme, false},
+
+	{settingsTerminalPage, locales.Messages.Terminal, true},
+	{settingsTerminalPage, locales.Messages.Typography, false},
+	{settingsTerminalPage, locales.Messages.Session, false},
+	{settingsTerminalPage, locales.Messages.Preview, false},
+	{settingsTerminalPage, locales.Messages.FontFamily, false},
+	{settingsTerminalPage, locales.Messages.ShowOnlyMonospacedFonts, false},
+	{settingsTerminalPage, locales.Messages.FontSize, false},
+	{settingsTerminalPage, locales.Messages.LineHeight, false},
+	{settingsTerminalPage, locales.Messages.Cursor, false},
+	{settingsTerminalPage, locales.Messages.ScrollbarVisibility, false},
+	{settingsTerminalPage, locales.Messages.Scrollback, false},
+	{settingsTerminalPage, locales.Messages.Shell, false},
+	{settingsTerminalPage, locales.Messages.WorkingDirectory, false},
+
+	{settingsUpdatesPage, locales.Messages.Updates, true},
+	{settingsUpdatesPage, locales.Messages.InstalledUpdateVersion, false},
+	{settingsUpdatesPage, locales.Messages.CheckForUpdates, false},
+	{settingsUpdatesPage, locales.Messages.AutomaticUpdateChecks, false},
+	{settingsUpdatesPage, locales.Messages.UpdateCheckFrequency, false},
+	{settingsUpdatesPage, locales.Messages.AutomaticUpdateDownloads, false},
+
+	{settingsLogsPage, locales.Messages.Logs, true},
+	{settingsLogsPage, locales.Messages.AppLog, false},
+	{settingsLogsPage, locales.Messages.ServerLog, false},
+}
+
+type settingsSearchResult struct {
+	page          int
+	label, detail string
+	icon          string
+}
+
+func (a *App) settingsSearchField(c *ui.Context, k *theme.Colors) {
+	messages := locales.In(c.Locale())
+	row := ui.Row(c.Key("settings-search")).FillWidth().Height(30).Padding(0, 9).Gap(6).
+		AlignItems(ui.Center).Radius(15).Background(k.Hover).Margin(0, 0, 8, 0)
+	var input ui.Element
+	row.Children(func() {
+		ui.Icon(c, programs.Icon("search")).Size(14, 14).TextColor(k.TextFaint)
+		input = ui.TextInputBase(c.Key("settings-search-input"), &a.settingsQuery).
+			Grow(1).MinWidth(0).Height(26).FontSize(12.5).TextColor(k.Text).
+			Placeholder(messages.SearchSettings()).PlaceholderColor(k.TextFaint).
+			Label(messages.SearchSettings()).Search().
+			BorderWidth(0).Background(ui.Transparent).FocusRing(false)
+		if input.Shortcut(0, ui.KeyEscape) {
+			a.settingsQuery = ""
+		}
+	})
+	if input.Focused() {
+		row.Background(k.TabActive).DrawOver(func(p *ui.Painter, r ui.Rect) {
+			p.Stroke(r, c.Theme().Accent, 15, 3)
+		})
+	}
+}
+
+func (a *App) settingsSearchResults(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
+	results := a.settingsSearchMatches(c.Locale())
+	if len(results) == 0 {
+		ui.Text(c, messages.NoMatches()).FontSize(m.noteFont).TextColor(k.TextFaint)
+		return
+	}
+	settingsSection(c, k, m, "", "settings-search-results", func() {
+		for i, result := range results {
+			a.settingsSearchRow(c, k, m, i, result, i == len(results)-1)
+		}
+	})
+}
+
+func (a *App) settingsSearchRow(
+	c *ui.Context,
+	k *theme.Colors,
+	m settingsMetrics,
+	i int,
+	result settingsSearchResult,
+	last bool,
+) {
+	row := ui.Row(c.Key(fmt.Sprintf("settings-search-%d", i))).FillWidth().Height(40).
+		Padding(0, m.rowPad).Gap(10).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(result.label).
+		OnClick(func() {
+			a.settingsPage = result.page
+			a.settingsQuery = ""
+		})
+	if row.Hovered() {
+		row.Background(k.Hover)
+	}
+	row.Children(func() {
+		ui.Icon(c, programs.Icon(result.icon)).Size(15, 15).TextColor(k.TextMuted)
+		ui.Text(c, result.label).FontSize(m.rowFont).TextColor(k.Text).
+			MinWidth(0).SingleLine().Ellipsis("…").Shrink(1)
+		if result.detail != "" {
+			ui.Text(c, result.detail).FontSize(m.noteFont).TextColor(k.TextFaint).
+				SingleLine().Ellipsis("…").Shrink(0)
+		}
+	})
+	if !last {
+		ui.Row(c).FillWidth().Height(1).Padding(0, m.rowPad).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).FillWidth().Height(0.5).Background(k.TabSep)
+		})
+	}
+}
+
+func (a *App) settingsSearchMatches(locale string) []settingsSearchResult {
+	query := strings.ToLower(strings.TrimSpace(a.settingsQuery))
+	if query == "" {
+		return nil
+	}
+	messages := locales.In(locale)
+	results := make([]settingsSearchResult, 0, 8)
+	for _, item := range settingsSearchItems {
+		if !settingsLabelMatches(query, item.label) {
+			continue
+		}
+		result := settingsSearchResult{
+			page:  item.page,
+			label: item.label(messages),
+			icon:  settingsPages[item.page].icon,
+		}
+		if !item.pageEntry {
+			result.detail = settingsPages[item.page].label(messages)
+		}
+		results = append(results, result)
+	}
+	return results
+}
+
+func settingsLabelMatches(query string, label func(locales.Messages) string) bool {
+	for _, locale := range []string{"en", "zh-Hans"} {
+		if strings.Contains(strings.ToLower(label(locales.In(locale))), query) {
+			return true
+		}
+	}
+	return false
+}

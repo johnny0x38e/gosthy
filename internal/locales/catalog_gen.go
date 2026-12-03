@@ -2153,3 +2153,63 @@ func UpdateAccessRequired() string { return In(i18n.Locale()).UpdateAccessRequir
 func (msgs Messages) UpdateAccessRequired() string {
 	return Catalog.Format(msgs.locale, "updateAccessRequired", nil)
 }
+
+// SearchSettings says "Search Settings"
+// in the language the app shows.
+func SearchSettings() string { return In(i18n.Locale()).SearchSettings() }
+
+// SearchSettings says "Search Settings"
+// in the language of msgs.
+func (msgs Messages) SearchSettings() string {
+	return Catalog.Format(msgs.locale, "searchSettings", nil)
+}
+
+// SearchResults says "Search Results"
+// in the language the app shows.
+func SearchResults() string { return In(i18n.Locale()).SearchResults() }
+
+// SearchResults says "Search Results"
+// in the language of msgs.
+func (msgs Messages) SearchResults() string {
+	return Catalog.Format(msgs.locale, "searchResults", nil)
+}
+
+// Logs says "Logs"
+// in the language the app shows.
+func Logs() string { return In(i18n.Locale()).Logs() }
+
+// Logs says "Logs"
+// in the language of msgs.
+func (msgs Messages) Logs() string {
+	return Catalog.Format(msgs.locale, "logs", nil)
+}
+
+// AppLog says "App Log"
+// in the language the app shows.
+func AppLog() string { return In(i18n.Locale()).AppLog() }
+
+// AppLog says "App Log"
+// in the language of msgs.
+func (msgs Messages) AppLog() string {
+	return Catalog.Format(msgs.locale, "appLog", nil)
+}
+
+// ServerLog says "Server Log"
+// in the language the app shows.
+func ServerLog() string { return In(i18n.Locale()).ServerLog() }
+
+// ServerLog says "Server Log"
+// in the language of msgs.
+func (msgs Messages) ServerLog() string {
+	return Catalog.Format(msgs.locale, "serverLog", nil)
+}
+
+// ShowInFileManager says "Show in File Manager"
+// in the language the app shows.
+func ShowInFileManager() string { return In(i18n.Locale()).ShowInFileManager() }
+
+// ShowInFileManager says "Show in File Manager"
+// in the language of msgs.
+func (msgs Messages) ShowInFileManager() string {
+	return Catalog.Format(msgs.locale, "showInFileManager", nil)
+}

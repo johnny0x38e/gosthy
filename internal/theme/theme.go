@@ -58,7 +58,7 @@ var lightColors = Colors{
 
 	Track:       ui.RGBA(255, 255, 255, 0.5),
 	TrackBorder: ui.RGBA(0, 0, 0, 0.06),
-	TabActive:   ui.RGBA(255, 255, 255, 0.97),
+	TabActive:   ui.RGBA(255, 255, 255, 1),
 	TabBorder:   ui.RGBA(0, 0, 0, 0.09),
 	TabSep:      ui.RGBA(0, 0, 0, 0.13),
 	PaneDivider: ui.RGBA(0, 0, 0, 0.04),
