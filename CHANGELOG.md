@@ -12,10 +12,12 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### English
 
+- Keep the macOS traffic lights steady while a program updates the window title rapidly.
 - License Gosthy under the MIT License.
 
 ### 简体中文
 
+- 程序频繁更新窗口标题时，macOS 红绿灯保持原位，不再快速跳动。
 - Gosthy 采用 MIT 许可证。
 
 ## [v0.1.7] - 2026-12-03

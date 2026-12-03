@@ -48,7 +48,7 @@ const (
 	paneContentGapCompact             = 1.5
 	headerH                           = 33 // pane headers away from the window edge
 	compactChromeH                    = 39
-	trafficLightFrameH                = 16 // initial estimate, before AppKit lays out the buttons
+	trafficLightFrameH                = 14 // AppKit's standard window button height
 	trafficLightNudge         float32 = 0  // disc centering, measured from the rendered title row
 	trafficLightX                     = 16
 	chromeBtn                         = 24 // hover pill of sidebar, footer, and pane-header icons
@@ -122,6 +122,9 @@ func (a *App) view(c *ui.Context) {
 		if title := strings.TrimSpace(name + " " + detail); title != a.title {
 			a.title = title
 			a.win.SetTitle(title)
+			// MyGo lays the title bar out again on SetTitle. Correct the
+			// fractional button position before the frame draws.
+			syncMainTrafficLights(a.win)
 		}
 	}
 }

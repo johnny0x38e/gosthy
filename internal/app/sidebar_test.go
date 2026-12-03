@@ -1045,13 +1045,13 @@ func TestPaneChromeCenterlineFormula(t *testing.T) {
 		chromeH         float32
 		lightY          float32
 	}{
-		{config.TabBarLeft, config.PaneComfortable, 52, 18},
-		{config.TabBarRight, config.PaneComfortable, 52, 18},
-		{config.TabBarBottom, config.PaneComfortable, 49, 16.5},
-		{config.TabBarLeft, config.PaneCompact, 39, 11.5},
-		{config.TabBarRight, config.PaneCompact, 39, 11.5},
-		{config.TabBarBottom, config.PaneCompact, 39, 11.5},
-		{config.TabBarTop, config.PaneCompact, 52, 18},
+		{config.TabBarLeft, config.PaneComfortable, 52, 19},
+		{config.TabBarRight, config.PaneComfortable, 52, 19},
+		{config.TabBarBottom, config.PaneComfortable, 49, 17.5},
+		{config.TabBarLeft, config.PaneCompact, 39, 12.5},
+		{config.TabBarRight, config.PaneCompact, 39, 12.5},
+		{config.TabBarBottom, config.PaneCompact, 39, 12.5},
+		{config.TabBarTop, config.PaneCompact, 52, 19},
 	} {
 		config.Prefs.TabBarPosition = tc.position
 		config.Prefs.PaneStyle = tc.style
