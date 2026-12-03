@@ -9,6 +9,7 @@ import (
 
 // Bundled copies of license texts. Keep them identical to the sources:
 //
+//	LICENSE                 <- repo root
 //	THIRD_PARTY_NOTICES.md  <- repo root
 //	LYTHMONO-OFL.txt        <- assets/fonts/LYTHMONO-OFL.txt
 //	NERD-FONTS-LICENSE.txt  <- assets/fonts/NERD-FONTS-LICENSE.txt
@@ -19,6 +20,7 @@ func TestLicensesMatchSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	pairs := [][2]string{
+		{"LICENSE", filepath.Join("resources", "licenses", "GOSTHY-LICENSE.txt")},
 		{"THIRD_PARTY_NOTICES.md", filepath.Join("resources", "licenses", "THIRD_PARTY_NOTICES.md")},
 		{
 			filepath.Join("assets", "fonts", "LYTHMONO-OFL.txt"),

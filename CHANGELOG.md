@@ -10,6 +10,14 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+### English
+
+- License Gosthy under the MIT License.
+
+### 简体中文
+
+- Gosthy 采用 MIT 许可证。
+
 ## [v0.1.7] - 2026-12-03
 
 ### English

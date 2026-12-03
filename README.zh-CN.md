@@ -58,3 +58,7 @@ Gosthy 的窗口由 [MyGo](https://github.com/egoist/mygo) 原生 GPU UI 驱动�
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 最初分叉自 [egoist/gorex](https://github.com/egoist/gorex)。
+
+## 许可证
+
+Gosthy 以 [MIT 许可证](LICENSE)发布。内置字体、图标和库沿用各自的许可证，列在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

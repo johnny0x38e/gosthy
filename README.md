@@ -60,3 +60,7 @@ Gosthy's window is a [MyGo](https://github.com/egoist/mygo) native GPU UI. The t
 ## Acknowledgements
 
 Originally forked from [egoist/gorex](https://github.com/egoist/gorex).
+
+## License
+
+Gosthy is released under the [MIT License](LICENSE). Bundled fonts, icons, and libraries keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
