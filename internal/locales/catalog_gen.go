@@ -422,6 +422,36 @@ func (msgs Messages) Mode() string {
 	return Catalog.Format(msgs.locale, "mode", nil)
 }
 
+// Rendering says "Rendering"
+// in the language the app shows.
+func Rendering() string { return In(i18n.Locale()).Rendering() }
+
+// Rendering says "Rendering"
+// in the language of msgs.
+func (msgs Messages) Rendering() string {
+	return Catalog.Format(msgs.locale, "rendering", nil)
+}
+
+// FontSmoothing says "Font smoothing"
+// in the language the app shows.
+func FontSmoothing() string { return In(i18n.Locale()).FontSmoothing() }
+
+// FontSmoothing says "Font smoothing"
+// in the language of msgs.
+func (msgs Messages) FontSmoothing() string {
+	return Catalog.Format(msgs.locale, "fontSmoothing", nil)
+}
+
+// FontSmoothingDetail says "Draw all text with macOS font smoothing. Takes effect after Gosthy restarts."
+// in the language the app shows.
+func FontSmoothingDetail() string { return In(i18n.Locale()).FontSmoothingDetail() }
+
+// FontSmoothingDetail says "Draw all text with macOS font smoothing. Takes effect after Gosthy restarts."
+// in the language of msgs.
+func (msgs Messages) FontSmoothingDetail() string {
+	return Catalog.Format(msgs.locale, "fontSmoothingDetail", nil)
+}
+
 // Light says "Light"
 // in the language the app shows.
 func Light() string { return In(i18n.Locale()).Light() }
@@ -742,6 +772,156 @@ func (msgs Messages) LineHeight() string {
 	return Catalog.Format(msgs.locale, "lineHeight", nil)
 }
 
+// FontStyle says "Font style"
+// in the language the app shows.
+func FontStyle() string { return In(i18n.Locale()).FontStyle() }
+
+// FontStyle says "Font style"
+// in the language of msgs.
+func (msgs Messages) FontStyle() string {
+	return Catalog.Format(msgs.locale, "fontStyle", nil)
+}
+
+// FontWeight says "Font weight"
+// in the language the app shows.
+func FontWeight() string { return In(i18n.Locale()).FontWeight() }
+
+// FontWeight says "Font weight"
+// in the language of msgs.
+func (msgs Messages) FontWeight() string {
+	return Catalog.Format(msgs.locale, "fontWeight", nil)
+}
+
+// FontWeightName says "font weight"
+// in the language the app shows.
+func FontWeightName() string { return In(i18n.Locale()).FontWeightName() }
+
+// FontWeightName says "font weight"
+// in the language of msgs.
+func (msgs Messages) FontWeightName() string {
+	return Catalog.Format(msgs.locale, "fontWeightName", nil)
+}
+
+// WeightLight says "Light"
+// in the language the app shows.
+func WeightLight() string { return In(i18n.Locale()).WeightLight() }
+
+// WeightLight says "Light"
+// in the language of msgs.
+func (msgs Messages) WeightLight() string {
+	return Catalog.Format(msgs.locale, "weightLight", nil)
+}
+
+// WeightRegular says "Regular"
+// in the language the app shows.
+func WeightRegular() string { return In(i18n.Locale()).WeightRegular() }
+
+// WeightRegular says "Regular"
+// in the language of msgs.
+func (msgs Messages) WeightRegular() string {
+	return Catalog.Format(msgs.locale, "weightRegular", nil)
+}
+
+// WeightMedium says "Medium"
+// in the language the app shows.
+func WeightMedium() string { return In(i18n.Locale()).WeightMedium() }
+
+// WeightMedium says "Medium"
+// in the language of msgs.
+func (msgs Messages) WeightMedium() string {
+	return Catalog.Format(msgs.locale, "weightMedium", nil)
+}
+
+// WeightBold says "Bold"
+// in the language the app shows.
+func WeightBold() string { return In(i18n.Locale()).WeightBold() }
+
+// WeightBold says "Bold"
+// in the language of msgs.
+func (msgs Messages) WeightBold() string {
+	return Catalog.Format(msgs.locale, "weightBold", nil)
+}
+
+// FontFeatures says "Font Features"
+// in the language the app shows.
+func FontFeatures() string { return In(i18n.Locale()).FontFeatures() }
+
+// FontFeatures says "Font Features"
+// in the language of msgs.
+func (msgs Messages) FontFeatures() string {
+	return Catalog.Format(msgs.locale, "fontFeatures", nil)
+}
+
+// ContextualAlternates says "Contextual alternates"
+// in the language the app shows.
+func ContextualAlternates() string { return In(i18n.Locale()).ContextualAlternates() }
+
+// ContextualAlternates says "Contextual alternates"
+// in the language of msgs.
+func (msgs Messages) ContextualAlternates() string {
+	return Catalog.Format(msgs.locale, "contextualAlternates", nil)
+}
+
+// ContextualAlternatesDetail says "Lets the font replace letter sequences with context-aware glyphs, such as -> for an arrow."
+// in the language the app shows.
+func ContextualAlternatesDetail() string { return In(i18n.Locale()).ContextualAlternatesDetail() }
+
+// ContextualAlternatesDetail says "Lets the font replace letter sequences with context-aware glyphs, such as -> for an arrow."
+// in the language of msgs.
+func (msgs Messages) ContextualAlternatesDetail() string {
+	return Catalog.Format(msgs.locale, "contextualAlternatesDetail", nil)
+}
+
+// StandardLigatures says "Standard ligatures"
+// in the language the app shows.
+func StandardLigatures() string { return In(i18n.Locale()).StandardLigatures() }
+
+// StandardLigatures says "Standard ligatures"
+// in the language of msgs.
+func (msgs Messages) StandardLigatures() string {
+	return Catalog.Format(msgs.locale, "standardLigatures", nil)
+}
+
+// StandardLigaturesDetail says "Joins common pairs such as fi and fl into one glyph."
+// in the language the app shows.
+func StandardLigaturesDetail() string { return In(i18n.Locale()).StandardLigaturesDetail() }
+
+// StandardLigaturesDetail says "Joins common pairs such as fi and fl into one glyph."
+// in the language of msgs.
+func (msgs Messages) StandardLigaturesDetail() string {
+	return Catalog.Format(msgs.locale, "standardLigaturesDetail", nil)
+}
+
+// DiscretionaryLigatures says "Discretionary ligatures"
+// in the language the app shows.
+func DiscretionaryLigatures() string { return In(i18n.Locale()).DiscretionaryLigatures() }
+
+// DiscretionaryLigatures says "Discretionary ligatures"
+// in the language of msgs.
+func (msgs Messages) DiscretionaryLigatures() string {
+	return Catalog.Format(msgs.locale, "discretionaryLigatures", nil)
+}
+
+// DiscretionaryLigaturesDetail says "Uses the decorative ligatures the font offers beyond the standard ones."
+// in the language the app shows.
+func DiscretionaryLigaturesDetail() string { return In(i18n.Locale()).DiscretionaryLigaturesDetail() }
+
+// DiscretionaryLigaturesDetail says "Uses the decorative ligatures the font offers beyond the standard ones."
+// in the language of msgs.
+func (msgs Messages) DiscretionaryLigaturesDetail() string {
+	return Catalog.Format(msgs.locale, "discretionaryLigaturesDetail", nil)
+}
+
+// FontFeaturesDescription says "Contextual alternates and standard ligatures start on, and discretionary ligatures start off. Turn a switch off to di…"
+// in the language the app shows.
+func FontFeaturesDescription() string { return In(i18n.Locale()).FontFeaturesDescription() }
+
+// FontFeaturesDescription says "Contextual alternates and standard ligatures start on, and discretionary ligatures start off. Turn a switch off to di…"
+// in the language of msgs.
+func (msgs Messages) FontFeaturesDescription() string {
+	return Catalog.Format(msgs.locale, "fontFeaturesDescription", nil)
+}
+
 // Cursor says "Cursor"
 // in the language the app shows.
 func Cursor() string { return In(i18n.Locale()).Cursor() }
@@ -750,6 +930,16 @@ func Cursor() string { return In(i18n.Locale()).Cursor() }
 // in the language of msgs.
 func (msgs Messages) Cursor() string {
 	return Catalog.Format(msgs.locale, "cursor", nil)
+}
+
+// CursorBlinking says "Cursor blinking"
+// in the language the app shows.
+func CursorBlinking() string { return In(i18n.Locale()).CursorBlinking() }
+
+// CursorBlinking says "Cursor blinking"
+// in the language of msgs.
+func (msgs Messages) CursorBlinking() string {
+	return Catalog.Format(msgs.locale, "cursorBlinking", nil)
 }
 
 // Block says "Block"

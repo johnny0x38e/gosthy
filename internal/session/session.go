@@ -240,7 +240,7 @@ func (s *session) attach(conn net.Conn, input io.Reader, request Attach) {
 	// reset the screen and its history before replaying the snapshot.
 	prefix := "{\"ok\":true}\n\x18\x1b[?1049l\x1b[3J\x1bc\x1b]2;" + s.vt.Title() + "\x07"
 	snapshot := append([]byte(prefix), s.vt.Snapshot()...)
-	if shape := request.CursorShape; shape == 1 || shape == 3 || shape == 5 {
+	if shape := request.CursorShape; shape >= 1 && shape <= 6 {
 		snapshot = fmt.Appendf(snapshot, "\x1b[%d q", shape)
 	}
 	a.out <- snapshot

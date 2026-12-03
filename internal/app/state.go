@@ -89,6 +89,9 @@ type App struct {
 	settingsQuery     string
 	settingsFont      string
 	settingsMonoOnly  bool
+	settingsCalt      bool
+	settingsLiga      bool
+	settingsDlig      bool
 	systemFonts       []ui.FontFamily
 	palettes          [2]theme.Palette
 	importedPalettes  []theme.ImportedPalette
@@ -232,6 +235,7 @@ func (a *App) attach(p *Pane, cols, rows int) {
 	font := theme.TermFont
 	font.Family = theme.TermFamily(config.Prefs.TermFontFamily)
 	cursor := theme.TermCursor(config.Prefs.TermCursor)
+	cursorShape := theme.CursorShape(cursor, config.Prefs.TermCursorBlink)
 	scrollback := config.Prefs.ScrollbackBytes()
 	if p.SID == "" {
 		term, err := terminal.New(terminal.Options{
@@ -243,16 +247,17 @@ func (a *App) attach(p *Pane, cols, rows int) {
 			Theme:         lightTheme,
 			DarkTheme:     darkTheme,
 			Cursor:        cursor,
+			NoBlink:       !config.Prefs.TermCursorBlink,
 			Scrollback:    scrollback,
 		})
 		if err == nil {
-			term.Feed([]byte(fmt.Sprintf("\x1b[%d q", theme.CursorShape(cursor))))
+			term.Feed([]byte(fmt.Sprintf("\x1b[%d q", cursorShape)))
 			term.Feed([]byte("\x1b[31mCould not start a session: " + a.err + "\x1b[0m\r\n"))
 			p.term = term
 		}
 		return
 	}
-	stream := a.client.StreamWithCursor(p.SID, cols, rows, theme.CursorShape(cursor))
+	stream := a.client.StreamWithCursor(p.SID, cols, rows, cursorShape)
 	p.stream = stream
 	stream.OnData = func(int) { p.lastData.Store(time.Now().UnixNano()) }
 	// The terminal's callbacks change the state on the main thread, in

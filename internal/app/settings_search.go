@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -12,61 +13,71 @@ import (
 )
 
 type settingsSearchItem struct {
-	page      int
-	label     func(locales.Messages) string
-	pageEntry bool
+	page       int
+	label      func(locales.Messages) string
+	pageEntry  bool
+	darwinOnly bool
 }
 
 // settingsSearchItems indexes the settings by page. A page entry opens the
 // page itself; the entries after it find a setting on that page. Keep the
 // list in sync with the settingsRow labels on each page.
 var settingsSearchItems = []settingsSearchItem{
-	{settingsInterfacePage, locales.Messages.Interface, true},
-	{settingsInterfacePage, locales.Messages.Appearance, false},
-	{settingsInterfacePage, locales.Messages.Layout, false},
-	{settingsInterfacePage, locales.Messages.Mode, false},
-	{settingsInterfacePage, locales.Messages.WindowMaterial, false},
-	{settingsInterfacePage, locales.Messages.PaneMaterial, false},
-	{settingsInterfacePage, locales.Messages.GlassIntensity, false},
-	{settingsInterfacePage, locales.Messages.TabBarPosition, false},
-	{settingsInterfacePage, locales.Messages.PaneStyle, false},
-	{settingsInterfacePage, locales.Messages.DefaultSplitDirection, false},
-	{settingsInterfacePage, locales.Messages.EqualizeOnSplit, false},
-	{settingsInterfacePage, locales.Messages.CollapseSidebar, false},
-	{settingsInterfacePage, locales.Messages.SidebarWidth, false},
-	{settingsInterfacePage, locales.Messages.StartCollapsed, false},
-	{settingsInterfacePage, locales.Messages.Language, false},
+	{settingsInterfacePage, locales.Messages.Interface, true, false},
+	{settingsInterfacePage, locales.Messages.Appearance, false, false},
+	{settingsInterfacePage, locales.Messages.Rendering, false, true},
+	{settingsInterfacePage, locales.Messages.FontSmoothing, false, true},
+	{settingsInterfacePage, locales.Messages.Layout, false, false},
+	{settingsInterfacePage, locales.Messages.Mode, false, false},
+	{settingsInterfacePage, locales.Messages.WindowMaterial, false, false},
+	{settingsInterfacePage, locales.Messages.PaneMaterial, false, false},
+	{settingsInterfacePage, locales.Messages.GlassIntensity, false, false},
+	{settingsInterfacePage, locales.Messages.TabBarPosition, false, false},
+	{settingsInterfacePage, locales.Messages.PaneStyle, false, false},
+	{settingsInterfacePage, locales.Messages.DefaultSplitDirection, false, false},
+	{settingsInterfacePage, locales.Messages.EqualizeOnSplit, false, false},
+	{settingsInterfacePage, locales.Messages.CollapseSidebar, false, false},
+	{settingsInterfacePage, locales.Messages.SidebarWidth, false, false},
+	{settingsInterfacePage, locales.Messages.StartCollapsed, false, false},
+	{settingsInterfacePage, locales.Messages.Language, false, false},
 
-	{settingsThemesPage, locales.Messages.Themes, true},
-	{settingsThemesPage, locales.Messages.Light, false},
-	{settingsThemesPage, locales.Messages.Dark, false},
-	{settingsThemesPage, locales.Messages.UseTerminalColorsThroughoutGosthy, false},
-	{settingsThemesPage, locales.Messages.ImportTheme, false},
+	{settingsThemesPage, locales.Messages.Themes, true, false},
+	{settingsThemesPage, locales.Messages.Light, false, false},
+	{settingsThemesPage, locales.Messages.Dark, false, false},
+	{settingsThemesPage, locales.Messages.UseTerminalColorsThroughoutGosthy, false, false},
+	{settingsThemesPage, locales.Messages.ImportTheme, false, false},
 
-	{settingsTerminalPage, locales.Messages.Terminal, true},
-	{settingsTerminalPage, locales.Messages.Typography, false},
-	{settingsTerminalPage, locales.Messages.Session, false},
-	{settingsTerminalPage, locales.Messages.Preview, false},
-	{settingsTerminalPage, locales.Messages.FontFamily, false},
-	{settingsTerminalPage, locales.Messages.ShowOnlyMonospacedFonts, false},
-	{settingsTerminalPage, locales.Messages.FontSize, false},
-	{settingsTerminalPage, locales.Messages.LineHeight, false},
-	{settingsTerminalPage, locales.Messages.Cursor, false},
-	{settingsTerminalPage, locales.Messages.ScrollbarVisibility, false},
-	{settingsTerminalPage, locales.Messages.Scrollback, false},
-	{settingsTerminalPage, locales.Messages.Shell, false},
-	{settingsTerminalPage, locales.Messages.WorkingDirectory, false},
+	{settingsTerminalPage, locales.Messages.Terminal, true, false},
+	{settingsTerminalPage, locales.Messages.Typography, false, false},
+	{settingsTerminalPage, locales.Messages.Session, false, false},
+	{settingsTerminalPage, locales.Messages.Preview, false, false},
+	{settingsTerminalPage, locales.Messages.FontFamily, false, false},
+	{settingsTerminalPage, locales.Messages.FontStyle, false, false},
+	{settingsTerminalPage, locales.Messages.FontWeight, false, false},
+	{settingsTerminalPage, locales.Messages.FontFeatures, false, false},
+	{settingsTerminalPage, locales.Messages.ContextualAlternates, false, false},
+	{settingsTerminalPage, locales.Messages.StandardLigatures, false, false},
+	{settingsTerminalPage, locales.Messages.DiscretionaryLigatures, false, false},
+	{settingsTerminalPage, locales.Messages.ShowOnlyMonospacedFonts, false, false},
+	{settingsTerminalPage, locales.Messages.FontSize, false, false},
+	{settingsTerminalPage, locales.Messages.LineHeight, false, false},
+	{settingsTerminalPage, locales.Messages.Cursor, false, false},
+	{settingsTerminalPage, locales.Messages.CursorBlinking, false, false},
+	{settingsTerminalPage, locales.Messages.ScrollbarVisibility, false, false},
+	{settingsTerminalPage, locales.Messages.Scrollback, false, false},
+	{settingsTerminalPage, locales.Messages.Shell, false, false},
+	{settingsTerminalPage, locales.Messages.WorkingDirectory, false, false},
 
-	{settingsUpdatesPage, locales.Messages.Updates, true},
-	{settingsUpdatesPage, locales.Messages.InstalledUpdateVersion, false},
-	{settingsUpdatesPage, locales.Messages.CheckForUpdates, false},
-	{settingsUpdatesPage, locales.Messages.AutomaticUpdateChecks, false},
-	{settingsUpdatesPage, locales.Messages.UpdateCheckFrequency, false},
-	{settingsUpdatesPage, locales.Messages.AutomaticUpdateDownloads, false},
+	{settingsUpdatesPage, locales.Messages.Updates, true, false},
+	{settingsUpdatesPage, locales.Messages.InstalledUpdateVersion, false, false},
+	{settingsUpdatesPage, locales.Messages.CheckForUpdates, false, false},
+	{settingsUpdatesPage, locales.Messages.AutomaticUpdateChecks, false, false},
+	{settingsUpdatesPage, locales.Messages.UpdateCheckFrequency, false, false},
+	{settingsUpdatesPage, locales.Messages.AutomaticUpdateDownloads, false, false},
 
-	{settingsLogsPage, locales.Messages.Logs, true},
-	{settingsLogsPage, locales.Messages.AppLog, false},
-	{settingsLogsPage, locales.Messages.ServerLog, false},
+	{settingsLogsPage, locales.Messages.Logs, true, false},
+	{settingsLogsPage, locales.Messages.AppLog, false, false},
+	{settingsLogsPage, locales.Messages.ServerLog, false, false},
 }
 
 type settingsSearchResult struct {
@@ -154,6 +165,9 @@ func (a *App) settingsSearchMatches(locale string) []settingsSearchResult {
 	messages := locales.In(locale)
 	results := make([]settingsSearchResult, 0, 8)
 	for _, item := range settingsSearchItems {
+		if item.darwinOnly && runtime.GOOS != "darwin" {
+			continue
+		}
 		if !settingsLabelMatches(query, item.label) {
 			continue
 		}

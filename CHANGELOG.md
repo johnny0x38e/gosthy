@@ -10,6 +10,28 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.5] - 2026-12-03
+
+### English
+
+- Add a Cursor blinking switch to Terminal settings.
+- Keep the chosen Ghostty preset card in the Themes gallery after selecting another theme.
+- Use LythMonoTerm Nerd Font, the repository's terminal build, as the default and only bundled terminal font.
+- Add Font style (Light, Regular, Medium, Bold) and Font weight (100–900, default 400) settings.
+- Add Font Features switches: contextual alternates and standard ligatures default on, discretionary ligatures default off.
+- Add a macOS Font smoothing switch; the change takes effect after a restart.
+- Make compact pane dividers slightly more visible in light and dark mode.
+
+### 简体中文
+
+- 终端设置增加光标闪烁开关。
+- 选择其他主题后，已选过的 Ghostty 预设卡片仍保留在主题图库中。
+- 终端默认字体更换为 LythMonoTerm Nerd Font（仓库针对终端优化的版本），不再内置 JetBrains Mono。
+- 新增字体样式（细体、常规、中等、加粗）和字重（100–900，默认 400）设置。
+- 新增字体特性开关：上下文替代字形和标准连字默认开启，自由连字默认关闭。
+- 新增 macOS 字体平滑开关；修改后需要重启应用才能生效。
+- 暗色和浅色紧凑模式的窗格分割线略微更清晰。
+
 ## [v0.1.4] - 2026-12-03
 
 ### English

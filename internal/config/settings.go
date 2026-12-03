@@ -20,6 +20,9 @@ type Settings struct {
 	// Appearance is "light", "dark", or "" to follow the system.
 	Appearance string  `json:"appearance,omitempty"`
 	FontSize   float32 `json:"fontSize,omitempty"`
+	// FontSmoothing draws text with macOS font smoothing. New settings
+	// smooth; the change applies after a restart.
+	FontSmoothing bool `json:"fontSmoothing"`
 	// LineHeight is the terminal row height as a multiple of the font's
 	// own line height, as mygo/plugins/terminal.Font.LineHeight: 1 is
 	// flush, matching Size when both are left at their defaults.
@@ -46,16 +49,31 @@ type Settings struct {
 	PaneMaterial   string  `json:"paneMaterial,omitempty"`
 	GlassIntensity float64 `json:"glassIntensity"`
 	// TermPalette is the legacy preference for both appearances.
-	TermPalette         string `json:"termPalette,omitempty"`
-	TermPaletteLight    string `json:"termPaletteLight,omitempty"`
-	TermPaletteDark     string `json:"termPaletteDark,omitempty"`
+	TermPalette      string `json:"termPalette,omitempty"`
+	TermPaletteLight string `json:"termPaletteLight,omitempty"`
+	TermPaletteDark  string `json:"termPaletteDark,omitempty"`
+	// TermGhosttyLight and TermGhosttyDark are the Ghostty presets each
+	// appearance chose last. The Themes gallery keeps their cards after
+	// the user selects another theme.
+	TermGhosttyLight    string `json:"termGhosttyLight,omitempty"`
+	TermGhosttyDark     string `json:"termGhosttyDark,omitempty"`
 	FollowTerminalTheme bool   `json:"followTerminalTheme,omitzero"`
 	// ShowAllTermFonts lists non-monospaced fonts too; new settings start true.
 	ShowAllTermFonts bool `json:"showAllTermFonts"`
-	// TermFontFamily is a font family name. Empty uses JetBrains Mono.
+	// TermFontFamily is a font family name. Empty uses LythMonoTerm Nerd Font.
 	TermFontFamily string `json:"termFontFamily,omitempty"`
+	// TermFontWeight is the weight of the terminals' text, from 100 to 900.
+	// Zero uses DefaultTermFontWeight.
+	TermFontWeight int `json:"termFontWeight,omitempty"`
+	// TermFontFeatures lists OpenType features, as Ghostty's font-feature:
+	// "calt" or "+calt" turns one on, "-calt" turns it off, and
+	// "cv05=2" picks an alternate. Separate tags with commas.
+	TermFontFeatures string `json:"termFontFeatures,omitempty"`
 	// TermCursor is "Block", "Bar", or "Underline". Empty uses Block.
 	TermCursor string `json:"termCursor,omitempty"`
+	// TermCursorBlink makes the cursor blink. Settings files that predate
+	// the preference, and new settings, blink.
+	TermCursorBlink bool `json:"termCursorBlink"`
 	// TermScrollbackMB is the terminal's scrollback in mebibytes. Zero uses
 	// DefaultTermScrollback.
 	TermScrollbackMB int `json:"termScrollbackMB,omitempty"`
@@ -81,6 +99,9 @@ type Settings struct {
 const (
 	DefaultFontSize       float32 = 13
 	DefaultLineHeight     float32 = 1
+	DefaultTermFontWeight         = 400
+	MinTermFontWeight             = 100
+	MaxTermFontWeight             = 900
 	DefaultTermScrollback         = 8 // MiB
 	MaxTermScrollback             = 64
 	SidebarDefaultW       float32 = 240
@@ -124,7 +145,11 @@ func Load() {
 }
 
 func loadSettings() Settings {
-	defaults := Settings{GlassIntensity: DefaultGlassIntensity, ShowAllTermFonts: true}
+	defaults := Settings{
+		GlassIntensity: DefaultGlassIntensity, ShowAllTermFonts: true,
+		TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
+		FontSmoothing: true,
+	}
 	settings := defaults
 	if b, readErr := os.ReadFile(Path()); readErr == nil {
 		if err := json.Unmarshal(b, &settings); err != nil {
@@ -216,6 +241,9 @@ func (s *Settings) applyTypographyDefaults() {
 	}
 	if s.LineHeight <= 0 {
 		s.LineHeight = DefaultLineHeight
+	}
+	if s.TermFontWeight < MinTermFontWeight || s.TermFontWeight > MaxTermFontWeight {
+		s.TermFontWeight = DefaultTermFontWeight
 	}
 }
 

@@ -101,10 +101,10 @@ func TestServer(t *testing.T) {
 	// Attaching again replays what it printed.
 	s2 := c.StreamWithCursor(info.ID, 100, 30, 5)
 	defer s2.Close()
-	s2.SetCursorShape(3)
+	s2.SetCursorShape(4)
 	s2.Resize(100, 30)
 	n, _ := s2.Read(buf)
-	if !bytes.Contains(buf[:n], []byte("hello")) || !bytes.Contains(buf[:n], []byte("\x1b[3 q")) {
+	if !bytes.Contains(buf[:n], []byte("hello")) || !bytes.Contains(buf[:n], []byte("\x1b[4 q")) {
 		t.Errorf("replay %q", buf[:n])
 	}
 	if err := c.Kill(info.ID); err != nil {

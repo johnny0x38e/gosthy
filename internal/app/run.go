@@ -37,11 +37,14 @@ func Run() error {
 	}
 	stopAppLog := startAppLog()
 	defer stopAppLog()
-	theme.RegisterFonts()
 	config.Load()
+	applyFontSmoothing(config.Prefs.FontSmoothing)
+	theme.RegisterFonts()
 	mygo.App.SetWindowStateStore(config.WindowStore{})
 	theme.TermFont.Family = theme.TermFamily(config.Prefs.TermFontFamily)
 	theme.TermFont.Size = config.Prefs.FontSize
+	theme.TermFont.Weight = config.Prefs.TermFontWeight
+	theme.TermFont.Features = theme.ParseFontFeatures(config.Prefs.TermFontFeatures)
 	theme.TermFont.LineHeight = config.Prefs.LineHeight
 	updateClient := update.NewClient(os.Getenv(update.TokenEnv))
 	ignore(os.Unsetenv(update.TokenEnv))

@@ -3,6 +3,8 @@ package theme
 
 import (
 	"strings"
+	"sync"
+	"unicode"
 
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
@@ -41,6 +43,9 @@ const WindowBackground = "light-dark(#f2f2f7, #1c1c1e)"
 // WindowVibrancyTint follows the appearance for the window's Liquid Glass.
 const WindowVibrancyTint = "light-dark(rgba(255, 255, 255, 0.08), rgba(12, 12, 14, 0.24))"
 
+// PaneDividerAlpha is the opacity of the 1 DIP line between compact panes.
+const PaneDividerAlpha = 0.06
+
 var lightColors = Colors{
 	Bg: ui.Hex("#f2f2f7"),
 
@@ -61,7 +66,7 @@ var lightColors = Colors{
 	TabActive:   ui.RGBA(255, 255, 255, 1),
 	TabBorder:   ui.RGBA(0, 0, 0, 0.09),
 	TabSep:      ui.RGBA(0, 0, 0, 0.13),
-	PaneDivider: ui.RGBA(0, 0, 0, 0.04),
+	PaneDivider: ui.RGBA(0, 0, 0, PaneDividerAlpha),
 	TileRim:     ui.RGBA(255, 255, 255, 0.95),
 
 	Busy:      ui.Hex("#34a853"),
@@ -94,7 +99,7 @@ var darkColors = Colors{
 	TabActive:   ui.RGBA(255, 255, 255, 0.16),
 	TabBorder:   ui.RGBA(255, 255, 255, 0.11),
 	TabSep:      ui.RGBA(255, 255, 255, 0.12),
-	PaneDivider: ui.RGBA(255, 255, 255, 0.04),
+	PaneDivider: ui.RGBA(255, 255, 255, PaneDividerAlpha),
 	TileRim:     ui.RGBA(255, 255, 255, 0.24),
 
 	Busy:      ui.Hex("#4ade80"),
@@ -119,30 +124,43 @@ func ColorsFor(dark bool) *Colors {
 	return &lightColors
 }
 
-var fontFiles = []string{
-	"fonts/JetBrainsMono-Regular.ttf",
-	"fonts/JetBrainsMono-Bold.ttf",
-	"fonts/JetBrainsMono-Italic.ttf",
-	"fonts/JetBrainsMono-BoldItalic.ttf",
+var embeddedFontFiles = []string{
+	"fonts/LythMonoTermNerdFont-Light.ttf",
+	"fonts/LythMonoTermNerdFont-LightItalic.ttf",
+	"fonts/LythMonoTermNerdFont-Regular.ttf",
+	"fonts/LythMonoTermNerdFont-Italic.ttf",
+	"fonts/LythMonoTermNerdFont-Medium.ttf",
+	"fonts/LythMonoTermNerdFont-MediumItalic.ttf",
+	"fonts/LythMonoTermNerdFont-Bold.ttf",
+	"fonts/LythMonoTermNerdFont-BoldItalic.ttf",
 }
 
-// RegisterFonts loads the embedded JetBrains Mono faces.
+var registerFonts sync.Once
+
+// RegisterFonts loads the embedded LythMonoTerm Nerd Font faces, once.
 func RegisterFonts() {
-	for _, name := range fontFiles {
-		data, err := assets.FS.ReadFile(name)
-		if err != nil {
-			panic(err)
+	registerFonts.Do(func() {
+		for _, name := range embeddedFontFiles {
+			data, err := assets.FS.ReadFile(name)
+			if err != nil {
+				panic(err)
+			}
+			if err := ui.RegisterFont(data, TermFamilyLyth); err != nil {
+				continue
+			}
 		}
-		if err := ui.RegisterFont(data, "JetBrains Mono"); err != nil {
-			continue
-		}
-	}
+	})
 }
 
 // TermFont is the terminals' typeface. Load applies the user's size and
 // line height to it. Size 13 and LineHeight 1 match mygo's terminal.Font
 // defaults (those fields are 13 and 1 when zero).
-var TermFont = terminal.Font{Family: "JetBrains Mono, SF Mono, Menlo, monospace", Size: 13, LineHeight: 1}
+var TermFont = terminal.Font{
+	Family:     "LythMonoTerm Nerd Font, SF Mono, Menlo, monospace",
+	Size:       13,
+	Weight:     400,
+	LineHeight: 1,
+}
 
 // Names of the default palettes and the legacy automatic choice.
 const (
@@ -151,12 +169,18 @@ const (
 	TermPaletteDark   = "Gosthy Dark"
 )
 
-// Terminal font families in Settings. JetBrains Mono is embedded; System
-// picks the desktop's monospaced faces through a fallback list.
+// Terminal font families in Settings. LythMonoTerm Nerd Font is embedded;
+// System picks the desktop's monospaced faces through a fallback list.
 const (
-	TermFamilyJetBrains = "JetBrains Mono"
-	TermFamilySystem    = "System Monospace"
+	TermFamilyLyth   = "LythMonoTerm Nerd Font"
+	TermFamilySystem = "System Monospace"
 )
+
+// EmbeddedTermFamily reports whether Gosthy registers a family itself, so
+// Settings does not also take it from the system's families.
+func EmbeddedTermFamily(name string) bool {
+	return name == TermFamilyLyth
+}
 
 // NormalizeTermFamily resolves the default and legacy font choices.
 func NormalizeTermFamily(name string) string {
@@ -164,8 +188,8 @@ func NormalizeTermFamily(name string) string {
 	switch strings.ToLower(name) {
 	case "system", "system monospace":
 		return TermFamilySystem
-	case "", "jetbrains mono":
-		return TermFamilyJetBrains
+	case "", "lythmonoterm nerd font":
+		return TermFamilyLyth
 	default:
 		return name
 	}
@@ -176,10 +200,158 @@ func TermFamily(name string) string {
 	switch family := NormalizeTermFamily(name); family {
 	case TermFamilySystem:
 		return "SF Mono, Menlo, Monaco, Consolas, Cascadia Mono, DejaVu Sans Mono, Liberation Mono, monospace"
-	case TermFamilyJetBrains:
-		return "JetBrains Mono, SF Mono, Menlo, monospace"
+	case TermFamilyLyth:
+		return "LythMonoTerm Nerd Font, SF Mono, Menlo, monospace"
 	default:
-		return family + ", JetBrains Mono, monospace"
+		return family + ", LythMonoTerm Nerd Font, monospace"
+	}
+}
+
+// ParseFontFeatures splits a comma- or space-separated font-feature list
+// into the tags mygo's terminal takes. It keeps Ghostty's forms: "calt" or
+// "+calt" turns a feature on, "-calt" or "calt=0" turns it off, and
+// "cv05=2" picks an alternate. Tokens that are not feature tags are dropped.
+func ParseFontFeatures(list string) []string {
+	var features []string
+	for _, field := range strings.FieldsFunc(list, func(r rune) bool {
+		return r == ',' || unicode.IsSpace(r)
+	}) {
+		if fontFeatureTag(field) {
+			features = append(features, field)
+		}
+	}
+	return features
+}
+
+// fontFeatureTag reports whether field is a feature tag, with an optional
+// + or - prefix and an optional numeric value, as "ss01", "-calt", or
+// "cv05=2".
+func fontFeatureTag(field string) bool {
+	field = strings.TrimPrefix(strings.TrimPrefix(field, "+"), "-")
+	tag, value, hasValue := strings.Cut(field, "=")
+	if len(tag) < 1 || len(tag) > 4 {
+		return false
+	}
+	for _, r := range tag {
+		if (r < 'A' || r > 'Z') && (r < 'a' || r > 'z') && (r < '0' || r > '9') {
+			return false
+		}
+	}
+	if hasValue {
+		if value == "" {
+			return false
+		}
+		for _, r := range value {
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// FontFeatureOn reports whether a feature is on: the last explicit setting
+// in the list, or the feature's default when the list does not name it.
+func FontFeatureOn(list, tag string) bool {
+	on := DefaultFontFeature(tag)
+	for _, feature := range ParseFontFeatures(list) {
+		if fontFeatureName(feature) == tag {
+			on = fontFeatureOn(feature)
+		}
+	}
+	return on
+}
+
+// DefaultFontFeature reports whether the text stack turns a feature on when
+// the list does not name it. Contextual alternates and standard ligatures
+// are on; the decorative discretionary ligatures are off.
+func DefaultFontFeature(tag string) bool {
+	return tag == "calt" || tag == "liga"
+}
+
+// SetFontFeature returns a font-feature list that turns tag on or off,
+// overriding the default only when the choice differs from it. Other
+// features keep their order.
+func SetFontFeature(list, tag string, on bool) string {
+	features := ParseFontFeatures(list)
+	out := make([]string, 0, len(features)+1)
+	for _, feature := range features {
+		if fontFeatureName(feature) != tag {
+			out = append(out, feature)
+		}
+	}
+	if on != DefaultFontFeature(tag) {
+		sign := "-"
+		if on {
+			sign = "+"
+		}
+		out = append(out, sign+tag)
+	}
+	return strings.Join(out, ", ")
+}
+
+// fontFeatureName is a feature's tag, without its + or - prefix and value.
+func fontFeatureName(feature string) string {
+	feature = strings.TrimPrefix(strings.TrimPrefix(feature, "+"), "-")
+	tag, _, _ := strings.Cut(feature, "=")
+	return tag
+}
+
+// fontFeatureOn reports whether a feature is on: "tag", "+tag", and
+// "tag=1" are on; "-tag" and "tag=0" are off.
+func fontFeatureOn(feature string) bool {
+	if strings.HasPrefix(feature, "-") {
+		return false
+	}
+	_, value, hasValue := strings.Cut(feature, "=")
+	return !hasValue || value != "0"
+}
+
+// Terminal font styles in Settings, as the named weights LythMonoTerm Nerd
+// Font has faces for.
+const (
+	TermStyleLight   = "Light"
+	TermStyleRegular = "Regular"
+	TermStyleMedium  = "Medium"
+	TermStyleBold    = "Bold"
+)
+
+const (
+	TermWeightLight   = 300
+	TermWeightRegular = 400
+	TermWeightMedium  = 500
+	TermWeightBold    = 700
+)
+
+// FontStyle returns the named style of a weight, or "" for a weight that has
+// no named style.
+func FontStyle(weight int) string {
+	switch weight {
+	case TermWeightLight:
+		return TermStyleLight
+	case TermWeightRegular:
+		return TermStyleRegular
+	case TermWeightMedium:
+		return TermStyleMedium
+	case TermWeightBold:
+		return TermStyleBold
+	default:
+		return ""
+	}
+}
+
+// FontStyleWeight returns the weight of a named style, or the default weight
+// for an unknown one.
+func FontStyleWeight(style string) int {
+	switch style {
+	case TermStyleLight:
+		return TermWeightLight
+	case TermStyleMedium:
+		return TermWeightMedium
+	case TermStyleBold:
+		return TermWeightBold
+	default:
+		return TermWeightRegular
 	}
 }
 
@@ -215,16 +387,22 @@ func TermCursor(name string) terminal.CursorStyle {
 	}
 }
 
-func CursorShape(style terminal.CursorStyle) int {
+// CursorShape returns the DECSCUSR parameter that sets a cursor style and
+// whether it blinks: 1 or 2 for a block, 3 or 4 for an underline, and 5 or 6
+// for a bar, the even one steady.
+func CursorShape(style terminal.CursorStyle, blink bool) int {
+	shape := 1
 	switch style {
 	case terminal.CursorBar:
-		return 5
+		shape = 5
 	case terminal.CursorUnderline:
-		return 3
+		shape = 3
 	case terminal.CursorBlock:
-		return 1
 	}
-	return 1
+	if !blink {
+		shape++
+	}
+	return shape
 }
 
 // LightTerm and DarkTerm are the terminals' palettes on the panes' paper.

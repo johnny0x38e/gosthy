@@ -123,6 +123,75 @@ func TestSettingsDefaults(t *testing.T) {
 	if !settings.ShowAllTermFonts {
 		t.Error("new settings should show all terminal fonts")
 	}
+	if !settings.TermCursorBlink {
+		t.Error("new settings should blink the cursor")
+	}
+	if !settings.FontSmoothing {
+		t.Error("new settings should smooth text")
+	}
+}
+
+func TestFontSmoothingPersists(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+	Prefs = Settings{FontSmoothing: false}
+	Save()
+	if loaded := loadSettings(); loaded.FontSmoothing {
+		t.Fatal("font smoothing off was not saved")
+	}
+	Prefs = Settings{FontSmoothing: true}
+	Save()
+	if loaded := loadSettings(); !loaded.FontSmoothing {
+		t.Fatal("font smoothing on was not saved")
+	}
+}
+
+func TestCursorBlinkPersists(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+	if err := os.WriteFile(Path(), []byte(`{"fontSize":14}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if loaded := loadSettings(); !loaded.TermCursorBlink {
+		t.Fatal("settings written before the preference existed should blink")
+	}
+	Prefs = Settings{TermCursorBlink: false}
+	Save()
+	if loaded := loadSettings(); loaded.TermCursorBlink {
+		t.Fatal("blinking off was not saved")
+	}
+	Prefs = Settings{TermCursorBlink: true, TermGhosttyLight: "Nord", TermGhosttyDark: "Dracula"}
+	Save()
+	loaded := loadSettings()
+	if !loaded.TermCursorBlink {
+		t.Fatal("blinking on was not saved")
+	}
+	if loaded.TermGhosttyLight != "Nord" || loaded.TermGhosttyDark != "Dracula" {
+		t.Fatalf("Ghostty presets were not saved: %+v", loaded)
+	}
+}
+
+func TestFontWeightPersistsAndClamps(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+	Prefs = Settings{TermFontWeight: 300, TermFontFeatures: "-calt, -liga"}
+	Save()
+	loaded := loadSettings()
+	if loaded.TermFontWeight != 300 {
+		t.Fatalf("font weight = %d, want 300", loaded.TermFontWeight)
+	}
+	if loaded.TermFontFeatures != "-calt, -liga" {
+		t.Fatalf("font features = %q, want -calt, -liga", loaded.TermFontFeatures)
+	}
+	if err := os.WriteFile(Path(), []byte(`{"termFontWeight":950}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if loaded := loadSettings(); loaded.TermFontWeight != DefaultTermFontWeight {
+		t.Fatalf("invalid font weight = %d, want %d", loaded.TermFontWeight, DefaultTermFontWeight)
+	}
 }
 
 func TestShowAllTermFontsPersists(t *testing.T) {
@@ -235,17 +304,19 @@ func TestDefaultTypography(t *testing.T) {
 	}
 	var zero Settings
 	zero.applyTypographyDefaults()
-	if zero.FontSize != 13 || zero.LineHeight != 1 {
-		t.Fatalf("empty settings font=%v line=%v, want 13 / 1", zero.FontSize, zero.LineHeight)
+	if zero.FontSize != 13 || zero.LineHeight != 1 || zero.TermFontWeight != DefaultTermFontWeight {
+		t.Fatalf("empty settings font=%v line=%v weight=%d, want 13 / 1 / %d",
+			zero.FontSize, zero.LineHeight, zero.TermFontWeight, DefaultTermFontWeight)
 	}
 	ok := Settings{FontSize: 16, LineHeight: 1.2}
 	ok.applyTypographyDefaults()
 	if ok.FontSize != 16 || ok.LineHeight != 1.2 {
 		t.Fatalf("kept custom typography font=%v line=%v", ok.FontSize, ok.LineHeight)
 	}
-	bad := Settings{FontSize: 2, LineHeight: -1}
+	bad := Settings{FontSize: 2, LineHeight: -1, TermFontWeight: 50}
 	bad.applyTypographyDefaults()
-	if bad.FontSize != 13 || bad.LineHeight != 1 {
-		t.Fatalf("invalid typography font=%v line=%v, want 13 / 1", bad.FontSize, bad.LineHeight)
+	if bad.FontSize != 13 || bad.LineHeight != 1 || bad.TermFontWeight != DefaultTermFontWeight {
+		t.Fatalf("invalid typography font=%v line=%v weight=%d, want 13 / 1 / %d",
+			bad.FontSize, bad.LineHeight, bad.TermFontWeight, DefaultTermFontWeight)
 	}
 }

@@ -79,7 +79,7 @@ func (a *App) windowColors(c *ui.Context) *theme.Colors {
 	}
 	k.TabBorder = fg.Alpha(0.11)
 	k.TabSep, k.TileRim = k.PanelBorder, k.CardBorderFocused
-	k.PaneDivider = fg.Alpha(0.04)
+	k.PaneDivider = fg.Alpha(theme.PaneDividerAlpha)
 	k.PanelSel = selection.Over(bg)
 	k.Busy = palette.Theme.Palette[2]
 	k.Attention = palette.Theme.Palette[3]
@@ -209,7 +209,7 @@ func (a *App) themeModeSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 		label, presetLabel, defaultName = messages.DarkMode(), messages.DarkGhosttyPreset(), theme.TermPaletteDark
 	}
 	selected := a.paletteFor(dark)
-	preset := &a.presets[appearanceIndex(dark)]
+	preset := a.presetValue(dark)
 	var custom []theme.Palette
 	for _, imported := range a.importedPalettes {
 		if imported.DarkMode == dark {
@@ -226,7 +226,7 @@ func (a *App) themeModeSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			combo := ui.Combobox(c.Key("ghostty-presets"), preset, ghosttyPresetNames())
 			styleSettingsCombobox(c, k, m, combo).
 				Width(150).Height(m.controlH).Placeholder(messages.GhosttyPresets()).Label(presetLabel).
-				OnChange(func() { a.setTermPalette(dark, *preset) })
+				OnChange(func() { a.setTermPreset(dark, *preset) })
 		})
 		ui.ScrollHorizontal(c.Key("palette-gallery")).FillWidth().MinWidth(0).Height(138).
 			Background(k.Hover.Alpha(0.72)).Radius(m.groupRadius).Children(func() {
@@ -251,14 +251,10 @@ func (a *App) extraThemeCards(
 	c *ui.Context, k *theme.Colors, m settingsMetrics, label string, selected theme.Palette,
 	dark bool, custom []theme.Palette,
 ) {
-	isDefault := selected.Name == theme.TermPaletteLight || selected.Name == theme.TermPaletteDark
-	isImported := slices.ContainsFunc(a.importedPalettes, func(p theme.ImportedPalette) bool {
-		return p.Name == selected.Name
-	})
-	if !isDefault && !isImported {
+	if name := a.ghosttyPreset(dark); name != "" {
 		ui.Column(c.Key("preset")).Gap(6).Children(func() {
 			ui.Text(c, "Ghostty").FontSize(m.sectionFont).TextColor(k.TextMuted)
-			a.paletteCard(c, k, label, selected, selected.Name, dark)
+			a.paletteCard(c, k, label, theme.ResolvePalette(name, dark), selected.Name, dark)
 		})
 	}
 	if len(custom) == 0 {
@@ -279,6 +275,69 @@ func (a *App) extraThemeCards(
 	})
 }
 
+// ghosttyPreset is the Ghostty preset whose card the gallery keeps for an
+// appearance: the one in use, or the one chosen before another theme.
+func (a *App) ghosttyPreset(dark bool) string {
+	if name := a.paletteName(dark); isGhosttyPreset(name) {
+		return name
+	}
+	name := config.Prefs.TermGhosttyLight
+	if dark {
+		name = config.Prefs.TermGhosttyDark
+	}
+	if isGhosttyPreset(name) {
+		return name
+	}
+	return ""
+}
+
+// paletteName is the theme an appearance uses.
+func (a *App) paletteName(dark bool) string {
+	if dark {
+		return config.Prefs.TermPaletteDark
+	}
+	return config.Prefs.TermPaletteLight
+}
+
+// presetValue is the Ghostty combobox's value: the preset in use, or empty
+// for another theme.
+func (a *App) presetValue(dark bool) *string {
+	preset := &a.presets[appearanceIndex(dark)]
+	if *preset == "" {
+		if name := a.paletteName(dark); isGhosttyPreset(name) {
+			*preset = name
+		}
+	}
+	return preset
+}
+
+func isGhosttyPreset(name string) bool {
+	return name != "" && slices.Contains(ghosttyPresetNames(), name)
+}
+
+func rememberGhosttyPreset(dark bool, name string) {
+	if dark {
+		config.Prefs.TermGhosttyDark = name
+	} else {
+		config.Prefs.TermGhosttyLight = name
+	}
+}
+
+// selectTheme activates a palette card. A Ghostty preset also becomes the
+// card the gallery remembers for the appearance.
+func (a *App) selectTheme(dark bool, name string) {
+	if isGhosttyPreset(name) {
+		a.setTermPreset(dark, name)
+		return
+	}
+	// Keep a preset chosen before this preference existed when the user
+	// leaves it for another theme.
+	if active := a.paletteName(dark); isGhosttyPreset(active) {
+		rememberGhosttyPreset(dark, active)
+	}
+	a.setTermPalette(dark, name)
+}
+
 func (a *App) paletteCard(
 	c *ui.Context, k *theme.Colors, mode string, palette theme.Palette, selected string, dark bool,
 ) ui.Element {
@@ -287,10 +346,7 @@ func (a *App) paletteCard(
 	card := ui.Button(c.Key(palette.Name), "").Label(mode+" — "+palette.Name).
 		Width(146).Height(96).Shrink(0).Padding(0).Radius(9).
 		Background(bg).Border(1, k.PanelBorder).AccessSelected(active).
-		OnClick(func() {
-			a.presets[appearanceIndex(dark)] = ""
-			a.setTermPalette(dark, palette.Name)
-		})
+		OnClick(func() { a.selectTheme(dark, palette.Name) })
 	if active {
 		card.Border(2, c.Theme().Focus)
 	} else if card.Hovered() {
@@ -304,7 +360,7 @@ func (a *App) paletteCard(
 				if selectedText.A == 0 {
 					selectedText = fg
 				}
-				ui.Text(c, "~/").Font(theme.TermFamilyJetBrains).FontSize(13).Bold().
+				ui.Text(c, "~/").Font(theme.TermFamilyLyth).FontSize(13).Bold().
 					Padding(2, 4).Radius(4).Background(selection.Over(bg)).TextColor(selectedText)
 				ui.Spacer(c)
 				cursorSample(c, cursor, 8, 15, config.Prefs.TermCursor)

@@ -133,11 +133,12 @@ type HostInfo struct {
 
 // Attach is the first line of a connection attaching to a session.
 type Attach struct {
-	Op          string `json:"op"` // "attach"
-	SID         string `json:"sid"`
-	Cols        int    `json:"cols"`
-	Rows        int    `json:"rows"`
-	CursorShape int    `json:"cursorShape,omitzero"`
+	Op   string `json:"op"` // "attach"
+	SID  string `json:"sid"`
+	Cols int    `json:"cols"`
+	Rows int    `json:"rows"`
+	// CursorShape is the DECSCUSR parameter, 1 to 6, of the client's cursor.
+	CursorShape int `json:"cursorShape,omitzero"`
 }
 
 // Dir returns the directory of the server's state and saved layout.

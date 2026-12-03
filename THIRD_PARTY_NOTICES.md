@@ -1,16 +1,25 @@
 # Third-Party Notices
 
 Gosthy bundles the following third-party works. Full license texts for the
-font and Lucide icons also ship inside the app at
+fonts and Lucide icons also ship inside the app at
 `Contents/Resources/licenses/` (`resources/licenses/` in this repository).
 
-## JetBrains Mono (v2.304)
+## LythMonoTerm Nerd Font (v0.10.0)
 
-- **Files:** `assets/fonts/` (`JetBrainsMono-Regular.ttf` and related faces)
-- **Copyright:** Copyright 2020 The JetBrains Mono Project Authors
-  (https://github.com/JetBrains/JetBrainsMono)
+- **Files:** `assets/fonts/LythMonoTermNerdFont-*.ttf` (light, regular,
+  medium, bold, and their italics)
+- **Copyright:** Copyright (c) 2015-2026, Renzhi Li (aka. Belleve Invis);
+  build configuration (c) 2026, Yuri Turov
+  (https://github.com/why-trv/LythMono)
 - **License:** SIL Open Font License 1.1
-- **Text:** `assets/fonts/OFL.txt` (copy: `resources/licenses/OFL.txt`)
+- **Text:** `assets/fonts/LYTHMONO-OFL.txt` (copy:
+  `resources/licenses/LYTHMONO-OFL.txt`)
+- **Nerd Fonts:** the glyphs are patched with
+  [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts); its license is at
+  `assets/fonts/NERD-FONTS-LICENSE.txt` (copy:
+  `resources/licenses/NERD-FONTS-LICENSE.txt`)
+- **Variant:** the `Term` build, whose narrow arrows and geometric symbols
+  keep a single cell in the terminal.
 
 ## Lucide Icons (v0.460.0)
 

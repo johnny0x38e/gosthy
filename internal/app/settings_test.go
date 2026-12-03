@@ -129,12 +129,35 @@ func TestTerminalSetters(t *testing.T) {
 		t.Fatalf("font family %q, terminal font %+v", config.Prefs.TermFontFamily, theme.TermFont)
 	}
 	a.setTermFontFamily("")
-	if config.Prefs.TermFontFamily != theme.TermFamilyJetBrains {
-		t.Fatalf("default font family %q, want JetBrains Mono", config.Prefs.TermFontFamily)
+	if config.Prefs.TermFontFamily != theme.TermFamilyLyth {
+		t.Fatalf("default font family %q, want LythMonoTerm Nerd Font", config.Prefs.TermFontFamily)
 	}
 	a.setTermCursor("BAR")
 	if config.Prefs.TermCursor != theme.TermCursorBar {
 		t.Fatalf("cursor %q, want Bar", config.Prefs.TermCursor)
+	}
+	a.setFontWeight(theme.TermWeightLight)
+	if config.Prefs.TermFontWeight != theme.TermWeightLight || theme.TermFont.Weight != theme.TermWeightLight {
+		t.Fatalf("font weight %d, terminal font %+v", config.Prefs.TermFontWeight, theme.TermFont)
+	}
+	a.setFontWeight(config.MaxTermFontWeight + 100)
+	if config.Prefs.TermFontWeight != config.MaxTermFontWeight {
+		t.Fatalf("font weight %d, want %d", config.Prefs.TermFontWeight, config.MaxTermFontWeight)
+	}
+	a.setFontFeatures("-calt, -liga, toolongtag")
+	if config.Prefs.TermFontFeatures != "-calt, -liga, toolongtag" {
+		t.Fatalf("font features %q", config.Prefs.TermFontFeatures)
+	}
+	if want := []string{"-calt", "-liga"}; !slices.Equal(theme.TermFont.Features, want) {
+		t.Fatalf("terminal font features %v, want %v", theme.TermFont.Features, want)
+	}
+	a.setFontFeature("dlig", false)
+	if config.Prefs.TermFontFeatures != "-calt, -liga" {
+		t.Fatalf("font features with dlig off: %q", config.Prefs.TermFontFeatures)
+	}
+	a.setFontFeature("dlig", true)
+	if config.Prefs.TermFontFeatures != "-calt, -liga, +dlig" {
+		t.Fatalf("font features with dlig on: %q", config.Prefs.TermFontFeatures)
 	}
 	a.setTermScrollback(config.MaxTermScrollback + 1)
 	if config.Prefs.TermScrollbackMB != config.MaxTermScrollback {
@@ -146,7 +169,7 @@ func TestCursorChangesOpenTerminal(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	previous := config.Prefs
 	t.Cleanup(func() { config.Prefs = previous })
-	config.Prefs = config.Settings{}
+	config.Prefs = config.Settings{TermCursorBlink: true}
 	reader, writer := io.Pipe()
 	t.Cleanup(func() { _ = writer.Close() })
 	term, err := terminal.New(terminal.Options{Conn: cursorTestConn{reader}})
@@ -171,11 +194,57 @@ func TestCursorChangesOpenTerminal(t *testing.T) {
 			t.Errorf("cursor did not change to %s", choice.name)
 		}
 	}
+	a.setTermCursorBlink(false)
+	frame, _ := mirror.Frame()
+	if !bytes.HasSuffix(frame, []byte("\x1b[2 q")) {
+		t.Error("cursor did not stop blinking")
+	}
+	a.setTermCursorBlink(true)
+	frame, _ = mirror.Frame()
+	if !bytes.HasSuffix(frame, []byte("\x1b[0 q")) {
+		t.Error("cursor did not blink again")
+	}
 }
 
 type cursorTestConn struct{ *io.PipeReader }
 
 func (cursorTestConn) Write(b []byte) (int, error) { return len(b), nil }
+
+func TestSettingsCursorBlinkSwitchApplies(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Settings{TermCursor: theme.TermCursorBar, TermCursorBlink: true}
+	reader, writer := io.Pipe()
+	t.Cleanup(func() { _ = writer.Close() })
+	term, err := terminal.New(terminal.Options{Conn: cursorTestConn{reader}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = term.Close() })
+	mirror, err := term.NewMirror()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(mirror.Close)
+	a := &App{
+		settingsPage: settingsTerminalPage,
+		tabs:         []*Tab{{Root: &Node{Pane: &Pane{term: term}}}},
+	}
+	tt := ui.NewTester(a.settingsView, 720, 760)
+	switchControl, ok := tt.AccessByRole(ui.RoleSwitch, "Cursor blinking")
+	if !ok {
+		t.Fatal("missing the Cursor blinking switch")
+	}
+	tt.ClickAt(switchControl.Bounds.X+switchControl.Bounds.W/2, midY(switchControl.Bounds))
+	if config.Prefs.TermCursorBlink {
+		t.Fatal("the switch did not turn cursor blinking off")
+	}
+	frame, _ := mirror.Frame()
+	if !bytes.HasSuffix(frame, []byte("\x1b[6 q")) {
+		t.Fatalf("the open terminal did not stop blinking: %q", frame)
+	}
+}
 
 func TestStartDir(t *testing.T) {
 	previous := config.Prefs
@@ -262,11 +331,15 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	t.Cleanup(func() {
 		config.Prefs, theme.TermFont = previous, font
 	})
-	config.Prefs = config.Settings{FontSize: 13, LineHeight: 1, GlassIntensity: config.DefaultGlassIntensity}
+	config.Prefs = config.Settings{
+		FontSize: 13, LineHeight: 1, GlassIntensity: config.DefaultGlassIntensity,
+		TermCursorBlink: true, TermFontWeight: config.DefaultTermFontWeight, FontSmoothing: true,
+	}
 	theme.TermFont.Size, theme.TermFont.LineHeight = 13, 1
+	theme.TermFont.Weight = config.DefaultTermFontWeight
 	a := &App{}
 	a.menuBar = a.menu()
-	settings := ui.NewTester(a.settingsView, 720, 680)
+	settings := ui.NewTester(a.settingsView, 720, 1000)
 	click := func(label string) {
 		t.Helper()
 		if err := settings.Click(label); err != nil {
@@ -278,6 +351,16 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 		t.Fatalf("missing Settings menu item: %+v", item)
 	}
 	click("Top")
+	if runtime.GOOS == "darwin" {
+		click("Font smoothing")
+		if config.Prefs.FontSmoothing {
+			t.Fatal("font smoothing did not turn off")
+		}
+		click("Font smoothing")
+		if !config.Prefs.FontSmoothing {
+			t.Fatal("font smoothing did not turn on")
+		}
+	}
 	if settings.HasText("Glass intensity") {
 		t.Fatal("glass intensity is visible with Classic selected")
 	}
@@ -322,6 +405,42 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	if !settings.HasText("Terminal scrollbars") || !settings.HasText("While scrolling") {
 		t.Fatalf("terminal scrollbar setting is missing: %v", settings.Texts())
 	}
+	click("Light")
+	if config.Prefs.TermFontWeight != theme.TermWeightLight || theme.TermFont.Weight != theme.TermWeightLight {
+		t.Fatalf("font style did not choose Light: %+v", config.Prefs)
+	}
+	click("Increase font weight")
+	if config.Prefs.TermFontWeight != theme.TermWeightRegular {
+		t.Fatalf("font weight after one step = %d, want %d", config.Prefs.TermFontWeight, theme.TermWeightRegular)
+	}
+	click("Bold")
+	if config.Prefs.TermFontWeight != theme.TermWeightBold {
+		t.Fatalf("font style did not choose Bold: %d", config.Prefs.TermFontWeight)
+	}
+	toggleFeature := func(label string) {
+		t.Helper()
+		switchControl, found := settings.AccessByRole(ui.RoleSwitch, label)
+		if !found {
+			t.Fatalf("missing the %s switch", label)
+		}
+		settings.ClickAt(switchControl.Bounds.X+switchControl.Bounds.W/2, midY(switchControl.Bounds))
+	}
+	toggleFeature("Discretionary ligatures")
+	if config.Prefs.TermFontFeatures != "+dlig" {
+		t.Fatalf("font features with discretionary ligatures on: %q", config.Prefs.TermFontFeatures)
+	}
+	toggleFeature("Standard ligatures")
+	toggleFeature("Contextual alternates")
+	if config.Prefs.TermFontFeatures != "+dlig, -liga, -calt" {
+		t.Fatalf("font features with every ligature off: %q", config.Prefs.TermFontFeatures)
+	}
+	toggleFeature("Discretionary ligatures")
+	if config.Prefs.TermFontFeatures != "-liga, -calt" {
+		t.Fatalf("font features after turning discretionary ligatures off: %q", config.Prefs.TermFontFeatures)
+	}
+	if want := []string{"-liga", "-calt"}; !slices.Equal(theme.TermFont.Features, want) {
+		t.Fatalf("terminal font features %v, want %v", theme.TermFont.Features, want)
+	}
 	for _, step := range []struct{ label, mode string }{
 		{"On hover", config.ScrollbarOnHover},
 		{"Always", config.ScrollbarAlways},
@@ -350,6 +469,7 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	settings.Key(0, ui.KeyDown)
 	settings.Key(0, ui.KeyEnter)
 	click("Bar")
+	click("Cursor blinking")
 	click("Increase font size")
 	click("Increase line height")
 	if config.Prefs.TermFontFamily != "Example Sans" || theme.TermFont.Family != theme.TermFamily("Example Sans") {
@@ -357,6 +477,9 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	}
 	if config.Prefs.TermCursor != theme.TermCursorBar {
 		t.Fatalf("cursor %q, want Bar", config.Prefs.TermCursor)
+	}
+	if config.Prefs.TermCursorBlink {
+		t.Fatal("cursor blinking did not turn off")
 	}
 	if theme.TermFont.Size != 13.1 || theme.TermFont.LineHeight != 1.01 {
 		t.Fatalf("terminal font: %+v", theme.TermFont)
@@ -503,6 +626,48 @@ func TestImportedThemeGalleryAndRemoval(t *testing.T) {
 		config.Prefs.TermPaletteDark != theme.TermPaletteDark ||
 		a.paletteFor(true).Theme != theme.DarkTerm {
 		t.Fatal("removal did not restore the dark default while preserving the light selection")
+	}
+}
+
+func TestGhosttyPresetStaysInGallery(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Settings{
+		TermPaletteLight: theme.TermPaletteLight,
+		TermPaletteDark:  "Nord",
+		TermCursorBlink:  true,
+	}
+	a := &App{settingsPage: settingsThemesPage}
+	a.selectTheme(true, theme.TermPaletteDark)
+	if config.Prefs.TermPaletteDark != theme.TermPaletteDark || config.Prefs.TermGhosttyDark != "Nord" {
+		t.Fatalf("the preset was forgotten after the default theme: %+v", config.Prefs)
+	}
+	tt := ui.NewTester(a.settingsView, 840, 760)
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Dark Mode — Nord"); !ok {
+		t.Fatal("the chosen Ghostty preset is missing from the gallery")
+	}
+	if err := tt.Click("Dark Mode — Nord"); err != nil {
+		t.Fatal(err)
+	}
+	if config.Prefs.TermPaletteDark != "Nord" || a.presets[appearanceIndex(true)] != "Nord" {
+		t.Fatalf("the preset card did not select the preset: %+v", config.Prefs)
+	}
+	a.selectTheme(true, theme.TermPaletteDark)
+	if config.Prefs.TermPaletteDark != theme.TermPaletteDark || config.Prefs.TermGhosttyDark != "Nord" {
+		t.Fatalf("the preset was not remembered after selecting the default: %+v", config.Prefs)
+	}
+	// A new settings window reads the preset back from settings.json.
+	config.Prefs = config.Settings{
+		TermPaletteLight: theme.TermPaletteLight,
+		TermPaletteDark:  "Nord",
+		TermGhosttyDark:  "Nord",
+		TermCursorBlink:  true,
+	}
+	restarted := &App{settingsPage: settingsThemesPage}
+	tt = ui.NewTester(restarted.settingsView, 840, 760)
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Dark Mode — Nord"); !ok {
+		t.Fatal("the Ghostty preset is missing after restarting the settings window")
 	}
 }
 

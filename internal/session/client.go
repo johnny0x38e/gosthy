@@ -236,7 +236,8 @@ func (c *Client) StreamWithCursor(sid string, cols, rows, cursorShape int) *Stre
 	return s
 }
 
-// SetCursorShape sets the DECSCUSR shape used after the next attach.
+// SetCursorShape sets the DECSCUSR parameter, 1 to 6, that sets the cursor's
+// shape and blinking after the next attach.
 func (s *Stream) SetCursorShape(shape int) { s.cursorShape.Store(int32(shape)) }
 
 // attach connects at the terminal's current size, or updates an existing attach.

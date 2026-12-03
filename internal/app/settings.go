@@ -28,6 +28,11 @@ func (a *App) setAppearance(v string) {
 }
 
 func (a *App) setTermPalette(dark bool, name string) {
+	if isGhosttyPreset(name) {
+		a.presets[appearanceIndex(dark)] = name
+	} else {
+		a.presets[appearanceIndex(dark)] = ""
+	}
 	if dark {
 		config.Prefs.TermPaletteDark = name
 	} else {
@@ -62,7 +67,25 @@ func (a *App) setTermCursor(name string) {
 		return
 	}
 	config.Prefs.TermCursor = name
-	shape := theme.CursorShape(theme.TermCursor(name))
+	a.applyCursorShape()
+	a.savePreferences()
+}
+
+// setTermCursorBlink turns the cursor's blinking on or off in open panes.
+func (a *App) setTermCursorBlink(blink bool) {
+	if config.Prefs.TermCursorBlink == blink {
+		return
+	}
+	config.Prefs.TermCursorBlink = blink
+	a.applyCursorShape()
+	a.savePreferences()
+}
+
+// applyCursorShape sets the shape and blinking of the cursor in open panes.
+// The same DECSCUSR parameter is sent with the snapshot when a pane
+// reattaches, so the cursor keeps both.
+func (a *App) applyCursorShape() {
+	shape := theme.CursorShape(theme.TermCursor(config.Prefs.TermCursor), config.Prefs.TermCursorBlink)
 	sequence := []byte(fmt.Sprintf("\x1b[%d q", shape))
 	for _, tab := range a.tabs {
 		for _, pane := range tab.panes() {
@@ -74,7 +97,13 @@ func (a *App) setTermCursor(name string) {
 			}
 		}
 	}
-	a.savePreferences()
+}
+
+// setTermPreset selects a Ghostty preset for an appearance and remembers it,
+// so its card stays in the gallery after another theme is selected.
+func (a *App) setTermPreset(dark bool, name string) {
+	rememberGhosttyPreset(dark, name)
+	a.setTermPalette(dark, name)
 }
 
 func (a *App) setTermScrollback(mb int) {
@@ -126,8 +155,7 @@ func (a *App) importTerminalTheme(source themeImportSource, dark bool) {
 		imports := theme.ImportedPalettes()
 		mygo.RunOnMain(func() {
 			a.importedPalettes = imports
-			a.presets[appearanceIndex(dark)] = ""
-			a.setTermPalette(dark, name)
+			a.selectTheme(dark, name)
 		})
 	})
 }
@@ -158,10 +186,10 @@ func (a *App) confirmRemoveImportedTheme(name string) {
 func (a *App) applyRemovedTheme(name string, imports []theme.ImportedPalette) {
 	a.importedPalettes = imports
 	if config.Prefs.TermPaletteLight == name {
-		a.setTermPalette(false, theme.TermPaletteLight)
+		a.selectTheme(false, theme.TermPaletteLight)
 	}
 	if config.Prefs.TermPaletteDark == name {
-		a.setTermPalette(true, theme.TermPaletteDark)
+		a.selectTheme(true, theme.TermPaletteDark)
 	}
 }
 
@@ -239,6 +267,31 @@ func (a *App) setLineHeight(height float32) {
 	config.Prefs.LineHeight = height
 	theme.TermFont.LineHeight = height
 	a.applyTerminalFont()
+}
+
+// setFontWeight changes the weight of the terminals' text, in every pane.
+func (a *App) setFontWeight(weight int) {
+	weight = min(max(weight, config.MinTermFontWeight), config.MaxTermFontWeight)
+	if config.Prefs.TermFontWeight == weight {
+		return
+	}
+	config.Prefs.TermFontWeight = weight
+	theme.TermFont.Weight = weight
+	a.applyTerminalFont()
+}
+
+// setFontFeatures changes the OpenType features of the terminals' text, in
+// every pane.
+func (a *App) setFontFeatures(list string) {
+	config.Prefs.TermFontFeatures = list
+	theme.TermFont.Features = theme.ParseFontFeatures(list)
+	a.applyTerminalFont()
+}
+
+// setFontFeature turns one OpenType feature off when on is false, leaving
+// the font's default when it is true.
+func (a *App) setFontFeature(tag string, on bool) {
+	a.setFontFeatures(theme.SetFontFeature(config.Prefs.TermFontFeatures, tag, on))
 }
 
 func (a *App) applyTerminalFont() {
@@ -569,6 +622,22 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			})
 		}
 	})
+	if runtime.GOOS == "darwin" {
+		settingsSection(c, k, m, messages.Rendering(), "rendering", func() {
+			settingsRow(c, k, m, "font-smoothing", messages.FontSmoothing(), true, func() {
+				ui.Switch(c.Key("font-smoothing"), &config.Prefs.FontSmoothing).
+					Label(messages.FontSmoothing()).
+					Tooltip(messages.FontSmoothingDetail()).
+					OnChange(a.savePreferences)
+			}, func() {
+				config.Prefs.FontSmoothing = !config.Prefs.FontSmoothing
+				a.savePreferences()
+			})
+		})
+		ui.Text(c, messages.FontSmoothingDetail()).
+			FontSize(m.noteFont).
+			TextColor(k.TextFaint)
+	}
 	settingsSection(c, k, m, messages.Layout(), "layout", func() {
 		settingsRow(c, k, m, "tab-bar-position", messages.TabBarPosition(), false, func() {
 			settingsChoice(
@@ -662,15 +731,31 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 	}
 	settingsSection(c, k, m, messages.Typography(), "typography", func() {
 		settingsRow(c, k, m, "font-family", messages.FontFamily(), false, func() {
-			fonts := []string{theme.TermFamilyJetBrains, theme.TermFamilySystem}
+			fonts := []string{theme.TermFamilyLyth, theme.TermFamilySystem}
 			for _, font := range a.systemFonts {
-				if font.Name != theme.TermFamilyJetBrains && (!a.settingsMonoOnly || font.Monospaced) {
+				if !theme.EmbeddedTermFamily(font.Name) && (!a.settingsMonoOnly || font.Monospaced) {
 					fonts = append(fonts, font.Name)
 				}
 			}
 			combo := ui.Combobox(c.Key("terminal-font"), &a.settingsFont, fonts)
 			styleSettingsCombobox(c, k, m, combo).Width(220).
 				Label(messages.ChooseFontFamily()).OnChange(func() { a.setTermFontFamily(a.settingsFont) })
+		})
+		settingsRow(c, k, m, "font-style", messages.FontStyle(), false, func() {
+			settingsChoice(
+				c, k, m, messages.FontStyle(), theme.FontStyle(theme.TermFont.Weight),
+				func(style string) { a.setFontWeight(theme.FontStyleWeight(style)) },
+				settingOption{messages.WeightLight(), theme.TermStyleLight},
+				settingOption{messages.WeightRegular(), theme.TermStyleRegular},
+				settingOption{messages.WeightMedium(), theme.TermStyleMedium},
+				settingOption{messages.WeightBold(), theme.TermStyleBold},
+			)
+		})
+		settingsRow(c, k, m, "font-weight", messages.FontWeight(), false, func() {
+			weight := theme.TermFont.Weight
+			settingsNumber(c, k, m, messages.FontWeightName(), fmt.Sprintf("%d", weight),
+				weight > config.MinTermFontWeight, weight < config.MaxTermFontWeight,
+				func(delta float32) { a.setFontWeight(weight + 100*int(delta)) })
 		})
 		settingsRow(c, k, m, "show-only-monospaced-fonts", messages.ShowOnlyMonospacedFonts(), false, func() {
 			ui.Switch(c.Key("monospaced-fonts"), &a.settingsMonoOnly).
@@ -708,6 +793,15 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 				settingOption{messages.Underline(), theme.TermCursorUnderline},
 			)
 		})
+		settingsRow(c, k, m, "cursor-blink", messages.CursorBlinking(), false, func() {
+			ui.Switch(c.Key("cursor-blink"), &config.Prefs.TermCursorBlink).
+				Label(messages.CursorBlinking()).OnChange(func() {
+				a.applyCursorShape()
+				a.savePreferences()
+			})
+		}, func() {
+			a.setTermCursorBlink(!config.Prefs.TermCursorBlink)
+		})
 		settingsRow(c, k, m, "scrollbars", messages.ScrollbarVisibility(), false, func() {
 			settingsChoice(
 				c,
@@ -725,6 +819,38 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 			a.scrollbackSelect(c, k, m)
 		})
 	})
+	a.settingsCalt = theme.FontFeatureOn(config.Prefs.TermFontFeatures, "calt")
+	a.settingsLiga = theme.FontFeatureOn(config.Prefs.TermFontFeatures, "liga")
+	a.settingsDlig = theme.FontFeatureOn(config.Prefs.TermFontFeatures, "dlig")
+	settingsSection(c, k, m, messages.FontFeatures(), "font-features", func() {
+		settingsRow(c, k, m, "font-calt", messages.ContextualAlternates(), false, func() {
+			ui.Switch(c.Key("font-calt"), &a.settingsCalt).
+				Label(messages.ContextualAlternates()).
+				Tooltip(messages.ContextualAlternatesDetail()).
+				OnChange(func() { a.setFontFeature("calt", a.settingsCalt) })
+		}, func() {
+			a.setFontFeature("calt", !a.settingsCalt)
+		})
+		settingsRow(c, k, m, "font-liga", messages.StandardLigatures(), false, func() {
+			ui.Switch(c.Key("font-liga"), &a.settingsLiga).
+				Label(messages.StandardLigatures()).
+				Tooltip(messages.StandardLigaturesDetail()).
+				OnChange(func() { a.setFontFeature("liga", a.settingsLiga) })
+		}, func() {
+			a.setFontFeature("liga", !a.settingsLiga)
+		})
+		settingsRow(c, k, m, "font-dlig", messages.DiscretionaryLigatures(), true, func() {
+			ui.Switch(c.Key("font-dlig"), &a.settingsDlig).
+				Label(messages.DiscretionaryLigatures()).
+				Tooltip(messages.DiscretionaryLigaturesDetail()).
+				OnChange(func() { a.setFontFeature("dlig", a.settingsDlig) })
+		}, func() {
+			a.setFontFeature("dlig", !a.settingsDlig)
+		})
+	})
+	ui.Text(c, messages.FontFeaturesDescription()).
+		FontSize(m.noteFont).
+		TextColor(k.TextFaint)
 	a.terminalPreview(c, k, m)
 	settingsSection(c, k, m, messages.Session(), "session", func() {
 		settingsRow(c, k, m, "shell", messages.Shell(), false, func() {
