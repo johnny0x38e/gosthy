@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="resources/icon.png" alt="Gosthy" width="120">
+<img src="assets/media/icon-glass.png" alt="Gosthy" width="120">
 
-# Gosthy (/ˈɡoʊsti/, "ghost-ee")
+# Gosthy
+
+<sub>(/ˈɡoʊsti/, "ghost-ee")</sub>
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -16,6 +18,8 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat)
 [![libghostty-vt](https://img.shields.io/badge/libghostty--vt-2B2B2B?style=flat)](https://github.com/ghostty-org/ghostty)
+
+<img src="assets/media/screenshot.png" alt="Gosthy with a session sidebar and three terminal panes in a glass window" width="960">
 
 </div>
 
@@ -50,14 +54,12 @@ launch. Clear the quarantine attribute, then open the app:
 xattr -cr /Applications/Gosthy.app
 ```
 
-## Credits
+## Acknowledgements
 
 Gosthy's window is a [MyGo](https://github.com/egoist/mygo) native GPU UI. The terminal engine is Ghostty's `libghostty-vt`.
 
 - [MyGo](https://github.com/egoist/mygo)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
-
-## Acknowledgements
 
 Originally forked from [egoist/gorex](https://github.com/egoist/gorex), a MyGo example project, which gave Gosthy its start. If gorex's author later adds a license or has questions about how its code is used here, please reach out and I'll handle it.
 

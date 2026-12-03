@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="resources/icon.png" alt="Gosthy" width="120">
+<img src="assets/media/icon-glass.png" alt="Gosthy" width="120">
 
-# Gosthy (/ˈɡoʊsti/, "ghost-ee")
+# Gosthy
+
+<sub>(/ˈɡoʊsti/, "ghost-ee")</sub>
 
 [English](README.md) | **简体中文**
 
@@ -16,6 +18,8 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat)
 [![libghostty-vt](https://img.shields.io/badge/libghostty--vt-2B2B2B?style=flat)](https://github.com/ghostty-org/ghostty)
+
+<img src="assets/media/screenshot.png" alt="Gosthy 的侧栏与三个终端窗格，窗口为玻璃材质" width="960">
 
 </div>
 
