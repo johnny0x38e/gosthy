@@ -10,6 +10,14 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+### English
+
+- Detect Pi Agent and Grok Build from the names they run under, so their brand marks show in tabs, pane headers, and the sidebar.
+
+### 简体中文
+
+- 按 Pi Agent 与 Grok Build 实际使用的进程名识别它们，标签、窗格标题和侧栏显示品牌标识。
+
 ## [v0.1.8] - 2026-12-03
 
 ### English

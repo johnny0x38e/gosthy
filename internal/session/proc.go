@@ -27,8 +27,15 @@ func (p procInfo) programName() string {
 		if ext := filepath.Ext(base); strings.EqualFold(ext, ".exe") {
 			base = strings.TrimSuffix(base, ext)
 		}
-		if base != "" && len(base) > len(name) && strings.HasPrefix(base, name) {
-			// p_comm is cut at 16 bytes.
+		switch {
+		case base == "":
+		case interpreters[name] && !interpreters[base]:
+			// macOS names the interpreter in p_comm, and the script it
+			// runs in argv[0]: node is pi.
+			name = base
+		case strings.HasPrefix(name, base) || strings.HasPrefix(base, name):
+			// p_comm is cut at 16 bytes, and argv[0] is how the program
+			// was run: grok-1.0.100-mac is grok.
 			name = base
 		}
 	}
