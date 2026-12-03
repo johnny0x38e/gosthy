@@ -125,6 +125,78 @@ func TestDownloadedAndCleanDownloads(t *testing.T) {
 	}
 }
 
+func TestCheckFeedSelectsNewestCompatibleRelease(t *testing.T) {
+	packageData := []byte("package")
+	digest := sha256.Sum256(packageData)
+	sums := func(names ...string) string {
+		var b strings.Builder
+		for _, name := range names {
+			fmt.Fprintf(&b, "%x  %s\n", digest, name)
+		}
+		return b.String()
+	}
+	const feed = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry><link rel="alternate" href="https://github.com/johnny0x38e/gosthy/releases/tag/v2.0.0-beta.10"/></entry>
+  <entry><link rel="alternate" href="https://github.com/johnny0x38e/gosthy/releases/tag/v1.10.0"/></entry>
+  <entry><link rel="alternate" href="https://github.com/johnny0x38e/gosthy/releases/tag/v1.9.0"/></entry>
+  <entry><link rel="alternate" href="https://github.com/johnny0x38e/gosthy/releases/tag/v1.3.0"/></entry>
+  <entry><link rel="alternate" href="https://github.com/johnny0x38e/gosthy/releases/tag/v1.2.0"/></entry>
+</feed>`
+	var heads atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases.atom":
+			_, _ = io.WriteString(w, feed)
+		case "/download/v1.10.0/SHA256SUMS":
+			_, _ = io.WriteString(w, sums("gosthy-setup-1.10.0-arm64.exe"))
+		case "/download/v1.9.0/SHA256SUMS":
+			http.NotFound(w, r)
+		case "/download/v1.3.0/SHA256SUMS":
+			_, _ = io.WriteString(w, sums("gosthy-1.3.0.dmg", "gosthy-setup-1.3.0-arm64.exe"))
+		case "/download/v2.0.0-beta.10/SHA256SUMS":
+			_, _ = io.WriteString(w, sums("gosthy-2.0.0.dmg"))
+		case "/download/v1.3.0/gosthy-1.3.0.dmg", "/download/v2.0.0-beta.10/gosthy-2.0.0.dmg":
+			if r.Method != http.MethodHead {
+				t.Errorf("%s: method %s, want HEAD", r.URL.Path, r.Method)
+			}
+			heads.Add(1)
+			w.Header().Set("Content-Length", fmt.Sprint(len(packageData)))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	for _, tc := range []struct {
+		current, version, name string
+	}{
+		{"1.2.0", "1.3.0", "gosthy-1.3.0.dmg"},
+		{"1.10.0", "", ""},
+		{"2.0.0-beta.9", "2.0.0-beta.10", "gosthy-2.0.0.dmg"},
+	} {
+		pkg, err := checkFeed(
+			t.Context(), server.Client(), server.URL+"/releases.atom", server.URL+"/download/",
+			tc.current, "darwin", "arm64", "",
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.version == "" {
+			if pkg != nil {
+				t.Errorf("check from %s returned %s", tc.current, pkg.Version)
+			}
+			continue
+		}
+		if pkg == nil || pkg.Version != tc.version || pkg.name != tc.name || pkg.size != int64(len(packageData)) {
+			t.Errorf("check from %s returned %+v", tc.current, pkg)
+		}
+	}
+	if heads.Load() != 2 {
+		t.Errorf("HEAD requests = %d, want 2", heads.Load())
+	}
+}
+
 func TestReleaseTokenStaysOnGitHubAPI(t *testing.T) {
 	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		response := &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("package"))}

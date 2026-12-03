@@ -73,11 +73,17 @@ jobs:
                   if-no-files-found: error
 
     release:
-        name: Upload assets
+        name: Publish release
         needs: build
         runs-on: ubuntu-latest
         timeout-minutes: 15
         steps:
+            # Read release notes from the default branch so a changelog fix can
+            # update an existing release without moving its tag.
+            - uses: actions/checkout@v5
+              with:
+                  ref: ${{ github.event.repository.default_branch }}
+
             - uses: actions/download-artifact@v4
               with:
                   path: dist
@@ -107,3 +113,28 @@ jobs:
                   gh release upload "$TAG" ./* --clobber --repo "$GITHUB_REPOSITORY"
                   gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
                       --jq '.assets[] | [.name, .size] | @tsv'
+
+            - name: Publish release notes from CHANGELOG
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ inputs.tag }}
+              run: |
+                  set -euo pipefail
+                  notes="${RUNNER_TEMP}/release-notes.md"
+                  awk -v heading="## [${TAG}]" '
+                      index($0, heading) == 1 { found = 1; next }
+                      found && /^## \[/ { exit }
+                      found && !started && /^[[:space:]]*$/ { next }
+                      found { started = 1; print }
+                  ' CHANGELOG.md > "$notes"
+                  if ! grep -q '[^[:space:]]' "$notes"; then
+                      echo "CHANGELOG.md has no notes for ${TAG}" >&2
+                      exit 1
+                  fi
+                  for heading in '### English' '### 简体中文'; do
+                      if ! grep -qxF "$heading" "$notes"; then
+                          echo "release notes for ${TAG} are missing ${heading}" >&2
+                          exit 1
+                      fi
+                  done
+                  gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$notes"

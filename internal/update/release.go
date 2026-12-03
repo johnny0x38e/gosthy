@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -25,8 +26,9 @@ import (
 const TokenEnv = "GOSTHY_UPDATE_TOKEN"
 
 const (
-	releasesAPI = "https://api.github.com/repos/johnny0x38e/gosthy/releases"
-	packagesURL = "https://github.com/johnny0x38e/gosthy/releases/download/"
+	releasesAPI  = "https://api.github.com/repos/johnny0x38e/gosthy/releases"
+	releasesFeed = "https://github.com/johnny0x38e/gosthy/releases.atom"
+	packagesURL  = "https://github.com/johnny0x38e/gosthy/releases/download/"
 )
 
 // ErrReleaseAccess indicates that GitHub denied access to the release feed.
@@ -108,9 +110,24 @@ func HasVersion(version string) bool { return semver.IsValid(versionTag(version)
 func versionTag(version string) string { return "v" + strings.TrimPrefix(version, "v") }
 
 // Check finds the newest applicable package newer than the running version.
+// A public check reads the release feed, whose rate limit is separate from the
+// REST API's unauthenticated limit. A token reads private releases through the
+// API instead.
 func (c Client) Check(ctx context.Context, version string) (*Package, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+	if c.token == "" {
+		return checkFeed(
+			ctx,
+			httpClient,
+			releasesFeed,
+			packagesURL,
+			version,
+			runtime.GOOS,
+			runtime.GOARCH,
+			linuxPackage(),
+		)
+	}
 	return check(
 		ctx,
 		httpClient,
@@ -134,7 +151,7 @@ func check(
 	}
 	body, err := fetch(ctx, client, endpoint, "application/vnd.github+json", token)
 	if err != nil {
-		return nil, err
+		return nil, releaseAccessError(err)
 	}
 	defer closeResponse(body)
 	var releases []release
@@ -156,6 +173,145 @@ func check(
 		}
 	}
 	return newest, nil
+}
+
+type atomFeed struct {
+	Entries []atomEntry `xml:"entry"`
+}
+
+type atomEntry struct {
+	Links []atomLink `xml:"link"`
+}
+
+type atomLink struct {
+	Rel  string `xml:"rel,attr"`
+	Href string `xml:"href,attr"`
+}
+
+// checkFeed reads the public release feed and each candidate's checksum file.
+// The feed lists releases; SHA256SUMS names the package and its digest.
+func checkFeed(
+	ctx context.Context,
+	client *http.Client,
+	feed, packages, version, goos, arch, linuxFormat string,
+) (*Package, error) {
+	current := versionTag(version)
+	if !semver.IsValid(current) {
+		return nil, fmt.Errorf("invalid application version %q", version)
+	}
+	body, err := fetch(ctx, client, feed, "application/atom+xml", "")
+	if err != nil {
+		return nil, releaseAccessError(err)
+	}
+	defer closeResponse(body)
+	var releases atomFeed
+	if err := xml.NewDecoder(io.LimitReader(body, 4<<20)).Decode(&releases); err != nil {
+		return nil, fmt.Errorf("reading releases: %w", err)
+	}
+	allowPrereleases := semver.Prerelease(current) != ""
+	var newest *Package
+	for _, entry := range releases.Entries {
+		tag, ok := releaseTag(entry)
+		if !ok || !semver.IsValid(tag) || semver.Compare(tag, current) <= 0 {
+			continue
+		}
+		if semver.Prerelease(tag) != "" && !allowPrereleases {
+			continue
+		}
+		pkg, err := feedPackage(ctx, client, packages, tag, goos, arch, linuxFormat)
+		if err != nil {
+			return nil, err
+		}
+		if pkg != nil {
+			newest, current = pkg, tag
+		}
+	}
+	return newest, nil
+}
+
+func releaseTag(entry atomEntry) (string, bool) {
+	for _, link := range entry.Links {
+		if link.Rel != "alternate" {
+			continue
+		}
+		_, tag, ok := strings.Cut(link.Href, "/releases/tag/")
+		if !ok {
+			continue
+		}
+		tag, err := url.PathUnescape(tag)
+		return tag, err == nil
+	}
+	return "", false
+}
+
+func feedPackage(
+	ctx context.Context,
+	client *http.Client,
+	packages, tag, goos, arch, linuxFormat string,
+) (*Package, error) {
+	body, err := fetch(ctx, client, packages+url.PathEscape(tag)+"/SHA256SUMS", "text/plain", "")
+	if err != nil {
+		var response responseError
+		if errors.As(err, &response) && response.code == http.StatusNotFound {
+			return nil, nil
+		}
+		return nil, releaseAccessError(err)
+	}
+	defer closeResponse(body)
+	data, err := io.ReadAll(io.LimitReader(body, 1<<20))
+	if err != nil {
+		return nil, fmt.Errorf("reading release checksums: %w", err)
+	}
+	name, digest, rank := releaseChecksum(string(data), goos, arch, linuxFormat)
+	if rank == 0 {
+		return nil, nil
+	}
+	assetURL := packages + url.PathEscape(tag) + "/" + url.PathEscape(name)
+	size, err := contentLength(ctx, client, assetURL)
+	if err != nil {
+		return nil, err
+	}
+	return &Package{
+		Version: strings.TrimPrefix(tag, "v"),
+		name:    name,
+		url:     assetURL,
+		size:    size,
+		digest:  digest,
+	}, nil
+}
+
+func releaseChecksum(sums, goos, arch, linuxFormat string) (string, [sha256.Size]byte, int) {
+	var bestName string
+	var bestDigest [sha256.Size]byte
+	bestRank := 0
+	for line := range strings.SplitSeq(sums, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		name := strings.TrimPrefix(fields[1], "*")
+		rank := packageRank(name, goos, arch, linuxFormat)
+		if rank <= bestRank || strings.ContainsAny(name, `/\:`) {
+			continue
+		}
+		digest, ok := decodeDigest(fields[0])
+		if !ok {
+			continue
+		}
+		bestName, bestDigest, bestRank = name, digest, rank
+	}
+	return bestName, bestDigest, bestRank
+}
+
+func decodeDigest(s string) ([sha256.Size]byte, bool) {
+	var digest [sha256.Size]byte
+	if len(s) != hex.EncodedLen(len(digest)) {
+		return digest, false
+	}
+	if _, err := hex.Decode(digest[:], []byte(s)); err != nil {
+		return digest, false
+	}
+	return digest, true
 }
 
 func releasePackage(r release, goos, arch, linuxFormat string) *Package {
@@ -309,6 +465,49 @@ func (p *Package) matches(path string) bool {
 	return errors.Join(err, file.Close()) == nil && n == p.size && [sha256.Size]byte(hash.Sum(nil)) == p.digest
 }
 
+// responseError reports a non-success status from the update server.
+type responseError struct {
+	code   int
+	status string
+}
+
+func (e responseError) Error() string { return "update server returned " + e.status }
+
+func releaseAccessError(err error) error {
+	var response responseError
+	if errors.As(err, &response) && (response.code == http.StatusUnauthorized || response.code == http.StatusNotFound) {
+		return fmt.Errorf("%w: %s", ErrReleaseAccess, response.status)
+	}
+	return err
+}
+
+func contentLength(ctx context.Context, client *http.Client, endpoint string) (int64, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, endpoint, nil)
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("User-Agent", "Gosthy")
+	response, err := client.Do(req)
+	if err != nil {
+		if requestErr, ok := errors.AsType[*url.Error](err); ok {
+			err = requestErr.Err
+		}
+		return 0, fmt.Errorf("requesting update data: %w", err)
+	}
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			log.Printf("closing update response: %v", err)
+		}
+	}()
+	if response.StatusCode != http.StatusOK {
+		return 0, responseError{code: response.StatusCode, status: response.Status}
+	}
+	if response.ContentLength <= 0 || response.ContentLength > 1<<30 {
+		return 0, fmt.Errorf("update package has size %d", response.ContentLength)
+	}
+	return response.ContentLength, nil
+}
+
 func fetch(ctx context.Context, client *http.Client, endpoint, accept, token string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -328,10 +527,7 @@ func fetch(ctx context.Context, client *http.Client, endpoint, accept, token str
 	}
 	if response.StatusCode != http.StatusOK {
 		closeResponse(response.Body)
-		if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusNotFound {
-			return nil, fmt.Errorf("%w: %s", ErrReleaseAccess, response.Status)
-		}
-		return nil, fmt.Errorf("update server returned %s", response.Status)
+		return nil, responseError{code: response.StatusCode, status: response.Status}
 	}
 	return response.Body, nil
 }
