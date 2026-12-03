@@ -59,7 +59,7 @@ Gosthy's window is a [MyGo](https://github.com/egoist/mygo) native GPU UI. The t
 
 ## Acknowledgements
 
-Originally forked from [egoist/gorex](https://github.com/egoist/gorex).
+Originally forked from [egoist/gorex](https://github.com/egoist/gorex), a MyGo example project, which gave Gosthy its start. If gorex's author later adds a license or has questions about how its code is used here, please reach out and I'll handle it.
 
 ## License
 
