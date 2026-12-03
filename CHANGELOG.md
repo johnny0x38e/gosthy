@@ -10,6 +10,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.8] - 2026-12-03
+
 ### English
 
 - Keep the macOS traffic lights steady while a program updates the window title rapidly.
