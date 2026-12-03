@@ -10,6 +10,18 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.7] - 2026-12-03
+
+### English
+
+- Add Background Image to the Interface settings: choose a picture, fit it with Cover, Contain, Stretch, or Center, set its opacity, and show it behind the whole window or only the terminal panes.
+- Dim the whole pane without the focus, including its header, padding, and border, instead of only its terminal content.
+
+### 简体中文
+
+- 界面设置新增「背景图片」：可选择图片，按「铺满」「适应」「拉伸」「居中」填充，调整不透明度，并选择作用于整个窗口或仅终端窗格。
+- 失焦窗格的遮罩覆盖整张窗格卡片，包括标题栏、内边距和边框，而不只是终端内容。
+
 ## [v0.1.6] - 2026-12-03
 
 ### English

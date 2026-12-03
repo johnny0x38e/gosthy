@@ -46,6 +46,19 @@ type Settings struct {
 	// PaneMaterial is "classic", "glass", or empty to follow Material.
 	PaneMaterial   string  `json:"paneMaterial,omitempty"`
 	GlassIntensity float64 `json:"glassIntensity"`
+	// BackgroundImage is the picture behind the window or the terminal
+	// panes, as a file path. Empty shows none.
+	BackgroundImage string `json:"backgroundImage,omitempty"`
+	// BackgroundImageFit is how the picture fills its room: "cover",
+	// "contain", "stretch", or "center". Empty follows cover.
+	BackgroundImageFit string `json:"backgroundImageFit,omitempty"`
+	// BackgroundImageOpacity is how solid the picture shows, from 0 to 1.
+	// Settings written before the preference show it whole.
+	BackgroundImageOpacity float64 `json:"backgroundImageOpacity"`
+	// BackgroundImageScope is where the picture shows: "window" for the
+	// whole window, or "panes" for the terminal panes alone. Empty follows
+	// the panes.
+	BackgroundImageScope string `json:"backgroundImageScope,omitempty"`
 	// TermPalette is the legacy preference for both appearances.
 	TermPalette      string `json:"termPalette,omitempty"`
 	TermPaletteLight string `json:"termPaletteLight,omitempty"`
@@ -143,6 +156,16 @@ const (
 	MaterialClassic       = "classic"
 	MaterialGlass         = "glass"
 	DefaultGlassIntensity = 45
+
+	DefaultBackgroundImageOpacity = 1
+
+	BackgroundImageCover   = "cover"
+	BackgroundImageContain = "contain"
+	BackgroundImageStretch = "stretch"
+	BackgroundImageCenter  = "center"
+
+	BackgroundImageWindow = "window"
+	BackgroundImagePanes  = "panes"
 )
 
 // Prefs is the loaded settings of this process.
@@ -161,7 +184,7 @@ func loadSettings() Settings {
 	defaults := Settings{
 		GlassIntensity: DefaultGlassIntensity, UnfocusedPaneOpacity: DefaultUnfocusedPaneOpacity,
 		TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
-		FontSmoothing: true,
+		FontSmoothing: true, BackgroundImageOpacity: DefaultBackgroundImageOpacity,
 	}
 	settings := defaults
 	if b, readErr := os.ReadFile(Path()); readErr == nil {
@@ -182,6 +205,9 @@ func loadSettings() Settings {
 	settings.PaneMaterial = NormalizePaneMaterial(settings.PaneMaterial)
 	settings.GlassIntensity = min(max(settings.GlassIntensity, 0), 100)
 	settings.UnfocusedPaneOpacity = min(max(settings.UnfocusedPaneOpacity, 0), 1)
+	settings.BackgroundImageFit = NormalizeBackgroundFit(settings.BackgroundImageFit)
+	settings.BackgroundImageScope = NormalizeBackgroundScope(settings.BackgroundImageScope)
+	settings.BackgroundImageOpacity = min(max(settings.BackgroundImageOpacity, 0), 1)
 	if settings.TermPalette != "Follow appearance" {
 		if settings.TermPaletteLight == "" {
 			settings.TermPaletteLight = settings.TermPalette
@@ -368,6 +394,34 @@ func (s Settings) PaneGlass() bool {
 	}
 	return s.PaneMaterial == MaterialGlass
 }
+
+// NormalizeBackgroundFit returns a stored picture fit: "contain",
+// "stretch", or "center", else "cover".
+func NormalizeBackgroundFit(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	switch s {
+	case BackgroundImageContain, BackgroundImageStretch, BackgroundImageCenter:
+		return s
+	default:
+		return BackgroundImageCover
+	}
+}
+
+// BackgroundFit is how the picture fills its room, cover by default.
+func (s Settings) BackgroundFit() string { return NormalizeBackgroundFit(s.BackgroundImageFit) }
+
+// NormalizeBackgroundScope returns a stored picture scope: "window", else
+// "panes".
+func NormalizeBackgroundScope(s string) string {
+	if strings.EqualFold(strings.TrimSpace(s), BackgroundImageWindow) {
+		return BackgroundImageWindow
+	}
+	return BackgroundImagePanes
+}
+
+// BackgroundScope is where the picture shows, the terminal panes by
+// default.
+func (s Settings) BackgroundScope() string { return NormalizeBackgroundScope(s.BackgroundImageScope) }
 
 // NormalizeSplitDirection returns a stored split direction: "down", else
 // "right".

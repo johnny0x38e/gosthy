@@ -1,0 +1,307 @@
+package app
+
+import (
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/johnny0x38e/gosthy/internal/config"
+)
+
+var (
+	backgroundRed  = color.RGBA{R: 255, A: 255}
+	backgroundBlue = color.RGBA{B: 255, A: 255}
+)
+
+// writeBackgroundImage writes a PNG split down the middle, red on the left
+// and blue on the right.
+func writeBackgroundImage(t *testing.T) string {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	for y := range 8 {
+		for x := range 8 {
+			c := backgroundRed
+			if x >= 4 {
+				c = backgroundBlue
+			}
+			img.SetRGBA(x, y, c)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "wall.png")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, img); err != nil {
+		ignore(f.Close())
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func loadBackgroundPicture(t *testing.T, a *App, path string) {
+	t.Helper()
+	config.Prefs.BackgroundImage = path
+	picture, err := readBackgroundImage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.bgPath, a.bgImage = path, picture
+}
+
+func TestReadBackgroundImage(t *testing.T) {
+	path := writeBackgroundImage(t)
+	picture, err := readBackgroundImage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w, h := ui.ImageSize(picture); w != 8 || h != 8 {
+		t.Fatalf("picture size = %v×%v, want 8×8", w, h)
+	}
+	if _, err := readBackgroundImage(t.TempDir()); err == nil {
+		t.Fatal("a directory was read as a picture")
+	}
+	text := filepath.Join(t.TempDir(), "notes.txt")
+	if err := os.WriteFile(text, []byte("not a picture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readBackgroundImage(text); err == nil {
+		t.Fatal("a text file was read as a picture")
+	}
+}
+
+func TestBackgroundPlacement(t *testing.T) {
+	frame := ui.Rect{X: 10, Y: 20, W: 200, H: 100}
+	for _, tc := range []struct {
+		name     string
+		iw, ih   float32
+		fit      string
+		dst, src ui.Rect
+	}{
+		{
+			name: "stretch", iw: 100, ih: 100, fit: config.BackgroundImageStretch,
+			dst: frame, src: ui.Rect{W: 100, H: 100},
+		},
+		{
+			name: "contain", iw: 100, ih: 100, fit: config.BackgroundImageContain,
+			dst: ui.Rect{X: 60, Y: 20, W: 100, H: 100}, src: ui.Rect{W: 100, H: 100},
+		},
+		{
+			name: "cover", iw: 100, ih: 100, fit: config.BackgroundImageCover,
+			dst: ui.Rect{X: 10, Y: 20, W: 200, H: 100}, src: ui.Rect{X: 0, Y: 25, W: 100, H: 50},
+		},
+		{
+			name: "center crops both sides", iw: 400, ih: 100, fit: config.BackgroundImageCenter,
+			dst: frame, src: ui.Rect{X: 100, Y: 0, W: 200, H: 100},
+		},
+		{
+			name: "unknown", iw: 100, ih: 100, fit: "fill",
+		},
+	} {
+		dst, src := backgroundPlacement(frame, tc.iw, tc.ih, tc.fit)
+		if !nearRect(dst, tc.dst) || !nearRect(src, tc.src) {
+			t.Errorf("%s: placement dst=%+v src=%+v, want dst=%+v src=%+v", tc.name, dst, src, tc.dst, tc.src)
+		}
+	}
+}
+
+func nearRect(got, want ui.Rect) bool {
+	const tolerance = 0.01
+	near := func(a, b float32) bool { return a-b <= tolerance && b-a <= tolerance }
+	return near(got.X, want.X) && near(got.Y, want.Y) && near(got.W, want.W) && near(got.H, want.H)
+}
+
+func TestBackgroundImageInPanes(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.Material = config.MaterialClassic
+	config.Prefs.PaneMaterial = ""
+	config.Prefs.FollowTerminalTheme = false
+	config.Prefs.PaneStyle = config.PaneCompact
+	config.Prefs.BackgroundImageFit = config.BackgroundImageStretch
+	config.Prefs.BackgroundImageScope = config.BackgroundImagePanes
+	config.Prefs.BackgroundImageOpacity = 1
+	loadBackgroundPicture(t, a, writeBackgroundImage(t))
+	tt.Frame()
+	tt.Advance(200 * time.Millisecond)
+
+	pane := a.tab().Focus.bounds
+	x, y := int(pane.X+pane.W/4), int(pane.Y+pane.H-4)
+	// Each pane fits the whole picture to itself, red on its left half.
+	if got := tt.Image().RGBAAt(x, y); !nearColor(got, backgroundRed, 2) {
+		t.Fatalf("pane picture at (%d,%d) = %v, want %v", x, y, got, backgroundRed)
+	}
+
+	// Half opacity mixes the picture with the pane's palette color.
+	config.Prefs.BackgroundImageOpacity = 0.5
+	tt.Frame()
+	tint := a.paletteFor(false).Theme.Background
+	want := color.RGBA{
+		R: uint8(float32(backgroundRed.R)*0.502 + float32(tint.R)*0.498),
+		G: uint8(float32(backgroundRed.G)*0.502 + float32(tint.G)*0.498),
+		B: uint8(float32(backgroundRed.B)*0.502 + float32(tint.B)*0.498),
+		A: 255,
+	}
+	if got := tt.Image().RGBAAt(x, y); !nearColor(got, want, 3) {
+		t.Fatalf("half-opacity picture at (%d,%d) = %v, want %v", x, y, got, want)
+	}
+}
+
+func TestBackgroundImageAcrossWindow(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.Material = config.MaterialClassic
+	config.Prefs.PaneMaterial = ""
+	config.Prefs.FollowTerminalTheme = false
+	config.Prefs.PaneStyle = config.PaneCompact
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = false
+	config.Prefs.BackgroundImageFit = config.BackgroundImageStretch
+	config.Prefs.BackgroundImageScope = config.BackgroundImageWindow
+	config.Prefs.BackgroundImageOpacity = 1
+	loadBackgroundPicture(t, a, writeBackgroundImage(t))
+	tt.Frame()
+	tt.Advance(200 * time.Millisecond)
+
+	pane := a.tab().Focus.bounds
+	y := int(pane.Y + pane.H/2)
+	img := tt.Image()
+	// The picture fills the window: the pane, whose center is in the
+	// window's right half, shows blue; the sidebar on the left shows red.
+	if got := img.RGBAAt(int(pane.X+pane.W/2), y); !nearColor(got, backgroundBlue, 2) {
+		t.Fatalf("pane picture at its center = %v, want %v", got, backgroundBlue)
+	}
+	if got := img.RGBAAt(20, y); !nearColor(got, backgroundRed, 2) {
+		t.Fatalf("sidebar picture = %v, want %v", got, backgroundRed)
+	}
+}
+
+func TestBackgroundWindowPictureInPaneOnlyGlass(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.Material = config.MaterialClassic
+	config.Prefs.PaneMaterial = config.MaterialGlass
+	config.Prefs.GlassIntensity = config.DefaultGlassIntensity
+	config.Prefs.FollowTerminalTheme = false
+	config.Prefs.PaneStyle = config.PaneCompact
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = false
+	config.Prefs.BackgroundImageFit = config.BackgroundImageStretch
+	config.Prefs.BackgroundImageScope = config.BackgroundImageWindow
+	config.Prefs.BackgroundImageOpacity = 1
+	loadBackgroundPicture(t, a, writeBackgroundImage(t))
+	tt.SetVibrancy(true)
+	tt.Frame()
+	tt.Advance(200 * time.Millisecond)
+
+	// Pane-only glass fills the chrome with the window's color, but a
+	// window picture shows there instead.
+	pane := a.tab().Focus.bounds
+	if got := tt.Image().RGBAAt(20, int(pane.Y+pane.H/2)); !nearColor(got, backgroundRed, 2) {
+		t.Fatalf("sidebar picture = %v, want %v", got, backgroundRed)
+	}
+}
+
+func TestUnfocusedPaneVeilsItsWholeCard(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.Material = config.MaterialClassic
+	config.Prefs.PaneMaterial = ""
+	config.Prefs.FollowTerminalTheme = false
+	config.Prefs.PaneStyle = config.PaneComfortable
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = false
+	config.Prefs.UnfocusedPaneOpacity = 0.25
+	config.Prefs.BackgroundImageFit = config.BackgroundImageStretch
+	config.Prefs.BackgroundImageScope = config.BackgroundImagePanes
+	config.Prefs.BackgroundImageOpacity = 1
+	loadBackgroundPicture(t, a, writeBackgroundImage(t))
+	a.split(false)
+	tt.Frame()
+	tt.Advance(200 * time.Millisecond)
+
+	var unfocused *Pane
+	for _, p := range a.tab().panes() {
+		if p != a.tab().Focus {
+			unfocused = p
+		}
+	}
+	if unfocused == nil {
+		t.Fatal("the split has no unfocused pane")
+	}
+	r := unfocused.bounds
+	tint := a.paletteFor(false).Theme.Background
+	want := color.RGBA{
+		R: uint8(float32(backgroundRed.R)*0.251 + float32(tint.R)*0.749),
+		G: uint8(float32(backgroundRed.G)*0.251 + float32(tint.G)*0.749),
+		B: uint8(float32(backgroundRed.B)*0.251 + float32(tint.B)*0.749),
+		A: 255,
+	}
+	img := tt.Image()
+	for _, pt := range []struct {
+		name string
+		x, y float32
+	}{
+		{"header", r.X + r.W/4, r.Y + 4},
+		{"body", r.X + r.W/4, r.Y + r.H/2},
+		{"bottom padding", r.X + r.W/4, r.Y + r.H - 3},
+	} {
+		if got := img.RGBAAt(int(pt.x), int(pt.y)); !nearColor(got, want, 3) {
+			t.Errorf("unfocused pane %s = %v, want the veiled picture %v", pt.name, got, want)
+		}
+	}
+}
+
+func TestBackgroundImageSettings(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Settings{BackgroundImageOpacity: config.DefaultBackgroundImageOpacity}
+	a := &App{}
+	view := ui.NewTester(a.settingsView, 720, 1000)
+	for _, text := range []string{
+		"Background Image", "None", "Choose…", "Image fit", "Image opacity", "Applies to",
+		"Cover", "Contain", "Stretch", "Center", "Whole window", "Terminal panes",
+	} {
+		if !view.HasText(text) {
+			t.Fatalf("settings missing %q: %v", text, view.Texts())
+		}
+	}
+	click := func(label string) {
+		t.Helper()
+		if err := view.Click(label); err != nil {
+			t.Fatalf("click %q: %v", label, err)
+		}
+	}
+	click("Center")
+	click("Whole window")
+	click("Decrease image opacity")
+	if config.Prefs.BackgroundFit() != config.BackgroundImageCenter ||
+		config.Prefs.BackgroundScope() != config.BackgroundImageWindow ||
+		config.Prefs.BackgroundImageOpacity != 0.95 {
+		t.Fatalf("background image preferences: %+v", config.Prefs)
+	}
+	config.Prefs.BackgroundImage = "/pictures/wall.png"
+	view.Frame()
+	if !view.HasText("wall.png") || !view.HasText("Remove Background Image") {
+		t.Fatalf("chosen picture is missing: %v", view.Texts())
+	}
+	click("Remove Background Image")
+	if config.Prefs.BackgroundImage != "" {
+		t.Fatalf("picture was not removed: %+v", config.Prefs)
+	}
+	view.SetLocale("zh-Hans")
+	for _, text := range []string{
+		"背景图片", "无", "选择…", "填充方式", "图片不透明度", "适用范围",
+		"铺满", "适应", "拉伸", "居中", "整个窗口", "仅终端窗格",
+	} {
+		if !view.HasText(text) {
+			t.Fatalf("Chinese settings missing %q: %v", text, view.Texts())
+		}
+	}
+}

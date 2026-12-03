@@ -132,6 +132,14 @@ type App struct {
 	lastSnapshot string
 	title        string
 
+	// bgImage is the decoded background picture and bgPath the file it
+	// came from; bgPicking tells that the picture picker is open. viewRect
+	// is the window's content, where a window picture is fitted.
+	bgImage   *ui.Bitmap
+	bgPath    string
+	bgPicking bool
+	viewRect  ui.Rect
+
 	// sidebarFolded hides a session's pane tree; sidebarDrag is a resize
 	// of the sidebar in progress. sidebarSlotW is the animated width of
 	// the left/right session list (0 when collapsed at rest).

@@ -129,6 +129,7 @@ func (a *App) open() {
 		a.newTab(a.startDir())
 	}
 	a.changed()
+	a.refreshBackgroundImage()
 	go a.poll(win, client)
 	a.debugHook()
 	win.OnClosed(func() {

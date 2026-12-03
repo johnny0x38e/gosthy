@@ -2,7 +2,7 @@
   "name": "Gosthy",
   "slug": "gosthy",
   "identifier": "dev.gosthy.app",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "copyright": "© 2026 Johnny",
   "out": "build",
   "icon": "resources/icon.png",

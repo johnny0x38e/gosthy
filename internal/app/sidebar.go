@@ -219,7 +219,7 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	w := full * col.AnimateWith("open", open, sidebarSlide, ui.EaseOut)
 	a.sidebarSlotW = w
 	col.Width(w).Shrink(0).Clip()
-	if paneOnlyGlass(c) {
+	if a.chromePaints(c) {
 		col.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 	}
 	if config.Prefs.TabBar() == config.TabBarRight {

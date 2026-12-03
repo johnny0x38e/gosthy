@@ -92,11 +92,13 @@ func workspaceTopPad() float32 { return paneInset() }
 
 func (a *App) view(c *ui.Context) {
 	a.services = c.Services()
+	w, h := c.Size()
+	a.viewRect = ui.Rect{W: w, H: h}
 	a.runPosted()
 	k := a.windowColors(c)
 	a.focusedWin = a.win == nil || a.win.IsFocused()
 	// Pane-only glass needs a translucent root; the classic chrome paints over it.
-	styleWindowBackground(c, a.win, k.Bg, config.Prefs.Glass() || paneOnlyGlass(c))
+	styleWindowBackground(c, a.win, k.Bg, config.Prefs.Glass() || paneOnlyGlass(c), a.windowBackgroundPicture())
 	ui.Column(c).Fill().Children(func() {
 		a.layout(c, k)
 	})
@@ -244,7 +246,7 @@ func (a *App) layout(c *ui.Context, k *theme.Colors) {
 func (a *App) windowsTitleBar(c *ui.Context, k *theme.Colors, height float32) {
 	row := windowTitleRow(c, height).Padding(0, c.TitleBar().Right+8, 0, 12).
 		Gap(sidebarHeaderGap).AlignItems(ui.Center)
-	if paneOnlyGlass(c) {
+	if a.chromePaints(c) {
 		row.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 	}
 	if config.Prefs.TabBar() == config.TabBarRight {
@@ -290,7 +292,7 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 		}
 		col.Padding(top, inset, bottom, left)
 	}
-	if paneOnlyGlass(c) {
+	if a.chromePaints(c) {
 		background := ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B)
 		empty := a.tab() == nil
 		col.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -313,7 +315,7 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 
 func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
 	bar := ui.Row(c).Height(titleH).Padding(0, 10).Gap(8).AlignItems(ui.Center).DragWindow()
-	if paneOnlyGlass(c) {
+	if a.chromePaints(c) {
 		bar.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 	}
 	bar.Children(func() {
@@ -335,7 +337,7 @@ func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 		Padding(0, max(bar.Right, 10), 0, chromeLeft(bar)).
 		Gap(14).
 		AlignItems(ui.Center)
-	if paneOnlyGlass(c) {
+	if a.chromePaints(c) {
 		row.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 	}
 	row.Children(func() {
@@ -514,7 +516,7 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead,
 			} else {
 				div.Cursor(ui.CursorResizeColumn)
 			}
-			if paneOnlyGlass(c) {
+			if a.chromePaints(c) {
 				div.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 			}
 		}
@@ -631,10 +633,28 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 	card := ui.Column(c.Key(p.ID)).Radius(radius).Clip().MinWidth(0).MinHeight(0)
 	strength := glassStrength(c, config.Prefs.PaneGlass())
 	oppositeAppearance := palette.Dark() != c.Theme().Dark
+	background := a.paneBackground()
+	// A pane without the focus shows under a veil of its own background,
+	// over its header and edges as well as its terminal.
+	veil := ui.Color{}
+	if alpha := unfocusedVeilAlpha(focused); alpha > 0 {
+		bg := palette.Theme.Background
+		veil = ui.RGBA(bg.R, bg.G, bg.B, alpha)
+	}
 	if compact {
-		styleFlatPaneCard(card, palette.Theme.Background, strength, oppositeAppearance)
+		styleFlatPaneCard(card, palette.Theme.Background, strength, oppositeAppearance, background, veil)
 	} else {
-		stylePaneCard(card, k, palette.Theme.Background, radius, strength, focused, oppositeAppearance)
+		stylePaneCard(
+			card,
+			k,
+			palette.Theme.Background,
+			radius,
+			strength,
+			focused,
+			oppositeAppearance,
+			background,
+			veil,
+		)
 	}
 	hovered := card.Hovered()
 	card.Children(func() {
@@ -663,11 +683,6 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 				AlignSelf(ui.Stretch).
 				Background(ui.Transparent).
 				Margin(-lift, rightMargin, 0, -terminalExtraRightPad)
-			if alpha := unfocusedVeilAlpha(focused); alpha > 0 {
-				bg := palette.Theme.Background
-				veil := ui.RGBA(bg.R, bg.G, bg.B, alpha)
-				content.DrawOver(func(pt *ui.Painter, r ui.Rect) { pt.Fill(r, veil, 0) })
-			}
 			content.Children(func() {
 				tv := terminal.View(c, p.term).Fill()
 				if lift > 0 {
@@ -720,7 +735,19 @@ func paneOnlyGlass(c *ui.Context) bool {
 	return !config.Prefs.Glass() && config.Prefs.PaneGlass() && c.Vibrancy() && glassStrength(c, true) > 0
 }
 
-func styleWindowBackground(c *ui.Context, win *mygo.Window, background ui.Color, glass bool) {
+// windowPictureShown reports that the picture fills the whole window.
+func (a *App) windowPictureShown() bool {
+	return a.backgroundPicture() != nil && config.Prefs.BackgroundScope() == config.BackgroundImageWindow
+}
+
+// chromePaints reports that the chrome fills its room with the window's
+// color, as it must under pane-only glass. A window picture shows there
+// instead when one is set.
+func (a *App) chromePaints(c *ui.Context) bool {
+	return paneOnlyGlass(c) && !a.windowPictureShown()
+}
+
+func styleWindowBackground(c *ui.Context, win *mygo.Window, background ui.Color, glass bool, picture *backgroundPaint) {
 	root := c.Root()
 	background = ui.RGB(background.R, background.G, background.B)
 	strength := glassStrength(c, glass && c.Vibrancy())
@@ -732,27 +759,47 @@ func styleWindowBackground(c *ui.Context, win *mygo.Window, background ui.Color,
 		if radius := float32(win.CornerRadius()); radius > 0 {
 			root.Background(ui.Transparent).Draw(func(p *ui.Painter, r ui.Rect) {
 				paintGlassTone(p, r, tone, radius, strength)
+				picture.paint(p, r, 0)
 			})
 			glassEdge(root, radius, strength)
 			return
 		}
 	}
 	root.Background(tone)
+	if picture != nil {
+		root.Draw(func(p *ui.Painter, r ui.Rect) { picture.paint(p, r, 0) })
+	}
 }
 
 // styleFlatPaneCard paints a compact pane's background without the edges of
 // a card: no border, rim, or shadow. Flush panes then read as one surface cut
 // by the splitter's line, and a glass pane keeps its tint and blur.
-func styleFlatPaneCard(card ui.Element, tint ui.Color, strength float32, oppositeAppearance bool) {
-	paintPaneSurface(card, tint, 0, strength, oppositeAppearance)
+func styleFlatPaneCard(
+	card ui.Element, tint ui.Color, strength float32, oppositeAppearance bool, bg *backgroundPaint, veil ui.Color,
+) {
+	paintPaneSurface(card, tint, 0, strength, oppositeAppearance, bg)
+	if veil.A > 0 {
+		card.DrawOver(func(p *ui.Painter, r ui.Rect) { p.Fill(r, veil, 0) })
+	}
 }
 
 // paintPaneSurface fills a pane behind its header and terminal, with the
-// glass tone when the material is on and the palette color otherwise.
-func paintPaneSurface(card ui.Element, tint ui.Color, radius, strength float32, oppositeAppearance bool) {
+// glass tone when the material is on and the palette color otherwise, over
+// the background picture.
+func paintPaneSurface(
+	card ui.Element,
+	tint ui.Color,
+	radius, strength float32,
+	oppositeAppearance bool,
+	bg *backgroundPaint,
+) {
 	color := ui.RGB(tint.R, tint.G, tint.B)
 	if strength == 0 {
+		// An opaque background keeps MyGo's subpixel text coverage.
 		card.Background(color)
+		if bg != nil {
+			card.Draw(func(p *ui.Painter, r ui.Rect) { bg.paint(p, r, radius) })
+		}
 		return
 	}
 	// Native glass forces synchronous presents; restore it when MyGo fixes input latency.
@@ -763,22 +810,31 @@ func paintPaneSurface(card ui.Element, tint ui.Color, radius, strength float32, 
 	}
 	card.Draw(func(p *ui.Painter, r ui.Rect) {
 		paintGlassTone(p, r, color.Alpha(toneOpacity), radius, strength)
+		bg.paint(p, r, radius)
 	})
 }
 
 func stylePaneCard(
 	card ui.Element, k *theme.Colors, tint ui.Color, radius, strength float32, focused, oppositeAppearance bool,
+	bg *backgroundPaint, veil ui.Color,
 ) {
-	paintPaneSurface(card, tint, radius, strength, oppositeAppearance)
+	paintPaneSurface(card, tint, radius, strength, oppositeAppearance, bg)
 	border, shadow := k.CardBorder, k.Shadow
 	if focused {
 		border, shadow = k.CardBorderFocused, k.ShadowFocused
 	}
-	switch {
-	case strength > 0:
-		glassSurfaceEdge(card, radius, strength)
-	case radius > 0 || (strength == 0 && focused):
-		card.DrawOver(func(p *ui.Painter, r ui.Rect) { p.Stroke(r, border, radius, 0.5) })
+	if strength > 0 || radius > 0 || (strength == 0 && focused) || veil.A > 0 {
+		card.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			switch {
+			case strength > 0:
+				paintGlassSurfaceEdge(p, r, radius, strength)
+			case radius > 0 || (strength == 0 && focused):
+				p.Stroke(r, border, radius, 0.5)
+			}
+			if veil.A > 0 {
+				p.Fill(r, veil, radius)
+			}
+		})
 	}
 	if radius > 0 {
 		if strength > 0 {
@@ -836,6 +892,10 @@ func glassEdge(e ui.Element, radius, strength float32) {
 // glassSurfaceEdge replaces the native material's rim on panes and tabs.
 // The dark outer line gives the white highlight contrast on light surfaces.
 func glassSurfaceEdge(e ui.Element, radius, strength float32) {
+	e.DrawOver(func(p *ui.Painter, r ui.Rect) { paintGlassSurfaceEdge(p, r, radius, strength) })
+}
+
+func paintGlassSurfaceEdge(p *ui.Painter, r ui.Rect, radius, strength float32) {
 	white := func(a float32) ui.Color { return ui.RGBA(255, 255, 255, a) }
 	rim := ui.LinearGradient{
 		Angle: 180,
@@ -847,20 +907,18 @@ func glassSurfaceEdge(e ui.Element, radius, strength float32) {
 			{Color: white(0.12 + 0.12*strength), At: 1},
 		},
 	}
-	e.DrawOver(func(p *ui.Painter, r ui.Rect) {
-		if r.W < 2 || r.H < 2 {
-			return
-		}
-		fade := min(6/r.H, 0.5)
-		p.FillGradient(r, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
-			{Color: white(0.08 + 0.08*strength), At: 0},
-			{Color: white(0), At: fade},
-			{Color: white(0), At: 1 - fade},
-			{Color: white(0.035 + 0.05*strength), At: 1},
-		}}, radius)
-		p.Stroke(r, ui.RGBA(0, 0, 0, 0.08+0.03*strength), radius, 0.5)
-		p.StrokePathGradient(glassRimPath(r, radius, 0.75), 0.75, rim)
-	})
+	if r.W < 2 || r.H < 2 {
+		return
+	}
+	fade := min(6/r.H, 0.5)
+	p.FillGradient(r, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
+		{Color: white(0.08 + 0.08*strength), At: 0},
+		{Color: white(0), At: fade},
+		{Color: white(0), At: 1 - fade},
+		{Color: white(0.035 + 0.05*strength), At: 1},
+	}}, radius)
+	p.Stroke(r, ui.RGBA(0, 0, 0, 0.08+0.03*strength), radius, 0.5)
+	p.StrokePathGradient(glassRimPath(r, radius, 0.75), 0.75, rim)
 }
 
 func glassRimPath(r ui.Rect, radius, inset float32) *ui.Path {

@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"math"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -389,6 +390,11 @@ func (a *App) openSettings() {
 
 func (a *App) savePreferences() {
 	config.Save()
+	a.redraw()
+}
+
+// redraw repaints the windows that show saved preferences.
+func (a *App) redraw() {
 	if a.win != nil {
 		a.win.Invalidate()
 	}
@@ -469,7 +475,7 @@ func settingsStyle() settingsMetrics {
 func (a *App) settingsView(c *ui.Context) {
 	k := a.windowColors(c)
 	m := settingsStyle()
-	styleWindowBackground(c, a.settingsWin, k.Bg, config.Prefs.Glass())
+	styleWindowBackground(c, a.settingsWin, k.Bg, config.Prefs.Glass(), nil)
 	if runtime.GOOS == "windows" && a.settingsWin != nil {
 		// Windows runs no menu shortcuts in windows of native UI, so the
 		// main window's shortcuts do not hear these here.
@@ -548,7 +554,17 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	}
 	sheet := ui.Column(c.Key("settings-sheet")).Fill().Clip().Radius(m.sheetRadius).
 		Role(ui.RoleMain).Label(label)
-	stylePaneCard(sheet, k, k.Panel, m.sheetRadius, glassStrength(c, config.Prefs.Glass()), c.WindowActive(), false)
+	stylePaneCard(
+		sheet,
+		k,
+		k.Panel,
+		m.sheetRadius,
+		glassStrength(c, config.Prefs.Glass()),
+		c.WindowActive(),
+		false,
+		nil,
+		ui.Color{},
+	)
 	sheet.Children(func() {
 		a.settingsHeader(c, k, m)
 		var scrollKey any = a.settingsPage
@@ -658,6 +674,7 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			})
 		}
 	})
+	a.backgroundImageSettings(c, k, m)
 	if runtime.GOOS == "darwin" {
 		settingsSection(c, k, m, messages.Rendering(), "rendering", func() {
 			settingsRow(c, k, m, "font-smoothing", messages.FontSmoothing(), true, func() {
@@ -745,6 +762,77 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 				mygo.App.SetLocale(locale)
 			}, settingOption{messages.System(), ""}, settingOption{messages.English(), "en"}, settingOption{messages.SimplifiedChinese(), "zh-Hans"})
 		})
+	})
+}
+
+func (a *App) backgroundImageSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
+	settingsSection(c, k, m, messages.BackgroundImage(), "background-image", func() {
+		settingsRow(c, k, m, "background-image", messages.Image(), false, func() {
+			a.backgroundImageControl(c, k, m)
+		})
+		settingsRow(c, k, m, "background-image-fit", messages.BackgroundImageFit(), false, func() {
+			settingsChoice(
+				c, k, m, messages.BackgroundImageFit(), config.Prefs.BackgroundFit(), a.setBackgroundImageFit,
+				settingOption{messages.BackgroundImageCover(), config.BackgroundImageCover},
+				settingOption{messages.BackgroundImageContain(), config.BackgroundImageContain},
+				settingOption{messages.BackgroundImageStretch(), config.BackgroundImageStretch},
+				settingOption{messages.BackgroundImageCenter(), config.BackgroundImageCenter},
+			)
+		})
+		settingsRow(c, k, m, "background-image-opacity", messages.BackgroundImageOpacity(), false, func() {
+			opacity := config.Prefs.BackgroundImageOpacity
+			settingsNumber(c, k, m, messages.BackgroundImageOpacityName(), fmt.Sprintf("%.0f%%", opacity*100),
+				opacity > 0, opacity < 1, func(delta float32) {
+					a.setBackgroundImageOpacity(opacity + 0.05*float64(delta))
+				})
+		})
+		settingsRow(c, k, m, "background-image-scope", messages.BackgroundImageScope(), true, func() {
+			settingsChoice(
+				c, k, m, messages.BackgroundImageScope(), config.Prefs.BackgroundScope(), a.setBackgroundImageScope,
+				settingOption{messages.BackgroundImageWindow(), config.BackgroundImageWindow},
+				settingOption{messages.BackgroundImagePanes(), config.BackgroundImagePanes},
+			)
+		})
+	})
+	ui.Text(c, messages.BackgroundImageDetail()).FontSize(m.noteFont).TextColor(k.TextFaint)
+}
+
+// backgroundImageControl chooses or removes the picture and names it.
+func (a *App) backgroundImageControl(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
+	path := strings.TrimSpace(config.Prefs.BackgroundImage)
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		name := messages.BackgroundImageNone()
+		if path != "" {
+			name = filepath.Base(path)
+		}
+		label := ui.Text(c, name).FontSize(m.controlFont).TextColor(k.TextMuted).
+			MaxWidth(150).SingleLine().Ellipsis("…")
+		if path != "" {
+			label.Tooltip(path)
+		}
+		choose := ui.ButtonBase(c.Key("background-image-choose")).
+			Role(ui.RoleButton).
+			Label(messages.ChooseImageEllipsis()).
+			Height(m.controlH).
+			Padding(0, 12).
+			Radius(m.controlH / 2).
+			Background(k.Hover).
+			BorderWidth(0).
+			Disabled(a.bgPicking).
+			OnClick(a.chooseBackgroundImage)
+		if !a.bgPicking && (choose.Hovered() || choose.Pressed()) {
+			choose.Background(k.Pressed)
+		}
+		choose.Children(func() {
+			ui.Text(c, messages.ChooseImageEllipsis()).FontSize(m.controlFont).FontWeight(500).TextColor(k.Text)
+		})
+		if path != "" {
+			if iconButton(c, k, "x", messages.RemoveBackgroundImage(), 22, 12).Clicked() {
+				a.removeBackgroundImage()
+			}
+		}
 	})
 }
 

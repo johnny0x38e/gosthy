@@ -217,6 +217,60 @@ func TestUnfocusedPaneOpacity(t *testing.T) {
 	}
 }
 
+func TestBackgroundImagePreferences(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+
+	settings := loadSettings()
+	if settings.BackgroundFit() != BackgroundImageCover || settings.BackgroundScope() != BackgroundImagePanes {
+		t.Fatalf("default fit=%q scope=%q", settings.BackgroundFit(), settings.BackgroundScope())
+	}
+	if settings.BackgroundImageOpacity != DefaultBackgroundImageOpacity {
+		t.Fatalf("default opacity = %v, want %v", settings.BackgroundImageOpacity, DefaultBackgroundImageOpacity)
+	}
+	Prefs = Settings{
+		BackgroundImage: "/tmp/wall.png", BackgroundImageFit: " CENTER ",
+		BackgroundImageScope: "Window", BackgroundImageOpacity: 0.4,
+	}
+	Save()
+	loaded := loadSettings()
+	if loaded.BackgroundImage != "/tmp/wall.png" || loaded.BackgroundFit() != BackgroundImageCenter ||
+		loaded.BackgroundScope() != BackgroundImageWindow || loaded.BackgroundImageOpacity != 0.4 {
+		t.Fatalf("saved picture: %+v", loaded)
+	}
+	for _, tc := range []struct {
+		data    string
+		opacity float64
+	}{
+		{`{"backgroundImageOpacity":1.5}`, 1},
+		{`{"backgroundImageOpacity":-0.25}`, 0},
+	} {
+		if err := os.WriteFile(Path(), []byte(tc.data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := loadSettings().BackgroundImageOpacity; got != tc.opacity {
+			t.Fatalf("%s: opacity %v, want %v", tc.data, got, tc.opacity)
+		}
+	}
+	for _, tc := range []struct{ in, want string }{
+		{"", BackgroundImageCover},
+		{"COVER", BackgroundImageCover},
+		{"contain", BackgroundImageContain},
+		{" Stretch ", BackgroundImageStretch},
+		{"center", BackgroundImageCenter},
+		{"fill", BackgroundImageCover},
+	} {
+		if got := NormalizeBackgroundFit(tc.in); got != tc.want {
+			t.Errorf("NormalizeBackgroundFit(%q)=%q, want %q", tc.in, got, tc.want)
+		}
+	}
+	if NormalizeBackgroundScope("panes") != BackgroundImagePanes ||
+		NormalizeBackgroundScope(" FILL ") != BackgroundImagePanes {
+		t.Errorf("scope fallback: %q %q", NormalizeBackgroundScope("panes"), NormalizeBackgroundScope(" FILL "))
+	}
+}
+
 func TestWindowStatesStayInSettings(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GOSTHY_DIR", dir)

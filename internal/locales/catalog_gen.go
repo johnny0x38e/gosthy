@@ -682,6 +682,196 @@ func (msgs Messages) UnfocusedPaneOpacityName() string {
 	return Catalog.Format(msgs.locale, "unfocusedPaneOpacityName", nil)
 }
 
+// BackgroundImage says "Background Image"
+// in the language the app shows.
+func BackgroundImage() string { return In(i18n.Locale()).BackgroundImage() }
+
+// BackgroundImage says "Background Image"
+// in the language of msgs.
+func (msgs Messages) BackgroundImage() string {
+	return Catalog.Format(msgs.locale, "backgroundImage", nil)
+}
+
+// Image says "Image"
+// in the language the app shows.
+func Image() string { return In(i18n.Locale()).Image() }
+
+// Image says "Image"
+// in the language of msgs.
+func (msgs Messages) Image() string {
+	return Catalog.Format(msgs.locale, "image", nil)
+}
+
+// BackgroundImageNone says "None"
+// in the language the app shows.
+func BackgroundImageNone() string { return In(i18n.Locale()).BackgroundImageNone() }
+
+// BackgroundImageNone says "None"
+// in the language of msgs.
+func (msgs Messages) BackgroundImageNone() string {
+	return Catalog.Format(msgs.locale, "backgroundImageNone", nil)
+}
+
+// ImageFiles says "Images"
+// in the language the app shows.
+func ImageFiles() string { return In(i18n.Locale()).ImageFiles() }
+
+// ImageFiles says "Images"
+// in the language of msgs.
+func (msgs Messages) ImageFiles() string {
+	return Catalog.Format(msgs.locale, "imageFiles", nil)
+}
+
+// ChooseImageEllipsis says "Choose…"
+// in the language the app shows.
+func ChooseImageEllipsis() string { return In(i18n.Locale()).ChooseImageEllipsis() }
+
+// ChooseImageEllipsis says "Choose…"
+// in the language of msgs.
+func (msgs Messages) ChooseImageEllipsis() string {
+	return Catalog.Format(msgs.locale, "chooseImageEllipsis", nil)
+}
+
+// RemoveBackgroundImage says "Remove Background Image"
+// in the language the app shows.
+func RemoveBackgroundImage() string { return In(i18n.Locale()).RemoveBackgroundImage() }
+
+// RemoveBackgroundImage says "Remove Background Image"
+// in the language of msgs.
+func (msgs Messages) RemoveBackgroundImage() string {
+	return Catalog.Format(msgs.locale, "removeBackgroundImage", nil)
+}
+
+// BackgroundImageFit says "Image fit"
+// in the language the app shows.
+func BackgroundImageFit() string { return In(i18n.Locale()).BackgroundImageFit() }
+
+// BackgroundImageFit says "Image fit"
+// in the language of msgs.
+func (msgs Messages) BackgroundImageFit() string {
+	return Catalog.Format(msgs.locale, "backgroundImageFit", nil)
+}
+
+// BackgroundImageCover says "Cover"
+// in the language the app shows.
+func BackgroundImageCover() string { return In(i18n.Locale()).BackgroundImageCover() }
+
+// BackgroundImageCover says "Cover"
+// in the language of msgs.
+func (msgs Messages) BackgroundImageCover() string {
+	return Catalog.Format(msgs.locale, "backgroundImageCover", nil)
+}
+
+// BackgroundImageContain says "Contain"
+// in the language the app shows.
+func BackgroundImageContain() string { return In(i18n.Locale()).BackgroundImageContain() }
+
+// BackgroundImageContain says "Contain"
+// in the language of msgs.
+func (msgs Messages) BackgroundImageContain() string {
+	return Catalog.Format(msgs.locale, "backgroundImageContain", nil)
+}
+
+// BackgroundImageStretch says "Stretch"
+// in the language the app shows.
+func BackgroundImageStretch() string { return In(i18n.Locale()).BackgroundImageStretch() }
+
+// BackgroundImageStretch says "Stretch"
+// in the language of msgs.
+func (msgs Messages) BackgroundImageStretch() string {
+	return Catalog.Format(msgs.locale, "backgroundImageStretch", nil)
+}
+
+// BackgroundImageCenter says "Center"
+// in the language the app shows.
+func BackgroundImageCenter() string { return In(i18n.Locale()).BackgroundImageCenter() }
+
+// BackgroundImageCenter says "Center"
+// in the language of msgs.
+func (msgs Messages) BackgroundImageCenter() string {
+	return Catalog.Format(msgs.locale, "backgroundImageCenter", nil)
+}
+
+// BackgroundImageOpacity says "Image opacity"
+// in the language the app shows.
+func BackgroundImageOpacity() string { return In(i18n.Locale()).BackgroundImageOpacity() }
+
+// BackgroundImageOpacity says "Image opacity"
+// in the language of msgs.
+func (msgs Messages) BackgroundImageOpacity() string {
+	return Catalog.Format(msgs.locale, "backgroundImageOpacity", nil)
+}
+
+// BackgroundImageOpacityName says "image opacity"
+// in the language the app shows.
+func BackgroundImageOpacityName() string { return In(i18n.Locale()).BackgroundImageOpacityName() }
+
+// BackgroundImageOpacityName says "image opacity"
+// in the language of msgs.
+func (msgs Messages) BackgroundImageOpacityName() string {
+	return Catalog.Format(msgs.locale, "backgroundImageOpacityName", nil)
+}
+
+// BackgroundImageScope says "Applies to"
+// in the language the app shows.
+func BackgroundImageScope() string { return In(i18n.Locale()).BackgroundImageScope() }
+
+// BackgroundImageScope says "Applies to"
+// in the language of msgs.
+func (msgs Messages) BackgroundImageScope() string {
+	return Catalog.Format(msgs.locale, "backgroundImageScope", nil)
+}
+
+// BackgroundImageWindow says "Whole window"
+// in the language the app shows.
+func BackgroundImageWindow() string { return In(i18n.Locale()).BackgroundImageWindow() }
+
+// BackgroundImageWindow says "Whole window"
+// in the language of msgs.
+func (msgs Messages) BackgroundImageWindow() string {
+	return Catalog.Format(msgs.locale, "backgroundImageWindow", nil)
+}
+
+// BackgroundImagePanes says "Terminal panes"
+// in the language the app shows.
+func BackgroundImagePanes() string { return In(i18n.Locale()).BackgroundImagePanes() }
+
+// BackgroundImagePanes says "Terminal panes"
+// in the language of msgs.
+func (msgs Messages) BackgroundImagePanes() string {
+	return Catalog.Format(msgs.locale, "backgroundImagePanes", nil)
+}
+
+// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; lower its opacity when the text becomes hard to read."
+// in the language the app shows.
+func BackgroundImageDetail() string { return In(i18n.Locale()).BackgroundImageDetail() }
+
+// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; lower its opacity when the text becomes hard to read."
+// in the language of msgs.
+func (msgs Messages) BackgroundImageDetail() string {
+	return Catalog.Format(msgs.locale, "backgroundImageDetail", nil)
+}
+
+// ChooseBackgroundImage says "Choose a Background Image"
+// in the language the app shows.
+func ChooseBackgroundImage() string { return In(i18n.Locale()).ChooseBackgroundImage() }
+
+// ChooseBackgroundImage says "Choose a Background Image"
+// in the language of msgs.
+func (msgs Messages) ChooseBackgroundImage() string {
+	return Catalog.Format(msgs.locale, "chooseBackgroundImage", nil)
+}
+
+// CouldNotUseTheImage says "Could not use the image"
+// in the language the app shows.
+func CouldNotUseTheImage() string { return In(i18n.Locale()).CouldNotUseTheImage() }
+
+// CouldNotUseTheImage says "Could not use the image"
+// in the language of msgs.
+func (msgs Messages) CouldNotUseTheImage() string {
+	return Catalog.Format(msgs.locale, "couldNotUseTheImage", nil)
+}
+
 // Window says "Window"
 // in the language the app shows.
 func Window() string { return In(i18n.Locale()).Window() }

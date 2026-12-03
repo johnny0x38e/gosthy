@@ -37,6 +37,11 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsInterfacePage, locales.Messages.DefaultSplitDirection, false, false},
 	{settingsInterfacePage, locales.Messages.EqualizeOnSplit, false, false},
 	{settingsInterfacePage, locales.Messages.UnfocusedPaneOpacity, false, false},
+	{settingsInterfacePage, locales.Messages.BackgroundImage, false, false},
+	{settingsInterfacePage, locales.Messages.Image, false, false},
+	{settingsInterfacePage, locales.Messages.BackgroundImageFit, false, false},
+	{settingsInterfacePage, locales.Messages.BackgroundImageOpacity, false, false},
+	{settingsInterfacePage, locales.Messages.BackgroundImageScope, false, false},
 	{settingsInterfacePage, locales.Messages.SidebarWidth, false, false},
 	{settingsInterfacePage, locales.Messages.Language, false, false},
 
