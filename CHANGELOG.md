@@ -10,6 +10,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.9] - 2026-12-03
+
 ### English
 
 - Detect Pi Agent and Grok Build from the names they run under, so their brand marks show in tabs, pane headers, and the sidebar.
