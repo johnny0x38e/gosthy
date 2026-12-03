@@ -61,6 +61,33 @@ func (a *App) setTermFontFamily(name string) {
 	a.applyTerminalFont()
 }
 
+// setRightClick saves what a secondary click in a terminal does, and gives it
+// to the open ones: only a new terminal takes the action, so each attaches
+// again.
+func (a *App) setRightClick(mode string) {
+	mode = config.NormalizeRightClick(mode)
+	if config.Prefs.RightClickMode() == mode {
+		return
+	}
+	config.Prefs.RightClick = mode
+	a.reattachTerminals()
+	a.savePreferences()
+}
+
+// applyCopyOnSelect gives the open terminals the saved choice, which the
+// switch itself writes to config.Prefs.
+func (a *App) applyCopyOnSelect() {
+	mode := copyOnSelect()
+	for _, t := range a.tabs {
+		for _, p := range t.panes() {
+			if p.term != nil {
+				p.term.SetCopyOnSelect(mode)
+			}
+		}
+	}
+	a.savePreferences()
+}
+
 func (a *App) setTermCursor(name string) {
 	name = theme.NormalizeTermCursor(name)
 	if config.Prefs.TermCursor == name {
@@ -221,6 +248,16 @@ func (a *App) setTabBar(pos string) {
 	a.savePreferences()
 }
 
+// setUnfocusedPaneOpacity saves how solid a pane without the focus shows.
+func (a *App) setUnfocusedPaneOpacity(opacity float64) {
+	opacity = math.Round(min(max(opacity, 0), 1)*100) / 100
+	if config.Prefs.UnfocusedPaneOpacity == opacity {
+		return
+	}
+	config.Prefs.UnfocusedPaneOpacity = opacity
+	a.savePreferences()
+}
+
 func (a *App) setSplitDirection(dir string) {
 	dir = config.NormalizeSplitDirection(dir)
 	if config.Prefs.SplitDirection == dir {
@@ -318,7 +355,6 @@ func (a *App) openSettings() {
 		return
 	}
 	a.settingsFont = theme.NormalizeTermFamily(config.Prefs.TermFontFamily)
-	a.settingsMonoOnly = !config.Prefs.ShowAllTermFonts
 	a.importedPalettes = theme.ImportedPalettes()
 	opts := mygo.WindowOptions{
 		Title:           locales.In(a.locale).Settings(),
@@ -675,41 +711,30 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			settingsChoice(c, k, m, messages.DefaultSplitDirection(), config.Prefs.SplitDir(), a.setSplitDirection,
 				settingOption{messages.Right(), config.SplitRight}, settingOption{messages.Down(), config.SplitDown})
 		})
-		settingsRow(c, k, m, "equalize-on-split", messages.EqualizeOnSplit(), true, func() {
+		settingsRow(c, k, m, "equalize-on-split", messages.EqualizeOnSplit(), false, func() {
 			ui.Switch(c.Key("equalize-split"), &config.Prefs.SplitEqualize).
 				Label(messages.EqualizeOnSplit()).OnChange(a.savePreferences)
 		}, func() {
 			config.Prefs.SplitEqualize = !config.Prefs.SplitEqualize
 			a.savePreferences()
 		})
+		settingsRow(c, k, m, "unfocused-pane-opacity", messages.UnfocusedPaneOpacity(), true, func() {
+			opacity := config.Prefs.UnfocusedPaneOpacity
+			settingsNumber(c, k, m, messages.UnfocusedPaneOpacityName(), fmt.Sprintf("%.0f%%", opacity*100),
+				opacity > 0, opacity < 1, func(delta float32) {
+					a.setUnfocusedPaneOpacity(opacity + 0.05*float64(delta))
+				})
+		})
 	})
 	if config.Prefs.VerticalTabs() {
 		settingsSection(c, k, m, messages.Window(), "window", func() {
-			settingsRow(c, k, m, "collapse-sidebar", messages.CollapseSidebar(), false, func() {
-				ui.Switch(c.Key("collapsed"), &config.Prefs.SidebarCollapsed).
-					Label(messages.CollapseSidebar()).OnChange(a.savePreferences)
-			}, func() {
-				config.Prefs.SidebarCollapsed = !config.Prefs.SidebarCollapsed
-				a.savePreferences()
-			})
-			if !config.Prefs.SidebarCollapsed {
-				width := sidebarWidth()
-				settingsRow(c, k, m, "sidebar-width", messages.SidebarWidth(), false, func() {
-					settingsNumber(c, k, m, messages.SidebarWidthName(), fmt.Sprintf("%.0f px", width),
-						width > config.SidebarMinW, width < config.SidebarMaxW, func(delta float32) {
-							a.setSidebarWidth(width + 8*delta)
-							a.savePreferences()
-						})
-				})
-			}
-			settingsRow(c, k, m, "start-collapsed", messages.StartCollapsed(), true, func() {
-				ui.Switch(c.Key("start-collapsed"), &config.Prefs.SidebarDefaultCollapsed).
-					Label(messages.StartCollapsed()).
-					Tooltip(messages.StartCollapsedTooltip()).
-					OnChange(a.savePreferences)
-			}, func() {
-				config.Prefs.SidebarDefaultCollapsed = !config.Prefs.SidebarDefaultCollapsed
-				a.savePreferences()
+			width := sidebarWidth()
+			settingsRow(c, k, m, "sidebar-width", messages.SidebarWidth(), true, func() {
+				settingsNumber(c, k, m, messages.SidebarWidthName(), fmt.Sprintf("%.0f px", width),
+					width > config.SidebarMinW, width < config.SidebarMaxW, func(delta float32) {
+						a.setSidebarWidth(width + 8*delta)
+						a.savePreferences()
+					})
 			})
 		})
 	}
@@ -727,13 +752,12 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 	messages := locales.In(c.Locale())
 	if a.settingsFont == "" {
 		a.settingsFont = theme.NormalizeTermFamily(config.Prefs.TermFontFamily)
-		a.settingsMonoOnly = !config.Prefs.ShowAllTermFonts
 	}
 	settingsSection(c, k, m, messages.Typography(), "typography", func() {
 		settingsRow(c, k, m, "font-family", messages.FontFamily(), false, func() {
 			fonts := []string{theme.TermFamilyLyth, theme.TermFamilySystem}
 			for _, font := range a.systemFonts {
-				if !theme.EmbeddedTermFamily(font.Name) && (!a.settingsMonoOnly || font.Monospaced) {
+				if !theme.EmbeddedTermFamily(font.Name) {
 					fonts = append(fonts, font.Name)
 				}
 			}
@@ -756,13 +780,6 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 			settingsNumber(c, k, m, messages.FontWeightName(), fmt.Sprintf("%d", weight),
 				weight > config.MinTermFontWeight, weight < config.MaxTermFontWeight,
 				func(delta float32) { a.setFontWeight(weight + 100*int(delta)) })
-		})
-		settingsRow(c, k, m, "show-only-monospaced-fonts", messages.ShowOnlyMonospacedFonts(), false, func() {
-			ui.Switch(c.Key("monospaced-fonts"), &a.settingsMonoOnly).
-				Label(messages.ShowOnlyMonospacedFonts()).OnChange(a.saveFontFilter)
-		}, func() {
-			a.settingsMonoOnly = !a.settingsMonoOnly
-			a.saveFontFilter()
 		})
 		settingsRow(c, k, m, "font-size", messages.FontSize(), false, func() {
 			size := theme.TermFont.Size
@@ -871,11 +888,24 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 	ui.Text(c, messages.TerminalSessionDescription()).
 		FontSize(m.noteFont).
 		TextColor(k.TextFaint)
-}
-
-func (a *App) saveFontFilter() {
-	config.Prefs.ShowAllTermFonts = !a.settingsMonoOnly
-	a.savePreferences()
+	settingsSection(c, k, m, messages.Clipboard(), "clipboard", func() {
+		settingsRow(c, k, m, "copy-on-select", messages.CopyOnSelect(), false, func() {
+			ui.Switch(c.Key("copy-on-select"), &config.Prefs.CopyOnSelect).
+				Label(messages.CopyOnSelect()).OnChange(a.applyCopyOnSelect)
+		}, func() {
+			config.Prefs.CopyOnSelect = !config.Prefs.CopyOnSelect
+			a.applyCopyOnSelect()
+		})
+		settingsRow(c, k, m, "right-click", messages.RightClick(), true, func() {
+			settingsChoice(c, k, m, messages.RightClick(), config.Prefs.RightClickMode(), a.setRightClick,
+				settingOption{messages.RightClickContextMenu(), config.RightClickContext},
+				settingOption{messages.RightClickPaste(), config.RightClickPaste},
+				settingOption{messages.RightClickCopyPaste(), config.RightClickCopyPaste})
+		})
+	})
+	ui.Text(c, messages.CopyOnSelectDescription()).
+		FontSize(m.noteFont).
+		TextColor(k.TextFaint)
 }
 
 func (a *App) terminalPreview(c *ui.Context, k *theme.Colors, m settingsMetrics) {

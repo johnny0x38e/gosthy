@@ -173,10 +173,11 @@ func TestOppositePaletteGlassKeepsTextReadable(t *testing.T) {
 func TestPaneOnlyGlassKeepsChromeOpaque(t *testing.T) {
 	a, main := newTestApp(t)
 	config.Prefs = config.Settings{
-		Material:       config.MaterialClassic,
-		PaneMaterial:   config.MaterialGlass,
-		GlassIntensity: 45,
-		PaneStyle:      config.PaneComfortable,
+		Material:             config.MaterialClassic,
+		PaneMaterial:         config.MaterialGlass,
+		GlassIntensity:       45,
+		PaneStyle:            config.PaneComfortable,
+		UnfocusedPaneOpacity: config.DefaultUnfocusedPaneOpacity,
 	}
 	main.SetVibrancy(true)
 	a.split(false)

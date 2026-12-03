@@ -108,7 +108,6 @@ func (a *App) open() {
 	}
 	a.client, a.hello, a.err = client, hello, ""
 	a.reset()
-	a.applyWindowDefaults()
 	opts := mygo.WindowOptions{
 		Title:           "Gosthy",
 		Width:           1000,
@@ -251,15 +250,6 @@ func (a *App) syncWindowChrome() {
 		ignore(win.SetVibrancyTint(a.windowTint()))
 		ignore(win.SetBackgroundColor(a.windowBackground()))
 		win.Invalidate()
-	}
-}
-
-// applyWindowDefaults sets the state a new main window opens with: the
-// sidebar follows its default, not the state of the last window.
-func (a *App) applyWindowDefaults() {
-	config.Prefs.SidebarCollapsed = config.Prefs.SidebarDefaultCollapsed
-	if a.settingsWin != nil {
-		a.settingsWin.Invalidate()
 	}
 }
 

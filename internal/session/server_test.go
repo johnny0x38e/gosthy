@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/terminal"
 )
 
@@ -160,6 +161,25 @@ func TestPrepareDirs(t *testing.T) {
 			t.Errorf("%s mode %o, want 700", d, st.Mode().Perm())
 		}
 	}
+}
+
+// TestSessionEnvVersion checks that shells report the version of the build
+// that runs them, rather than a value that goes stale at each release.
+func TestSessionEnvVersion(t *testing.T) {
+	t.Cleanup(func() { mygo.App.SetVersion("") })
+	mygo.App.SetVersion("9.8.7")
+	if got := envValue(sessionEnv("id", nil), "TERM_PROGRAM_VERSION"); got != "9.8.7" {
+		t.Errorf("TERM_PROGRAM_VERSION = %q, want the build's version", got)
+	}
+}
+
+func envValue(env []string, key string) string {
+	for _, kv := range env {
+		if k, v, ok := strings.Cut(kv, "="); ok && k == key {
+			return v
+		}
+	}
+	return ""
 }
 
 func TestIsProcessName(t *testing.T) {

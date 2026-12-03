@@ -333,7 +333,8 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	})
 	config.Prefs = config.Settings{
 		FontSize: 13, LineHeight: 1, GlassIntensity: config.DefaultGlassIntensity,
-		TermCursorBlink: true, TermFontWeight: config.DefaultTermFontWeight, FontSmoothing: true,
+		UnfocusedPaneOpacity: config.DefaultUnfocusedPaneOpacity,
+		TermCursorBlink:      true, TermFontWeight: config.DefaultTermFontWeight, FontSmoothing: true,
 	}
 	theme.TermFont.Size, theme.TermFont.LineHeight = 13, 1
 	theme.TermFont.Weight = config.DefaultTermFontWeight
@@ -367,6 +368,10 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	click("Compact")
 	click("Down")
 	click("Equalize on split")
+	click("Increase unfocused pane opacity")
+	if config.Prefs.UnfocusedPaneOpacity != 0.3 {
+		t.Fatalf("unfocused pane opacity = %v, want 0.3", config.Prefs.UnfocusedPaneOpacity)
+	}
 	click("Glass")
 	slider, ok := settings.AccessByRole(ui.RoleSlider, "Liquid Glass intensity")
 	if !ok {
@@ -393,14 +398,12 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 			t.Errorf("View menu selection %q was not updated", id)
 		}
 	}
-	if settings.HasText("Collapse sidebar") {
+	if settings.HasText("Sidebar width") {
 		t.Error("sidebar controls are visible for horizontal tabs")
 	}
 	a.setTabBar(config.TabBarLeft)
 	settings.Frame()
 	click("Increase sidebar width")
-	click("Collapse sidebar")
-	click("Start collapsed")
 	click("Terminal")
 	if !settings.HasText("Terminal scrollbars") || !settings.HasText("While scrolling") {
 		t.Fatalf("terminal scrollbar setting is missing: %v", settings.Texts())
@@ -455,17 +458,6 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	settings.Frame()
 	click("Choose font family")
 	settings.Type("Example Sans")
-	settings.Key(0, ui.KeyEnter)
-	if config.Prefs.TermFontFamily != "" {
-		t.Fatal("proportional font was offered by the monospaced filter")
-	}
-	settings.Key(0, ui.KeyEscape)
-	click("Show only monospaced fonts")
-	if !config.Prefs.ShowAllTermFonts {
-		t.Fatal("font filter did not turn off")
-	}
-	click("Choose font family")
-	settings.Type("Example Sans")
 	settings.Key(0, ui.KeyDown)
 	settings.Key(0, ui.KeyEnter)
 	click("Bar")
@@ -510,6 +502,16 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	if config.Prefs.TermShell != "/bin/sh" {
 		t.Errorf("default shell after editing = %q, want /bin/sh", config.Prefs.TermShell)
 	}
+	settings.Scroll(360, 600, 0, 400)
+	settings.Frame()
+	click("Copy on select")
+	if !config.Prefs.CopyOnSelect {
+		t.Fatal("copy on select did not turn on")
+	}
+	click("Paste")
+	if config.Prefs.RightClickMode() != config.RightClickPaste {
+		t.Fatalf("right click = %q, want paste", config.Prefs.RightClickMode())
+	}
 	click("Themes")
 	for _, label := range []string{"Import Ghostty theme", "Import iTerm2 theme"} {
 		if _, ok := settings.AccessByRole(ui.RoleButton, label); !ok {
@@ -540,13 +542,8 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	if err := json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(saved, config.Prefs) ||
-		!saved.SidebarCollapsed ||
-		saved.SidebarWidth != config.SidebarDefaultW+8 {
+	if !reflect.DeepEqual(saved, config.Prefs) || saved.SidebarWidth != config.SidebarDefaultW+8 {
 		t.Fatalf("saved settings: %+v, current: %+v", saved, config.Prefs)
-	}
-	if !saved.SidebarDefaultCollapsed {
-		t.Fatal("the new-window sidebar default was not saved")
 	}
 }
 

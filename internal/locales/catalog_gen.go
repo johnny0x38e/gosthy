@@ -662,6 +662,26 @@ func (msgs Messages) EqualizeOnSplit() string {
 	return Catalog.Format(msgs.locale, "equalizeOnSplit", nil)
 }
 
+// UnfocusedPaneOpacity says "Unfocused pane opacity"
+// in the language the app shows.
+func UnfocusedPaneOpacity() string { return In(i18n.Locale()).UnfocusedPaneOpacity() }
+
+// UnfocusedPaneOpacity says "Unfocused pane opacity"
+// in the language of msgs.
+func (msgs Messages) UnfocusedPaneOpacity() string {
+	return Catalog.Format(msgs.locale, "unfocusedPaneOpacity", nil)
+}
+
+// UnfocusedPaneOpacityName says "unfocused pane opacity"
+// in the language the app shows.
+func UnfocusedPaneOpacityName() string { return In(i18n.Locale()).UnfocusedPaneOpacityName() }
+
+// UnfocusedPaneOpacityName says "unfocused pane opacity"
+// in the language of msgs.
+func (msgs Messages) UnfocusedPaneOpacityName() string {
+	return Catalog.Format(msgs.locale, "unfocusedPaneOpacityName", nil)
+}
+
 // Window says "Window"
 // in the language the app shows.
 func Window() string { return In(i18n.Locale()).Window() }
@@ -672,16 +692,6 @@ func (msgs Messages) Window() string {
 	return Catalog.Format(msgs.locale, "window", nil)
 }
 
-// CollapseSidebar says "Collapse sidebar"
-// in the language the app shows.
-func CollapseSidebar() string { return In(i18n.Locale()).CollapseSidebar() }
-
-// CollapseSidebar says "Collapse sidebar"
-// in the language of msgs.
-func (msgs Messages) CollapseSidebar() string {
-	return Catalog.Format(msgs.locale, "collapseSidebar", nil)
-}
-
 // SidebarWidth says "Sidebar width"
 // in the language the app shows.
 func SidebarWidth() string { return In(i18n.Locale()).SidebarWidth() }
@@ -690,26 +700,6 @@ func SidebarWidth() string { return In(i18n.Locale()).SidebarWidth() }
 // in the language of msgs.
 func (msgs Messages) SidebarWidth() string {
 	return Catalog.Format(msgs.locale, "sidebarWidth", nil)
-}
-
-// StartCollapsed says "Start collapsed"
-// in the language the app shows.
-func StartCollapsed() string { return In(i18n.Locale()).StartCollapsed() }
-
-// StartCollapsed says "Start collapsed"
-// in the language of msgs.
-func (msgs Messages) StartCollapsed() string {
-	return Catalog.Format(msgs.locale, "startCollapsed", nil)
-}
-
-// StartCollapsedTooltip says "New main windows start with the sidebar collapsed"
-// in the language the app shows.
-func StartCollapsedTooltip() string { return In(i18n.Locale()).StartCollapsedTooltip() }
-
-// StartCollapsedTooltip says "New main windows start with the sidebar collapsed"
-// in the language of msgs.
-func (msgs Messages) StartCollapsedTooltip() string {
-	return Catalog.Format(msgs.locale, "startCollapsedTooltip", nil)
 }
 
 // Typography says "Typography"
@@ -740,16 +730,6 @@ func ChooseFontFamily() string { return In(i18n.Locale()).ChooseFontFamily() }
 // in the language of msgs.
 func (msgs Messages) ChooseFontFamily() string {
 	return Catalog.Format(msgs.locale, "chooseFontFamily", nil)
-}
-
-// ShowOnlyMonospacedFonts says "Show only monospaced fonts"
-// in the language the app shows.
-func ShowOnlyMonospacedFonts() string { return In(i18n.Locale()).ShowOnlyMonospacedFonts() }
-
-// ShowOnlyMonospacedFonts says "Show only monospaced fonts"
-// in the language of msgs.
-func (msgs Messages) ShowOnlyMonospacedFonts() string {
-	return Catalog.Format(msgs.locale, "showOnlyMonospacedFonts", nil)
 }
 
 // FontSize says "Font size"
@@ -2402,4 +2382,84 @@ func ShowInFileManager() string { return In(i18n.Locale()).ShowInFileManager() }
 // in the language of msgs.
 func (msgs Messages) ShowInFileManager() string {
 	return Catalog.Format(msgs.locale, "showInFileManager", nil)
+}
+
+// Clipboard says "Clipboard"
+// in the language the app shows.
+func Clipboard() string { return In(i18n.Locale()).Clipboard() }
+
+// Clipboard says "Clipboard"
+// in the language of msgs.
+func (msgs Messages) Clipboard() string {
+	return Catalog.Format(msgs.locale, "clipboard", nil)
+}
+
+// CopyOnSelect says "Copy on select"
+// in the language the app shows.
+func CopyOnSelect() string { return In(i18n.Locale()).CopyOnSelect() }
+
+// CopyOnSelect says "Copy on select"
+// in the language of msgs.
+func (msgs Messages) CopyOnSelect() string {
+	return Catalog.Format(msgs.locale, "copyOnSelect", nil)
+}
+
+// CopyOnSelectDescription says "Copies a terminal selection to the clipboard as the selection ends, with a toast that goes after a moment."
+// in the language the app shows.
+func CopyOnSelectDescription() string { return In(i18n.Locale()).CopyOnSelectDescription() }
+
+// CopyOnSelectDescription says "Copies a terminal selection to the clipboard as the selection ends, with a toast that goes after a moment."
+// in the language of msgs.
+func (msgs Messages) CopyOnSelectDescription() string {
+	return Catalog.Format(msgs.locale, "copyOnSelectDescription", nil)
+}
+
+// CopiedToClipboard says "Copied to clipboard"
+// in the language the app shows.
+func CopiedToClipboard() string { return In(i18n.Locale()).CopiedToClipboard() }
+
+// CopiedToClipboard says "Copied to clipboard"
+// in the language of msgs.
+func (msgs Messages) CopiedToClipboard() string {
+	return Catalog.Format(msgs.locale, "copiedToClipboard", nil)
+}
+
+// RightClick says "Right click"
+// in the language the app shows.
+func RightClick() string { return In(i18n.Locale()).RightClick() }
+
+// RightClick says "Right click"
+// in the language of msgs.
+func (msgs Messages) RightClick() string {
+	return Catalog.Format(msgs.locale, "rightClick", nil)
+}
+
+// RightClickContextMenu says "Context menu"
+// in the language the app shows.
+func RightClickContextMenu() string { return In(i18n.Locale()).RightClickContextMenu() }
+
+// RightClickContextMenu says "Context menu"
+// in the language of msgs.
+func (msgs Messages) RightClickContextMenu() string {
+	return Catalog.Format(msgs.locale, "rightClickContextMenu", nil)
+}
+
+// RightClickPaste says "Paste"
+// in the language the app shows.
+func RightClickPaste() string { return In(i18n.Locale()).RightClickPaste() }
+
+// RightClickPaste says "Paste"
+// in the language of msgs.
+func (msgs Messages) RightClickPaste() string {
+	return Catalog.Format(msgs.locale, "rightClickPaste", nil)
+}
+
+// RightClickCopyPaste says "Copy or paste"
+// in the language the app shows.
+func RightClickCopyPaste() string { return In(i18n.Locale()).RightClickCopyPaste() }
+
+// RightClickCopyPaste says "Copy or paste"
+// in the language of msgs.
+func (msgs Messages) RightClickCopyPaste() string {
+	return Catalog.Format(msgs.locale, "rightClickCopyPaste", nil)
 }

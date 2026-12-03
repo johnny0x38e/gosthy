@@ -103,6 +103,10 @@ func (a *App) view(c *ui.Context) {
 	if a.err != "" {
 		a.errorBanner(c, k)
 	}
+	if msg := a.copiedToast; msg != "" {
+		a.copiedToast = ""
+		c.AddToast(ui.Toast{ID: "copied", Title: msg, Timeout: copiedToastTime})
+	}
 	a.updateToast(c, k)
 	a.shortcuts(c)
 	a.palette(c, k)
@@ -119,6 +123,9 @@ func (a *App) view(c *ui.Context) {
 		}
 	}
 }
+
+// copiedToastTime is how long a copy-on-select's toast shows.
+const copiedToastTime = 2 * time.Second
 
 var windowsChrome = runtime.GOOS == "windows"
 
@@ -651,32 +658,37 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 			}
 			lift := max((header-float32(chromeBtn))/2+terminalPadY-paneContentGap(), 0)
 			// MyGo pads both sides of the grid. Offset the extra left padding to keep column one in place.
-			ui.Themed(c, terminalScrollbarTheme(c, palette.Theme.Foreground, p)).
+			content := ui.Themed(c, terminalScrollbarTheme(c, palette.Theme.Foreground, p)).
 				FillHeight().
 				AlignSelf(ui.Stretch).
 				Background(ui.Transparent).
-				Margin(-lift, rightMargin, 0, -terminalExtraRightPad).
-				Children(func() {
-					tv := terminal.View(c, p.term).Fill()
-					if lift > 0 {
-						// The lifted view's top padding lies in the header's
-						// button band; let those presses reach the buttons.
-						tv.HitTest(func(_, y float32, r ui.Rect) bool {
-							return y-r.Y >= terminalPadY
-						})
-					}
-					if a.focusReq == p && a.tab() == t {
-						tv.Focus()
-						a.focusReq = nil
-					}
-					if tv.Focused() && t.Focus != p {
-						t.setFocus(p)
-						a.changed()
-					}
-					if tv.Focused() {
-						p.attention = false
-					}
-				})
+				Margin(-lift, rightMargin, 0, -terminalExtraRightPad)
+			if alpha := unfocusedVeilAlpha(focused); alpha > 0 {
+				bg := palette.Theme.Background
+				veil := ui.RGBA(bg.R, bg.G, bg.B, alpha)
+				content.DrawOver(func(pt *ui.Painter, r ui.Rect) { pt.Fill(r, veil, 0) })
+			}
+			content.Children(func() {
+				tv := terminal.View(c, p.term).Fill()
+				if lift > 0 {
+					// The lifted view's top padding lies in the header's
+					// button band; let those presses reach the buttons.
+					tv.HitTest(func(_, y float32, r ui.Rect) bool {
+						return y-r.Y >= terminalPadY
+					})
+				}
+				if a.focusReq == p && a.tab() == t {
+					tv.Focus()
+					a.focusReq = nil
+				}
+				if tv.Focused() && t.Focus != p {
+					t.setFocus(p)
+					a.changed()
+				}
+				if tv.Focused() {
+					p.attention = false
+				}
+			})
 		})
 	})
 	p.bounds = card.Bounds()
@@ -685,6 +697,16 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 		a.focusReq = p
 	}
 	return card
+}
+
+// unfocusedVeilAlpha is how much of the pane's own background covers the
+// content of a pane without the focus, as Ghostty's unfocused-split-opacity:
+// 1 leaves the content as it is, and 0 hides it.
+func unfocusedVeilAlpha(focused bool) float32 {
+	if focused {
+		return 0
+	}
+	return float32(1 - config.Prefs.UnfocusedPaneOpacity)
 }
 
 func glassStrength(c *ui.Context, enabled bool) float32 {

@@ -10,6 +10,26 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.6] - 2026-12-03
+
+### English
+
+- Report the running app's version as TERM_PROGRAM_VERSION, so tools such as fastfetch show the current version instead of a stale one.
+- List every system font in the terminal font picker and drop the Show only monospaced fonts switch.
+- Remember whether the session sidebar was collapsed when the app quit, and remove the Collapse sidebar and Start collapsed settings; the toolbar button, the View menu, and Command+B still toggle it.
+- Add Unfocused pane opacity to the Layout settings, as Ghostty's unfocused-split-opacity: unfocused panes show at 25% by default, and 100% leaves them unchanged.
+- Add Copy on select to the Clipboard settings, with a toast that confirms the copy and goes after two seconds.
+- Add a Right click action to the Clipboard settings: Context menu by default, Paste, or Copy or paste. Open panes take the change at once.
+
+### 简体中文
+
+- 终端向程序报告的版本改为当前运行的应用版本（TERM_PROGRAM_VERSION），fastfetch 等工具不再显示旧版本。
+- 终端字体列表列出全部系统字体，并移除「仅显示等宽字体」开关。
+- 侧栏记住上次退出时是否收起；移除「收起侧栏」和「启动时收起侧栏」设置，仍可用工具栏按钮、View 菜单或 Command+B 切换。
+- 布局设置新增「失焦窗格不透明度」，对应 Ghostty 的 unfocused-split-opacity：默认 25%，100% 表示不变暗。
+- 剪贴板设置新增「选中即复制」，复制后显示 2 秒后自动消失的提示。
+- 剪贴板设置新增「右键」行为：上下文菜单（默认）、粘贴，或复制或粘贴；已打开的窗格立即应用。
+
 ## [v0.1.5] - 2026-12-03
 
 ### English

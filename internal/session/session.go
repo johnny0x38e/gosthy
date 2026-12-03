@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/terminal"
 )
 
@@ -152,6 +153,16 @@ func newSession(id string, o CreateOptions) (*session, error) {
 	return s, nil
 }
 
+// sessionVersion is the version sessions report as TERM_PROGRAM_VERSION: the
+// build that runs the server, which `mygo build` and `mygo dev` link from
+// mygo.json. Only `go run . -server` has none.
+func sessionVersion() string {
+	if v := mygo.App.Version(); v != "" {
+		return v
+	}
+	return "dev"
+}
+
 // sessionEnv returns the environment of a session's shell: the server's,
 // without what other terminals set, and what terminal apps set.
 func sessionEnv(id string, extra []string) []string {
@@ -176,7 +187,7 @@ func sessionEnv(id string, extra []string) []string {
 		"TERM=xterm-256color",
 		"COLORTERM=truecolor",
 		"TERM_PROGRAM=Gosthy",
-		"TERM_PROGRAM_VERSION=0.1.4",
+		"TERM_PROGRAM_VERSION="+sessionVersion(),
 		"GOSTHY_SESSION="+id,
 	)
 	if !hasLang {

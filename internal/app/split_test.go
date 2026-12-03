@@ -2,6 +2,7 @@ package app
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -162,25 +163,64 @@ func TestCompactDividerGrabArea(t *testing.T) {
 	}
 }
 
-func TestWindowDefaults(t *testing.T) {
+func TestUnfocusedVeil(t *testing.T) {
 	previous := config.Prefs
 	t.Cleanup(func() { config.Prefs = previous })
-	a := &App{}
-	for _, tc := range []struct {
-		name      string
-		start     bool
-		collapsed bool
-	}{
-		{"collapsed", true, false},
-		{"open", false, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			config.Prefs.SidebarDefaultCollapsed = tc.start
-			config.Prefs.SidebarCollapsed = tc.collapsed
-			a.applyWindowDefaults()
-			if config.Prefs.SidebarCollapsed != tc.start {
-				t.Fatalf("sidebar collapsed=%v, want %v", config.Prefs.SidebarCollapsed, tc.start)
-			}
+	config.Prefs.UnfocusedPaneOpacity = 0.25
+	if got := unfocusedVeilAlpha(true); got != 0 {
+		t.Fatalf("focused veil alpha = %v, want 0", got)
+	}
+	if got := unfocusedVeilAlpha(false); got != 0.75 {
+		t.Fatalf("unfocused veil alpha = %v, want 0.75", got)
+	}
+	config.Prefs.UnfocusedPaneOpacity = 1
+	if got := unfocusedVeilAlpha(false); got != 0 {
+		t.Fatalf("opaque pane veil alpha = %v, want 0", got)
+	}
+}
+
+// TestUnfocusedPaneDims checks that the content of a pane without the focus
+// fades toward the pane's background, as Ghostty's unfocused-split-opacity
+// does, and that the focused pane keeps its contrast.
+func TestUnfocusedPaneDims(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.Material, config.Prefs.PaneMaterial = config.MaterialClassic, ""
+	config.Prefs.FollowTerminalTheme = false
+	config.Prefs.UnfocusedPaneOpacity = 0.25
+	a.split(false)
+	tab := a.tab()
+	for _, p := range tab.panes() {
+		waitFor(t, tt, "the shell", func() bool {
+			return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt)
 		})
+	}
+	tt.Frame()
+	tt.Frame()
+	frame := tt.Image()
+	contrast := func(p *Pane) int {
+		r := p.bounds
+		low, high := math.MaxInt, 0
+		for y := int(r.Y) + headerH + 2; y < int(r.Y+r.H)-6; y++ {
+			for x := int(r.X) + 6; x < int(r.X+r.W)-6; x++ {
+				c := frame.RGBAAt(x, y)
+				sum := int(c.R) + int(c.G) + int(c.B)
+				low, high = min(low, sum), max(high, sum)
+			}
+		}
+		return high - low
+	}
+	var focused, unfocused *Pane
+	for _, p := range tab.panes() {
+		if p == tab.Focus {
+			focused = p
+		} else {
+			unfocused = p
+		}
+	}
+	if focused == nil || unfocused == nil {
+		t.Fatal("the split has no focused and unfocused pane")
+	}
+	if got, full := contrast(unfocused), contrast(focused); got*2 >= full {
+		t.Fatalf("unfocused pane contrast %d, focused %d: the unfocused pane does not fade", got, full)
 	}
 }

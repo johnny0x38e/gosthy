@@ -471,3 +471,92 @@ func TestActualSizeResetsFont(t *testing.T) {
 		t.Errorf("⌘0 line height=%v, want %v", theme.TermFont.LineHeight, config.DefaultLineHeight)
 	}
 }
+
+// TestCopyOnSelectToasts checks that a selection copies to the clipboard as
+// the pointer lets it go, and says so with a toast that goes after a moment.
+func TestCopyOnSelectToasts(t *testing.T) {
+	a, tt := newTestApp(t)
+	p := a.tab().Focus
+	waitFor(t, tt, "the shell", func() bool {
+		return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt)
+	})
+	config.Prefs.CopyOnSelect = true
+	a.applyCopyOnSelect()
+	// Drag over the shell's output from the grid's first cell toward its
+	// bottom right, which selects text the terminal can copy.
+	left, top := p.bounds.X+8, p.bounds.Y+headerH+terminalPadY+2
+	tt.Press(left, top)
+	tt.Frame()
+	tt.Move(left+200, top+40)
+	tt.Frame()
+	tt.Release(p.bounds.X+p.bounds.W-12, p.bounds.Y+p.bounds.H-12)
+	tt.Move(500, 100)
+	tt.Frame()
+	const said = "Copied to clipboard"
+	if !tt.HasText(said) {
+		t.Fatalf("no copy toast; texts %q", tt.Texts())
+	}
+	tt.Advance(2100 * time.Millisecond)
+	tt.Frame()
+	if tt.HasText(said) {
+		t.Fatal("the copy toast stays after two seconds")
+	}
+}
+
+// TestRightClickPaste checks that a terminal pastes on the secondary click
+// when the setting says so, and that the open panes take the change.
+func TestRightClickPaste(t *testing.T) {
+	a, tt := newTestApp(t)
+	p := a.tab().Focus
+	waitFor(t, tt, "the shell", func() bool {
+		return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt)
+	})
+	was := p.term
+	a.setRightClick(config.RightClickPaste)
+	tt.Frame()
+	waitFor(t, tt, "the terminal to attach again", func() bool {
+		return p.term != nil && p.term != was && strings.Contains(p.term.Text(), testShell.prompt)
+	})
+	// The new terminal keeps the keyboard focus of the one it replaced.
+	tt.Type("echo typed")
+	waitFor(t, tt, "typing to reach the shell", func() bool {
+		return strings.Contains(p.term.Text(), "echo typed")
+	})
+	a.services.WriteClipboard("right-click-paste")
+	tt.RightClickAt(p.bounds.X+40, p.bounds.Y+headerH+terminalPadY+6)
+	waitFor(t, tt, "the pasted text", func() bool {
+		return strings.Contains(p.term.Text(), "right-click-paste")
+	})
+}
+
+// TestCommandClickLink checks that Command underlines the link under the
+// pointer and opens it with the system, as mygo's terminal does.
+func TestCommandClickLink(t *testing.T) {
+	a, tt := newTestApp(t)
+	p := a.tab().Focus
+	waitFor(t, tt, "the shell", func() bool {
+		return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt)
+	})
+	p.term.Feed([]byte("\x1b[2J\x1b[Hhttps://example.com/gosthy"))
+	tt.Frame()
+	x, y := p.bounds.X+40, p.bounds.Y+headerH+terminalPadY+6
+	tt.Move(x, y)
+	tt.Frame()
+	if got := tt.Cursor(); got != ui.CursorText {
+		t.Errorf("pointer over a link without Command is %v, want the text cursor", got)
+	}
+	tt.HoldModifiers(ui.Cmd)
+	tt.Frame()
+	if got := tt.Cursor(); got != ui.CursorPointer {
+		t.Errorf("pointer over a link with Command is %v, want the hand", got)
+	}
+	if link, _, _ := p.term.HoveredLink(); link != "https://example.com/gosthy" {
+		t.Fatalf("hovered link %q, want the URL under the pointer", link)
+	}
+	tt.ClickAtWith(ui.Cmd, x, y)
+	tt.Frame()
+	if got := tt.OpenedURLs(); !slices.Equal(got, []string{"https://example.com/gosthy"}) {
+		t.Fatalf("opened %q, want the link under the pointer", got)
+	}
+	tt.HoldModifiers(0)
+}

@@ -20,6 +20,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/session"
 	"github.com/johnny0x38e/gosthy/internal/theme"
@@ -88,7 +89,6 @@ type App struct {
 	settingsPage      int
 	settingsQuery     string
 	settingsFont      string
-	settingsMonoOnly  bool
 	settingsCalt      bool
 	settingsLiga      bool
 	settingsDlig      bool
@@ -105,6 +105,9 @@ type App struct {
 	client            *session.Client
 	hello             session.Hello
 	err               string
+	// copiedToast is what a copy-on-select copied, which the next view
+	// build shows as a toast.
+	copiedToast string
 
 	tabs   []*Tab
 	active int
@@ -228,6 +231,61 @@ func (a *App) newPane(dir string, cols, rows int) *Pane {
 	return p
 }
 
+// copyOnSelect is where terminals put what the pointer selects, as the
+// selection ends.
+func copyOnSelect() terminal.CopyOnSelect {
+	if config.Prefs.CopyOnSelect {
+		return terminal.CopyOnSelectClipboard
+	}
+	return terminal.CopyOnSelectNone
+}
+
+// rightClickAction is what terminals do on a secondary click.
+func rightClickAction() terminal.RightClickAction {
+	switch config.Prefs.RightClickMode() {
+	case config.RightClickPaste:
+		return terminal.RightClickPaste
+	case config.RightClickCopyPaste:
+		return terminal.RightClickCopyOrPaste
+	default:
+		return terminal.RightClickContextMenu
+	}
+}
+
+// reattachTerminals gives the open panes terminals of their own again, for a
+// setting that only a new terminal takes: each session keeps its screen, and
+// sends it to the terminal that attaches again.
+func (a *App) reattachTerminals() {
+	for _, t := range a.tabs {
+		for _, p := range t.panes() {
+			if p.term == nil || p.SID == "" {
+				continue
+			}
+			cols, rows := p.term.Size()
+			ignore(p.term.Close())
+			a.attach(p, cols, rows)
+		}
+	}
+	// A new terminal takes the keyboard focus only when asked, as the
+	// focused pane's did.
+	if t := a.tab(); t != nil {
+		a.focusReq = t.Focus
+	}
+}
+
+// copied says that a terminal copied text, as Ghostty's app-notifications =
+// clipboard-copy does: a copy-on-select, one the user did not ask for, shows
+// a toast, which the next view build adds.
+func (a *App) copied(_ string, by terminal.CopySource) {
+	if by != terminal.CopySelect {
+		return
+	}
+	a.copiedToast = locales.In(a.locale).CopiedToClipboard()
+	if a.win != nil {
+		a.win.Invalidate()
+	}
+}
+
 // attach makes the pane's terminal, attached to its session.
 func (a *App) attach(p *Pane, cols, rows int) {
 	padding := terminal.Padding{X: 6 + terminalExtraRightPad, Y: terminalPadY}
@@ -280,6 +338,9 @@ func (a *App) attach(p *Pane, cols, rows int) {
 		NoExitMessage: true,
 		Cursor:        cursor,
 		Scrollback:    scrollback,
+		CopyOnSelect:  copyOnSelect(),
+		OnCopy:        a.copied,
+		RightClick:    rightClickAction(),
 		OnTitle: func(title string) {
 			update(func() { p.title = title })
 		},

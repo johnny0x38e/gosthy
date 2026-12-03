@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -120,9 +121,6 @@ func TestSettingsDefaults(t *testing.T) {
 	if settings.Density() != PaneCompact {
 		t.Errorf("default density = %q, want %q", settings.Density(), PaneCompact)
 	}
-	if !settings.ShowAllTermFonts {
-		t.Error("new settings should show all terminal fonts")
-	}
 	if !settings.TermCursorBlink {
 		t.Error("new settings should blink the cursor")
 	}
@@ -194,19 +192,28 @@ func TestFontWeightPersistsAndClamps(t *testing.T) {
 	}
 }
 
-func TestShowAllTermFontsPersists(t *testing.T) {
+func TestUnfocusedPaneOpacity(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	old := Prefs
 	t.Cleanup(func() { Prefs = old })
-	Prefs = Settings{ShowAllTermFonts: false}
-	Save()
-	if loaded := loadSettings(); loaded.ShowAllTermFonts {
-		t.Fatal("show-only-monospaced choice was not saved")
+
+	if got := loadSettings().UnfocusedPaneOpacity; got != DefaultUnfocusedPaneOpacity {
+		t.Fatalf("default opacity = %v, want %v", got, DefaultUnfocusedPaneOpacity)
 	}
-	Prefs = Settings{ShowAllTermFonts: true}
+	Prefs = Settings{UnfocusedPaneOpacity: 0}
 	Save()
-	if loaded := loadSettings(); !loaded.ShowAllTermFonts {
-		t.Fatal("show-all-fonts choice was not saved")
+	if got := loadSettings().UnfocusedPaneOpacity; got != 0 {
+		t.Fatalf("saved opacity = %v, want 0", got)
+	}
+	for _, tc := range []struct {
+		value, want float64
+	}{{1.5, 1}, {-0.5, 0}} {
+		if err := os.WriteFile(Path(), fmt.Appendf(nil, `{"unfocusedPaneOpacity":%v}`, tc.value), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := loadSettings().UnfocusedPaneOpacity; got != tc.want {
+			t.Fatalf("opacity %v = %v, want %v", tc.value, got, tc.want)
+		}
 	}
 }
 
@@ -318,5 +325,39 @@ func TestDefaultTypography(t *testing.T) {
 	if bad.FontSize != 13 || bad.LineHeight != 1 || bad.TermFontWeight != DefaultTermFontWeight {
 		t.Fatalf("invalid typography font=%v line=%v weight=%d, want 13 / 1 / %d",
 			bad.FontSize, bad.LineHeight, bad.TermFontWeight, DefaultTermFontWeight)
+	}
+}
+
+func TestCopyOnSelectPersists(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+	Prefs = Settings{CopyOnSelect: true}
+	Save()
+	if !loadSettings().CopyOnSelect {
+		t.Fatal("copy on select was not saved")
+	}
+}
+
+func TestRightClickMode(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"", RightClickContext},
+		{"context", RightClickContext},
+		{"paste", RightClickPaste},
+		{" Paste ", RightClickPaste},
+		{"copy-paste", RightClickCopyPaste},
+		{"bogus", RightClickContext},
+	} {
+		if got := NormalizeRightClick(tc.in); got != tc.want {
+			t.Errorf("NormalizeRightClick(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+	Prefs = Settings{RightClick: RightClickPaste}
+	Save()
+	if got := loadSettings().RightClickMode(); got != RightClickPaste {
+		t.Fatalf("saved right click = %q, want %q", got, RightClickPaste)
 	}
 }

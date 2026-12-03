@@ -36,9 +36,8 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsInterfacePage, locales.Messages.PaneStyle, false, false},
 	{settingsInterfacePage, locales.Messages.DefaultSplitDirection, false, false},
 	{settingsInterfacePage, locales.Messages.EqualizeOnSplit, false, false},
-	{settingsInterfacePage, locales.Messages.CollapseSidebar, false, false},
+	{settingsInterfacePage, locales.Messages.UnfocusedPaneOpacity, false, false},
 	{settingsInterfacePage, locales.Messages.SidebarWidth, false, false},
-	{settingsInterfacePage, locales.Messages.StartCollapsed, false, false},
 	{settingsInterfacePage, locales.Messages.Language, false, false},
 
 	{settingsThemesPage, locales.Messages.Themes, true, false},
@@ -58,7 +57,6 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsTerminalPage, locales.Messages.ContextualAlternates, false, false},
 	{settingsTerminalPage, locales.Messages.StandardLigatures, false, false},
 	{settingsTerminalPage, locales.Messages.DiscretionaryLigatures, false, false},
-	{settingsTerminalPage, locales.Messages.ShowOnlyMonospacedFonts, false, false},
 	{settingsTerminalPage, locales.Messages.FontSize, false, false},
 	{settingsTerminalPage, locales.Messages.LineHeight, false, false},
 	{settingsTerminalPage, locales.Messages.Cursor, false, false},
@@ -67,6 +65,9 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsTerminalPage, locales.Messages.Scrollback, false, false},
 	{settingsTerminalPage, locales.Messages.Shell, false, false},
 	{settingsTerminalPage, locales.Messages.WorkingDirectory, false, false},
+	{settingsTerminalPage, locales.Messages.Clipboard, false, false},
+	{settingsTerminalPage, locales.Messages.CopyOnSelect, false, false},
+	{settingsTerminalPage, locales.Messages.RightClick, false, false},
 
 	{settingsUpdatesPage, locales.Messages.Updates, true, false},
 	{settingsUpdatesPage, locales.Messages.InstalledUpdateVersion, false, false},

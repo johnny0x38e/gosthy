@@ -27,12 +27,10 @@ type Settings struct {
 	// own line height, as mygo/plugins/terminal.Font.LineHeight: 1 is
 	// flush, matching Size when both are left at their defaults.
 	LineHeight float32 `json:"lineHeight,omitempty"`
-	// SidebarCollapsed hides the session list in this window;
-	// SidebarDefaultCollapsed is the state a new main window starts in.
+	// SidebarCollapsed hides the session list, and stays as the user left it.
 	// SidebarWidth is the list's width in pixels when it is shown.
-	SidebarCollapsed        bool    `json:"sidebarCollapsed,omitempty"`
-	SidebarDefaultCollapsed bool    `json:"sidebarDefaultCollapsed,omitempty"`
-	SidebarWidth            float32 `json:"sidebarWidth,omitempty"`
+	SidebarCollapsed bool    `json:"sidebarCollapsed,omitempty"`
+	SidebarWidth     float32 `json:"sidebarWidth,omitempty"`
 	// TabBarPosition is where sessions show: "left", "right", "top", or
 	// "bottom". Empty follows TabBarLeft. Left and right are a vertical
 	// session sidebar; top and bottom are a horizontal tab strip. The two
@@ -58,8 +56,6 @@ type Settings struct {
 	TermGhosttyLight    string `json:"termGhosttyLight,omitempty"`
 	TermGhosttyDark     string `json:"termGhosttyDark,omitempty"`
 	FollowTerminalTheme bool   `json:"followTerminalTheme,omitzero"`
-	// ShowAllTermFonts lists non-monospaced fonts too; new settings start true.
-	ShowAllTermFonts bool `json:"showAllTermFonts"`
 	// TermFontFamily is a font family name. Empty uses LythMonoTerm Nerd Font.
 	TermFontFamily string `json:"termFontFamily,omitempty"`
 	// TermFontWeight is the weight of the terminals' text, from 100 to 900.
@@ -82,11 +78,23 @@ type Settings struct {
 	// TermDir is where sessions start when no focused pane names a
 	// directory, as a new window does. Empty uses the home directory.
 	TermDir string `json:"termDir,omitempty"`
+	// CopyOnSelect copies what a terminal's selection selects to the
+	// clipboard as the selection ends, as Ghostty's copy-on-select.
+	CopyOnSelect bool `json:"copyOnSelect,omitempty"`
+	// RightClick is what a secondary click in a terminal does: "context"
+	// for its menu, "paste", or "copy-paste" to copy a selection and
+	// paste without one, as Ghostty's right-click-action. Empty follows
+	// RightClickContext.
+	RightClick string `json:"rightClick,omitempty"`
 	// SplitDirection is where the primary Split command puts the new pane:
 	// "right" or "down". Empty follows SplitRight.
 	SplitDirection string `json:"splitDirection,omitempty"`
 	// SplitEqualize equalizes every pane in the tab after a split.
 	SplitEqualize bool `json:"splitEqualize,omitempty"`
+	// UnfocusedPaneOpacity is how solid a pane without the focus shows, as
+	// Ghostty's unfocused-split-opacity: 1 leaves it as it is, and 0 hides
+	// its content. Files without the preference use its default.
+	UnfocusedPaneOpacity float64 `json:"unfocusedPaneOpacity"`
 	// WindowStates are MyGo's saved window bounds, by StateKey.
 	WindowStates map[string]mygo.WindowState `json:"windowStates,omitempty"`
 
@@ -97,16 +105,17 @@ type Settings struct {
 }
 
 const (
-	DefaultFontSize       float32 = 13
-	DefaultLineHeight     float32 = 1
-	DefaultTermFontWeight         = 400
-	MinTermFontWeight             = 100
-	MaxTermFontWeight             = 900
-	DefaultTermScrollback         = 8 // MiB
-	MaxTermScrollback             = 64
-	SidebarDefaultW       float32 = 240
-	SidebarMinW           float32 = 180
-	SidebarMaxW           float32 = 500
+	DefaultFontSize             float32 = 13
+	DefaultLineHeight           float32 = 1
+	DefaultTermFontWeight               = 400
+	MinTermFontWeight                   = 100
+	MaxTermFontWeight                   = 900
+	DefaultTermScrollback               = 8 // MiB
+	MaxTermScrollback                   = 64
+	DefaultUnfocusedPaneOpacity         = 0.25
+	SidebarDefaultW             float32 = 240
+	SidebarMinW                 float32 = 180
+	SidebarMaxW                 float32 = 500
 
 	TabBarLeft   = "left"
 	TabBarRight  = "right"
@@ -122,6 +131,10 @@ const (
 
 	SplitRight = "right"
 	SplitDown  = "down"
+
+	RightClickContext   = "context"
+	RightClickPaste     = "paste"
+	RightClickCopyPaste = "copy-paste"
 
 	UpdateDaily   = "daily"
 	UpdateWeekly  = "weekly"
@@ -146,7 +159,7 @@ func Load() {
 
 func loadSettings() Settings {
 	defaults := Settings{
-		GlassIntensity: DefaultGlassIntensity, ShowAllTermFonts: true,
+		GlassIntensity: DefaultGlassIntensity, UnfocusedPaneOpacity: DefaultUnfocusedPaneOpacity,
 		TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
 		FontSmoothing: true,
 	}
@@ -168,6 +181,7 @@ func loadSettings() Settings {
 	settings.Material = NormalizeMaterial(settings.Material)
 	settings.PaneMaterial = NormalizePaneMaterial(settings.PaneMaterial)
 	settings.GlassIntensity = min(max(settings.GlassIntensity, 0), 100)
+	settings.UnfocusedPaneOpacity = min(max(settings.UnfocusedPaneOpacity, 0), 1)
 	if settings.TermPalette != "Follow appearance" {
 		if settings.TermPaletteLight == "" {
 			settings.TermPaletteLight = settings.TermPalette
@@ -308,6 +322,22 @@ func (s Settings) Scrollbar() string {
 		return mode
 	}
 	return ScrollbarWhileScrolling
+}
+
+// RightClickMode returns what a secondary click in a terminal does, the
+// context menu by default.
+func (s Settings) RightClickMode() string { return NormalizeRightClick(s.RightClick) }
+
+// NormalizeRightClick returns a stored secondary click action: the context
+// menu when it names none.
+func NormalizeRightClick(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	switch s {
+	case RightClickPaste, RightClickCopyPaste:
+		return s
+	default:
+		return RightClickContext
+	}
 }
 
 // NormalizeMaterial returns a stored material: "glass", else "classic".
