@@ -340,12 +340,23 @@ func TestClassicPaneSharesBackground(t *testing.T) {
 			image := tt.Image()
 			x := int(pane.X + pane.W/2)
 			for _, y := range []int{int(pane.Y) + 10, int(pane.Y + pane.H/2), int(pane.Y+pane.H) - 4} {
-				if got := image.RGBAAt(x, y); got != want {
+				if got := image.RGBAAt(x, y); !nearColor(got, want, 2) {
 					t.Errorf("%s (dark=%v) pane background at y=%d: got %v, want %v", style, dark, y, got, want)
 				}
 			}
 		}
 	}
+}
+
+// nearColor reports whether two colors differ by at most tolerance in each
+// channel: rasterizers round the pane's edge against the window behind it
+// differently, by a unit or two, for the same colors.
+func nearColor(got, want color.RGBA, tolerance int) bool {
+	off := func(a, b uint8) bool {
+		diff := int(a) - int(b)
+		return diff >= -tolerance && diff <= tolerance
+	}
+	return off(got.R, want.R) && off(got.G, want.G) && off(got.B, want.B) && off(got.A, want.A)
 }
 
 func TestSettingsSheetSharesPaneStyle(t *testing.T) {
