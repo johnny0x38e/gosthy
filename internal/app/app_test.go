@@ -567,7 +567,7 @@ func TestCopyOnSelectToasts(t *testing.T) {
 	a.applyCopyOnSelect()
 	// Drag over the shell's output from the grid's first cell toward its
 	// bottom right, which selects text the terminal can copy.
-	left, top := p.bounds.X+8, p.bounds.Y+headerH+terminalPadY+2
+	left, top := p.bounds.X+8, p.bounds.Y+p.chromePad+2
 	tt.Press(left, top)
 	tt.Frame()
 	tt.Move(left+200, top+40)
@@ -606,7 +606,7 @@ func TestRightClickPaste(t *testing.T) {
 		return strings.Contains(p.term.Text(), "echo typed")
 	})
 	a.services.WriteClipboard("right-click-paste")
-	tt.RightClickAt(p.bounds.X+40, p.bounds.Y+headerH+terminalPadY+6)
+	tt.RightClickAt(p.bounds.X+40, p.bounds.Y+p.chromePad+6)
 	waitFor(t, tt, "the pasted text", func() bool {
 		return strings.Contains(p.term.Text(), "right-click-paste")
 	})
@@ -622,7 +622,7 @@ func TestCommandClickLink(t *testing.T) {
 	})
 	p.term.Feed([]byte("\x1b[2J\x1b[Hhttps://example.com/gosthy"))
 	tt.Frame()
-	x, y := p.bounds.X+40, p.bounds.Y+headerH+terminalPadY+6
+	x, y := p.bounds.X+40, p.bounds.Y+p.chromePad+6
 	tt.Move(x, y)
 	tt.Frame()
 	if got := tt.Cursor(); got != ui.CursorText {
