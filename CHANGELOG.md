@@ -10,6 +10,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.10] - 2026-12-04
+
 ### English
 
 - Restyle the command palette to match the rest of Gosthy: the host popover's shadow and opaque panel, no window dimming, a pill search field, capsule rows, plain shortcut text, per-command icons, and separate Panes and Commands groups.
