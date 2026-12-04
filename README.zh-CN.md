@@ -19,7 +19,8 @@
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat)
 [![libghostty-vt](https://img.shields.io/badge/libghostty--vt-2B2B2B?style=flat)](https://github.com/ghostty-org/ghostty)
 
-<img src="assets/media/light.png" alt="浅色模式的 Gosthy，顶部为标签栏、下方为分屏终端，窗口为玻璃材质" width="49%"> <img src="assets/media/dark.png" alt="深色模式的 Gosthy，侧栏列出会话，终端分屏显示在背景图片上" width="49%">
+<img src="assets/media/light1.png" alt="浅色模式的 Gosthy，侧栏列出会话，终端分屏显示在背景图片上" width="49%"> <img src="assets/media/dark1.png" alt="深色模式的 Gosthy，侧栏列出会话，终端分屏运行 fastfetch" width="49%">
+<img src="assets/media/light2.png" alt="浅色模式的 Gosthy，顶部为标签栏，终端分屏显示在背景图片上" width="49%"> <img src="assets/media/dark2.png" alt="深色模式的 Gosthy，顶部为标签栏，终端分屏运行 fastfetch" width="49%">
 
 </div>
 

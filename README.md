@@ -19,7 +19,8 @@
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat)
 [![libghostty-vt](https://img.shields.io/badge/libghostty--vt-2B2B2B?style=flat)](https://github.com/ghostty-org/ghostty)
 
-<img src="assets/media/light.png" alt="Gosthy in light mode with a tab bar and split terminal panes in a glass window" width="49%"> <img src="assets/media/dark.png" alt="Gosthy in dark mode with a session sidebar and split terminal panes over a background image" width="49%">
+<img src="assets/media/light1.png" alt="Gosthy in light mode with a session sidebar and split terminal panes over a background image" width="49%"> <img src="assets/media/dark1.png" alt="Gosthy in dark mode with a session sidebar and split terminal panes running fastfetch" width="49%">
+<img src="assets/media/light2.png" alt="Gosthy in light mode with a tab bar and split terminal panes over a background image" width="49%"> <img src="assets/media/dark2.png" alt="Gosthy in dark mode with a tab bar and split terminal panes running fastfetch" width="49%">
 
 </div>
 
