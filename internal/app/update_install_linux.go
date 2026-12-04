@@ -16,8 +16,11 @@ import (
 // installUpdatePackage asks the desktop's authentication agent for the
 // package manager, or runs the per-user installer in a portable archive,
 // then starts the new app.
-func installUpdatePackage(download string) error {
+func installUpdatePackage(download string, beforeReplace func()) error {
 	lower := strings.ToLower(download)
+	if beforeReplace != nil {
+		beforeReplace()
+	}
 	var err error
 	switch {
 	case strings.HasSuffix(lower, ".deb"):

@@ -14,6 +14,11 @@ func TestProgramName(t *testing.T) {
 			"grok",
 		},
 		{
+			"antigravity cli launched by path",
+			procInfo{name: "agy", args: []string{"/Users/test/.local/bin/agy"}},
+			"agy",
+		},
+		{
 			"a script running as node",
 			procInfo{name: "node", args: []string{"pi", ""}},
 			"pi",

@@ -46,10 +46,14 @@ bundled here:
 | `deno.svg` | Deno | [MIT](https://opensource.org/license/mit) |
 
 The remaining bundled brand SVGs are used under Simple Icons’ CC0 1.0
-collection license. `grok-build.svg` is the Grok mark from the
+collection license, except for two marks that are not part of Simple Icons:
+`grok-build.svg` is the Grok mark from the
 [Grok logo](https://commons.wikimedia.org/wiki/File:Grok-feb-2025-logo.svg)
-(public domain; the mark remains a trademark of X.AI Corp.) and is not
-part of Simple Icons.
+(public domain; the mark remains a trademark of X.AI Corp.), and
+`antigravity.svg` is the Antigravity icon from
+[Google Material Symbols](https://fonts.google.com/icons)
+([Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0); the
+mark remains a trademark of Google LLC).
 
 ## Trademark Notice
 

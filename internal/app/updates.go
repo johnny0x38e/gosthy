@@ -35,20 +35,27 @@ const (
 )
 
 type updateState struct {
-	client    update.Client
-	ctx       context.Context
-	version   string
-	phase     updatePhase
-	pkg       *update.Package
-	path      string
-	percent   int
-	show      bool
-	manual    bool
-	dismissed string
-	timer     *time.Timer
-	cancel    context.CancelFunc
-	stopped   bool
+	client     update.Client
+	ctx        context.Context
+	version    string
+	phase      updatePhase
+	pkg        *update.Package
+	path       string
+	percent    int
+	show       bool
+	manual     bool
+	dismissed  string
+	timer      *time.Timer
+	toastTimer *time.Timer
+	toastToken uint64
+	cancel     context.CancelFunc
+	stopped    bool
 }
+
+const (
+	backgroundUpdateCheckInterval = 12 * time.Hour
+	updateCurrentToastDuration    = 2 * time.Second
+)
 
 func (s updateState) busy() bool {
 	return s.phase == updateChecking || s.phase == updateDownloading || s.phase == updateInstalling
@@ -63,13 +70,8 @@ func (a *App) scheduleUpdateCheck() {
 	if s.stopped || s.busy() || !config.Prefs.AutomaticUpdateChecks || !update.HasVersion(s.version) {
 		return
 	}
-	last := config.Prefs.LastUpdateCheck
-	delay := time.Duration(0)
-	if !last.IsZero() && !last.After(time.Now()) {
-		delay = time.Until(nextUpdateCheck(last, config.Prefs.UpdateFrequency()))
-	}
 	var timer *time.Timer
-	timer = time.AfterFunc(delay, func() {
+	timer = time.AfterFunc(backgroundUpdateCheckInterval, func() {
 		mygo.RunOnMain(func() {
 			if s.timer == timer {
 				a.checkUpdates(false)
@@ -79,35 +81,49 @@ func (a *App) scheduleUpdateCheck() {
 	s.timer = timer
 }
 
-func nextUpdateCheck(last time.Time, frequency string) time.Time {
-	switch frequency {
-	case config.UpdateMonthly:
-		year, month, day := last.Date()
-		lastDay := time.Date(year, month+2, 0, 0, 0, 0, 0, last.Location()).Day()
-		return time.Date(
-			year,
-			month+1,
-			min(day, lastDay),
-			last.Hour(),
-			last.Minute(),
-			last.Second(),
-			last.Nanosecond(),
-			last.Location(),
-		)
-	case config.UpdateWeekly:
-		return last.Add(7 * 24 * time.Hour)
-	default:
-		return last.Add(24 * time.Hour)
+// checkUpdatesOnOpen runs a silent check when the main window opens, so new
+// releases are surfaced right away instead of waiting for a daily timer.
+func (a *App) checkUpdatesOnOpen() {
+	s := &a.updates
+	if s.stopped || s.busy() || !config.Prefs.AutomaticUpdateChecks || !update.HasVersion(s.version) {
+		return
 	}
+	a.checkUpdates(false)
 }
 
 func (a *App) stopUpdates() {
 	s := &a.updates
 	s.stopped = true
 	a.scheduleUpdateCheck()
+	a.cancelUpdateToastTimer()
 	if s.cancel != nil {
 		s.cancel()
 	}
+}
+
+func (a *App) cancelUpdateToastTimer() {
+	s := &a.updates
+	if s.toastTimer != nil {
+		s.toastTimer.Stop()
+		s.toastTimer = nil
+	}
+	s.toastToken++
+}
+
+func (a *App) scheduleUpdateToastDismiss(delay time.Duration) {
+	a.cancelUpdateToastTimer()
+	s := &a.updates
+	token := s.toastToken
+	s.toastTimer = time.AfterFunc(delay, func() {
+		mygo.RunOnMain(func() {
+			if s.stopped || s.toastToken != token || s.phase != updateCurrent {
+				return
+			}
+			s.toastTimer = nil
+			s.show = false
+			a.refreshUpdateViews()
+		})
+	})
 }
 
 func (a *App) checkUpdates(manual bool) {
@@ -129,9 +145,9 @@ func (a *App) checkUpdates(manual bool) {
 		}
 		return
 	}
+	a.cancelUpdateToastTimer()
 	s.phase, s.manual, s.show = updateChecking, manual, manual
-	config.Prefs.LastUpdateCheck = time.Now()
-	a.savePreferences()
+	a.refreshUpdateViews()
 	a.scheduleUpdateCheck()
 	client, ctx, version := s.client, s.ctx, s.version
 	go func() {
@@ -150,6 +166,7 @@ func (a *App) finishUpdateCheck(ctx context.Context, pkg *update.Package, err er
 	if pkg != nil && pkg.Downloaded(session.TmpDir()) {
 		s.path = pkg.Path(session.TmpDir())
 	}
+	a.cancelUpdateToastTimer()
 	switch {
 	case err != nil:
 		log.Printf("checking for Gosthy updates: %v", err)
@@ -159,6 +176,9 @@ func (a *App) finishUpdateCheck(ctx context.Context, pkg *update.Package, err er
 		}
 	case pkg == nil:
 		s.phase, s.show = updateCurrent, s.manual
+		if s.show {
+			a.scheduleUpdateToastDismiss(updateCurrentToastDuration)
+		}
 	case s.path != "":
 		s.phase, s.show = updateDownloaded, s.manual || s.dismissed != pkg.Version
 	default:
@@ -176,6 +196,7 @@ func (a *App) downloadUpdate(ctx context.Context) {
 	if s.stopped || s.pkg == nil || (s.phase != updateAvailable && s.phase != updateDownloadFailed) {
 		return
 	}
+	a.cancelUpdateToastTimer()
 	s.phase, s.percent, s.show = updateDownloading, 0, true
 	a.refreshUpdateViews()
 	a.scheduleUpdateCheck()
@@ -232,21 +253,36 @@ func (a *App) promptInstallUpdate() {
 	}
 }
 
-// installUpdate stops the session server and hands the package to the
-// platform installer. The new app is started there; this process then quits.
+// installUpdate hands the package to the platform installer, stopping the
+// session server right before the binary is replaced. The new app is started
+// there; this process then quits.
 func (a *App) installUpdate() {
 	s := &a.updates
 	if s.stopped || s.pkg == nil || s.path == "" ||
 		(s.phase != updateDownloaded && s.phase != updateInstallFailed) {
 		return
 	}
+	a.cancelUpdateToastTimer()
+	a.err = ""
 	s.phase = updateInstalling
 	a.refreshUpdateViews()
 	a.saveNow()
-	a.stopServerForUpdate()
 	path := s.path
+	beforeReplace := func() {
+		done := make(chan struct{})
+		var client *session.Client
+		var pid int
+		mygo.RunOnMain(func() {
+			client = a.client
+			pid = a.hello.PID
+			a.client = nil
+			close(done)
+		})
+		<-done
+		stopServerForUpdate(client, pid)
+	}
 	go func() {
-		err := installUpdatePackage(path)
+		err := installUpdatePackage(path, beforeReplace)
 		mygo.RunOnMain(func() {
 			if s.stopped {
 				return
@@ -270,13 +306,10 @@ func (a *App) installUpdate() {
 
 // stopServerForUpdate ends the detached session server before its binary is
 // replaced. It asks it to shut down, then kills the process when that hangs.
-func (a *App) stopServerForUpdate() {
-	client := a.client
-	pid := a.hello.PID
+func stopServerForUpdate(client *session.Client, pid int) {
 	if client == nil {
 		return
 	}
-	a.client = nil
 	done := make(chan struct{})
 	go func() {
 		if err := client.Shutdown(); err != nil {
@@ -301,6 +334,7 @@ func (a *App) stopServerForUpdate() {
 }
 
 func (a *App) dismissUpdate() {
+	a.cancelUpdateToastTimer()
 	if a.updates.pkg != nil {
 		a.updates.dismissed = a.updates.pkg.Version
 	}

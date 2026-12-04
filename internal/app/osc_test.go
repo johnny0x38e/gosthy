@@ -109,3 +109,52 @@ func TestWatchCellFillMajority(t *testing.T) {
 		t.Fatalf("surface=%d, want dark", p.surfaceDark.Load())
 	}
 }
+
+func TestWatchDefaultAltScreenWithBrightLogo(t *testing.T) {
+	for _, clear := range []string{"\x1b[2J", ""} {
+		p := &Pane{}
+		var b []byte
+		b = append(b, []byte("\x1b[?1049h"+clear)...)
+		// A bright rainbow logo painted with explicit backgrounds.
+		for range 12 {
+			b = append(b, []byte("\x1b[48;2;255;220;80m  ")...)
+		}
+		// The rest of the TUI uses the terminal's default background.
+		b = append(b, []byte("\x1b[0mAntigravity CLI 1.5.24\r\n> Auto mode: edits & safe commands auto-approved")...)
+		p.watchProgramColors(b)
+		if p.surfaceDark.Load() != surfaceUnknown {
+			t.Fatalf(
+				"clear=%q surface=%d, want unknown so the header follows the terminal theme",
+				clear, p.surfaceDark.Load(),
+			)
+		}
+	}
+}
+
+func TestWatchOSCProgress(t *testing.T) {
+	p := &Pane{}
+	for _, tc := range []struct {
+		seq       string
+		wantState uint8
+		wantPct   int
+		wantChg   bool
+	}{
+		{"\x1b]9;4;1;45\x07", progressNormal, 45, true},
+		{"\x1b]9;4;3\x1b\\", progressIndeterminate, 0, true},
+		{"\x1b]9;4;2;80\x07", progressError, 80, true},
+		{"\x1b]9;4;4;60\x07", progressPaused, 60, true},
+		{"\x1b]9;4;0\x07", progressNone, 0, true},
+		{"\x1b]9;4;0\x07", progressNone, 0, false},
+		{"\x1b]9;4;1;150\x07", progressNormal, 100, true},
+		{"\x1b]9;4\x07", progressNone, 0, true},
+	} {
+		gotChg := p.watchProgramColors([]byte(tc.seq))
+		if gotChg != tc.wantChg {
+			t.Errorf("%q changed=%v, want %v", tc.seq, gotChg, tc.wantChg)
+		}
+		st, pct := unpackProgress(p.progress.Load())
+		if st != tc.wantState || pct != tc.wantPct {
+			t.Errorf("%q = (%d, %d), want (%d, %d)", tc.seq, st, pct, tc.wantState, tc.wantPct)
+		}
+	}
+}

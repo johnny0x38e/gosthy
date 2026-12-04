@@ -748,12 +748,21 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			config.Prefs.SplitEqualize = !config.Prefs.SplitEqualize
 			a.savePreferences()
 		})
-		settingsRow(c, k, m, "unfocused-pane-opacity", messages.UnfocusedPaneOpacity(), true, func() {
+		settingsRow(c, k, m, "unfocused-pane-opacity", messages.UnfocusedPaneOpacity(), false, func() {
 			settingsPercentSlider(
 				c, k, m, "unfocused-pane-opacity", messages.UnfocusedPaneOpacity(),
 				&config.Prefs.UnfocusedPaneOpacity, 0, 1, 0.01,
 				config.Prefs.UnfocusedPaneOpacity*100, a.savePreferences,
 			)
+		})
+		settingsRow(c, k, m, "activity-indicators", messages.ActivityIndicators(), true, func() {
+			ui.Switch(c.Key("activity-indicators"), &config.Prefs.ActivityIndicators).
+				Label(messages.ActivityIndicators()).
+				Tooltip(messages.ActivityIndicatorsDetail()).
+				OnChange(a.savePreferences)
+		}, func() {
+			config.Prefs.ActivityIndicators = !config.Prefs.ActivityIndicators
+			a.savePreferences()
 		})
 	})
 	if config.Prefs.VerticalTabs() {

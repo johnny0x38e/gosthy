@@ -35,6 +35,9 @@ func TestCodingAgents(t *testing.T) {
 	}{
 		{"pi", "Pi Agent", "brand:pi"},
 		{"grok", "Grok Build", "brand:grok-build"},
+		{"agy", "Antigravity", "brand:antigravity"},
+		{"antigravity", "Antigravity", "brand:antigravity"},
+		{"antigravity-cli", "Antigravity", "brand:antigravity"},
 	} {
 		p := Of(tc.process)
 		if p.Name != tc.name || p.Glyph != tc.glyph {

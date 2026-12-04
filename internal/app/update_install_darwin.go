@@ -24,10 +24,10 @@ func appBundle(exe string) (string, bool) {
 	}
 }
 
-// installUpdatePackage mounts the downloaded disk image, replaces the
-// running app bundle with the one inside it, and opens the new bundle. The
-// caller quits this process after it returns.
-func installUpdatePackage(download string) error {
+// installUpdatePackage mounts the downloaded disk image, stages the new app
+// bundle, calls beforeReplace to stop the session server, replaces the running
+// bundle, and opens the new one. The caller quits this process after it returns.
+func installUpdatePackage(download string, beforeReplace func()) error {
 	if !strings.HasSuffix(strings.ToLower(download), ".dmg") {
 		return fmt.Errorf("unexpected update package %q", filepath.Base(download))
 	}
@@ -74,6 +74,9 @@ func installUpdatePackage(download string) error {
 	}
 	if out, err := exec.Command("/usr/bin/ditto", source, staged).CombinedOutput(); err != nil {
 		return fmt.Errorf("copying the update: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	if beforeReplace != nil {
+		beforeReplace()
 	}
 	if err := os.Rename(bundle, backup); err != nil {
 		return fmt.Errorf("moving the running app aside: %w", err)

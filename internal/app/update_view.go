@@ -49,25 +49,6 @@ func (a *App) updateSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 			*checks = !*checks
 			checkChanged()
 		})
-		settingsRow(c, k, m, "update-frequency", messages.UpdateCheckFrequency(), false, func() {
-			settingsChoice(
-				c,
-				k,
-				m,
-				messages.UpdateCheckFrequency(),
-				config.Prefs.UpdateFrequency(),
-				func(value string) {
-					config.Prefs.UpdateCheckFrequency = value
-					checkChanged()
-				},
-				settingOption{messages.UpdateDaily(), config.UpdateDaily},
-				settingOption{
-					messages.UpdateWeekly(),
-					config.UpdateWeekly,
-				},
-				settingOption{messages.UpdateMonthly(), config.UpdateMonthly},
-			)
-		})
 		downloads := &config.Prefs.AutomaticUpdateDownloads
 		downloadChanged := func() {
 			a.savePreferences()

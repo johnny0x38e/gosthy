@@ -293,6 +293,27 @@ func TestSettingsCursorBlinkSwitchApplies(t *testing.T) {
 	}
 }
 
+func TestSettingsActivityIndicatorsSwitch(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Settings{ActivityIndicators: true}
+	a := &App{settingsPage: settingsInterfacePage}
+	tt := ui.NewTester(a.settingsView, 720, 960)
+	sw, ok := tt.AccessByRole(ui.RoleSwitch, "Program Activity Indicators")
+	if !ok {
+		t.Fatal("missing Program Activity Indicators switch")
+	}
+	tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, midY(sw.Bounds))
+	if config.Prefs.ActivityIndicators {
+		t.Fatal("switch did not disable Program Activity Indicators")
+	}
+	tt.SetLocale("zh-Hans")
+	if !tt.HasText("程序状态与动效") {
+		t.Fatalf("missing Chinese translation for ActivityIndicators: %v", tt.Texts())
+	}
+}
+
 func TestStartDir(t *testing.T) {
 	previous := config.Prefs
 	t.Cleanup(func() { config.Prefs = previous })

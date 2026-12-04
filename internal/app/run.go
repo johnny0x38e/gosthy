@@ -60,7 +60,6 @@ func Run() error {
 		log.Printf("Gosthy %s started (locale %s)", a.updates.version, a.chosenLocale)
 		update.CleanDownloads(session.TmpDir(), a.updates.version)
 		a.open()
-		a.scheduleUpdateCheck()
 	})
 	mygo.App.OnActivate(func(hasVisibleWindows bool) {
 		if !hasVisibleWindows && a.win == nil {
@@ -130,6 +129,7 @@ func (a *App) open() {
 	}
 	a.changed()
 	a.refreshBackgroundImage()
+	a.checkUpdatesOnOpen()
 	go a.poll(win, client)
 	a.debugHook()
 	win.OnClosed(func() {

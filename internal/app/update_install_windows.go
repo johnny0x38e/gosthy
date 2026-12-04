@@ -12,13 +12,16 @@ import (
 
 // installUpdatePackage starts a detached command that waits for this process
 // to exit, runs the downloaded installer silently, then opens the new app.
-func installUpdatePackage(download string) error {
+func installUpdatePackage(download string, beforeReplace func()) error {
 	if filepath.Ext(download) != ".exe" {
 		return fmt.Errorf("unexpected update package %q", filepath.Base(download))
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
+	}
+	if beforeReplace != nil {
+		beforeReplace()
 	}
 	dir := filepath.Dir(exe)
 	script := filepath.Join(os.TempDir(), fmt.Sprintf("gosthy-update-%d.cmd", os.Getpid()))

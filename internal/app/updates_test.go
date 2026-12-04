@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -19,11 +18,10 @@ func TestUpdateSettingsSavePreferences(t *testing.T) {
 	config.Prefs = config.Settings{}
 	a := &App{}
 	view := ui.NewTester(a.settingsView, 720, 680)
-	if config.Prefs.AutomaticUpdateChecks || config.Prefs.AutomaticUpdateDownloads ||
-		config.Prefs.UpdateFrequency() != config.UpdateDaily {
+	if config.Prefs.AutomaticUpdateChecks || config.Prefs.AutomaticUpdateDownloads {
 		t.Fatalf("unexpected update defaults: %+v", config.Prefs)
 	}
-	for _, label := range []string{"Updates", "Check for Updates Automatically", "Weekly", "Download Updates in the Background"} {
+	for _, label := range []string{"Updates", "Check for Updates Automatically", "Download Updates in the Background"} {
 		if err := view.Click(label); err != nil {
 			t.Fatalf("click %q: %v", label, err)
 		}
@@ -36,36 +34,44 @@ func TestUpdateSettingsSavePreferences(t *testing.T) {
 	if err := json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if !saved.AutomaticUpdateChecks || !saved.AutomaticUpdateDownloads ||
-		saved.UpdateFrequency() != config.UpdateWeekly {
+	if !saved.AutomaticUpdateChecks || !saved.AutomaticUpdateDownloads {
 		t.Fatalf("update preferences not saved: %+v", saved)
 	}
 	view.SetLocale("zh-Hans")
-	if !view.HasText("自动检查更新") || !view.HasText("每月") {
+	if !view.HasText("自动检查更新") || !view.HasText("在后台自动下载更新") {
 		t.Fatalf("missing translated update settings: %v", view.Texts())
+	}
+	if view.HasText("检查频率") {
+		t.Fatalf("removed frequency control still visible: %v", view.Texts())
 	}
 }
 
-func TestNextUpdateCheck(t *testing.T) {
-	jan := time.Date(2028, time.January, 31, 8, 15, 0, 0, time.UTC)
-	for _, tc := range []struct {
-		frequency string
-		want      time.Time
-	}{
-		{config.UpdateDaily, jan.Add(24 * time.Hour)},
-		{config.UpdateWeekly, jan.Add(7 * 24 * time.Hour)},
-		{config.UpdateMonthly, time.Date(2028, time.February, 29, 8, 15, 0, 0, time.UTC)},
-	} {
-		if got := nextUpdateCheck(jan, tc.frequency); !got.Equal(tc.want) {
-			t.Errorf("%s: next check %s, want %s", tc.frequency, got, tc.want)
-		}
+func TestUpdateToastAutoDismissesWhenCurrent(t *testing.T) {
+	a := &App{}
+	t.Cleanup(a.stopUpdates)
+	a.updates.manual = true
+	a.finishUpdateCheck(t.Context(), nil, nil)
+	if !a.updates.show || a.updates.phase != updateCurrent {
+		t.Fatalf("manual up-to-date check did not show toast: phase=%d show=%v", a.updates.phase, a.updates.show)
+	}
+	if a.updates.toastTimer == nil {
+		t.Fatal("up-to-date toast did not arm auto-dismiss timer")
+	}
+
+	// An available update cancels the auto-dismiss timer and stays visible.
+	a.finishUpdateCheck(t.Context(), &update.Package{Version: "1.2.3"}, nil)
+	if !a.updates.show || a.updates.phase != updateAvailable {
+		t.Fatalf("available update did not stay visible: phase=%d show=%v", a.updates.phase, a.updates.show)
+	}
+	if a.updates.toastTimer != nil {
+		t.Fatal("available update toast should not auto-dismiss")
 	}
 }
 
 func TestUpdateSchedulerRespectsPreferences(t *testing.T) {
 	previous := config.Prefs
 	t.Cleanup(func() { config.Prefs = previous })
-	config.Prefs = config.Settings{LastUpdateCheck: time.Now()}
+	config.Prefs = config.Settings{}
 	a := &App{updates: updateState{version: "1.2.3"}}
 	t.Cleanup(a.stopUpdates)
 	a.scheduleUpdateCheck()

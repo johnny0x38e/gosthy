@@ -12,11 +12,23 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### English
 
+- Replace the static green activity dot in tabs, the sidebar, and pane headers with subtle animated status indicators (three muted pulsing dots, OSC 9;4 progress ring, breathing amber dot, and error dot), with a Program Activity Indicators toggle in Interface settings.
+- Show Google Antigravity CLI (`agy`) in tabs, pane headers, and the sidebar with its brand mark.
+- Keep overlay pane headers following the terminal theme when an alt-screen program uses the default background and only paints small bright accents (such as a colored logo).
+- Remove the Daily/Weekly/Monthly update check frequency option: when automatic update checks are enabled, Gosthy checks on window open and every 12 hours while running.
+- Auto-dismiss the "Gosthy is up to date" toast after 2 seconds while keeping update-available prompts visible until dismissed.
+- Suppress expected session-server disconnect errors while installing an update, and stage the macOS app bundle before stopping the server.
 - Add an About page to Settings with the app icon, version, and a link to the GitHub repository.
 - Use the light glass app icon for Windows and Linux; the dark icon remains available.
 
 ### 简体中文
 
+- 标签页、侧栏和窗格标题栏改用克制的动态程序状态指示（三点柔和明暗波浪、OSC 9;4 环形进度、琥珀色微呼吸点与错误点）替代静态小绿点，并在界面设置中提供「程序状态与动效」开关。
+- 标签、窗格标题和侧栏识别并显示 Google Antigravity CLI（`agy`）的品牌标识。
+- 修复全屏程序使用默认背景但绘制亮色图标或局部色块时，叠在终端上的窗格标题被误判为浅色背景导致文字变黑的问题。
+- 移除自动更新的「每天 / 每周 / 每月」检查频率选项：开启自动检查更新后，打开主窗口即检查一次，长驻运行时每 12 小时复查一次。
+- 手动检查更新且已是最新版本时，右下角提示 2 秒后自动关闭；有新版本时保持常驻。
+- 安装更新期间屏蔽预期的会话服务器断开提示，并在 macOS 上先完成新应用包准备再停止会话服务器。
 - 设置新增关于页面，显示应用图标、版本和 GitHub 仓库链接。
 - Windows 和 Linux 改用浅色玻璃应用图标，深色图标仍然保留。
 

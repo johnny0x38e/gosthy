@@ -447,18 +447,14 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 			}
 			ui.RichText(c,
 				ui.Span{Text: name, Weight: weight, Color: k.Text},
-				ui.Span{Text: " " + detail, Weight: 400, Color: k.TextMuted},
+				ui.Span{Text: " " + detail, Weight: 400, Color: k.TextFaint.Alpha(0.75)},
 			).
 				FontSize(12.5).
 				SingleLine().
 				Ellipsis("…").
 				Grow(1).
 				MinWidth(0)
-			if t.Focus != nil {
-				a.activityBadge(c, k, t.Focus)
-			} else if t.attention() {
-				ui.Box(c).Size(7, 7).Radius(4).Background(k.Attention)
-			}
+			a.tabActivityBadge(c, k, t)
 			if hovered && a.renaming != t {
 				if iconButton(c, k, "pencil", locales.In(c.Locale()).RenameSession(), 20, 12).
 					Tooltip(tip(locales.In(c.Locale()).RenameSession(), &cmdRenameTab)).
@@ -514,7 +510,7 @@ func (a *App) sidebarPane(c *ui.Context, k *theme.Colors, t *Tab, ti int, b pane
 		ui.Text(c, name).FontSize(12).FontWeight(weight).
 			TextColor(fg).SingleLine().Ellipsis("…").Shrink(0)
 		if dir != "" {
-			ui.Text(c, dir).FontSize(11.5).TextColor(k.TextFaint).
+			ui.Text(c, dir).FontSize(11.5).TextColor(k.TextFaint.Alpha(0.75)).
 				SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 		}
 		if focused {

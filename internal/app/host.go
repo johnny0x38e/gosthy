@@ -133,10 +133,6 @@ func (a *App) hostPanel(c *ui.Context, k *theme.Colors, name, glyph string) {
 		row(messages.Server(), messages.ServerUptime(a.hello.PID, roundDur(time.Since(a.hello.Started))))
 		row(messages.Sessions(), messages.HostSessionCounts(sessions, running))
 	})
-	ui.Text(c, messages.HostSessionDescription()).
-		FontSize(11.5).
-		TextColor(k.TextFaint).
-		LineHeight(1.35)
 }
 
 func roundDur(d time.Duration) string {

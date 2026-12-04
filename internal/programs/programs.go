@@ -77,6 +77,12 @@ var (
 			TileBg: ui.Hex("#141414"),
 			TileFg: ui.Hex("#ffffff"),
 		},
+		"agy": {
+			Name:   "Antigravity",
+			Glyph:  "brand:antigravity",
+			TileBg: ui.Hex("#4285f4"),
+			TileFg: ui.Hex("#ffffff"),
+		},
 		"node": {
 			Name:      "Node",
 			Glyph:     "node-hex",
@@ -155,6 +161,8 @@ var (
 )
 
 func init() {
+	catalog["antigravity"] = catalog["agy"]
+	catalog["antigravity-cli"] = catalog["agy"]
 	catalog["python3"] = catalog["python"]
 	catalog["ipython"] = catalog["python"]
 	catalog["view"] = catalog["vim"]

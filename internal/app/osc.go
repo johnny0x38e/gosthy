@@ -34,6 +34,26 @@ const (
 	surfaceDark
 )
 
+const (
+	progressNone uint8 = iota
+	progressNormal
+	progressError
+	progressIndeterminate
+	progressPaused
+)
+
+func packProgress(state uint8, percent int) uint32 {
+	if state == progressNone {
+		return 0
+	}
+	percent = min(max(percent, 0), 100)
+	return uint32(state)<<8 | uint32(percent)
+}
+
+func unpackProgress(v uint32) (uint8, int) {
+	return uint8(v >> 8), int(v & 0xff)
+}
+
 // watchProgramColors notes OSC 11/111 and a full-screen program's cell
 // backgrounds, so an overlay header can follow the screen the program
 // paints instead of the window.
@@ -43,6 +63,7 @@ func (p *Pane) watchProgramColors(b []byte) bool {
 	}
 	p.oscMu.Lock()
 	defer p.oscMu.Unlock()
+	prevProgress := p.progress.Load()
 	p.oscTail = append(p.oscTail, b...)
 	changed := false
 	for {
@@ -56,7 +77,7 @@ func (p *Pane) watchProgramColors(b []byte) bool {
 	if len(p.oscTail) > 512 {
 		p.oscTail = bytes.Clone(p.oscTail[len(p.oscTail)-128:])
 	}
-	return changed
+	return changed || p.progress.Load() != prevProgress
 }
 
 func (p *Pane) syncSurface() bool {
@@ -74,9 +95,11 @@ func (p *Pane) syncSurface() bool {
 func (p *Pane) consumeEscape(b []byte) int {
 	i := bytes.IndexByte(b, 0x1b)
 	if i < 0 {
+		p.noteText(b)
 		return len(b)
 	}
 	if i > 0 {
+		p.noteText(b[:i])
 		return i
 	}
 	if len(b) < 2 {
@@ -97,13 +120,15 @@ func (p *Pane) consumeEscape(b []byte) int {
 
 func (p *Pane) resetProgramColors() {
 	p.osc11 = surfaceUnknown
+	p.progress.Store(0)
 	p.clearSGRBg()
 	p.altScreen = false
 }
 
 func (p *Pane) clearSGRBg() {
 	p.sgrBg = surfaceUnknown
-	p.sgrDarkN, p.sgrLightN = 0, 0
+	p.sgrCurBg = surfaceUnknown
+	p.sgrDefaultN, p.sgrDarkN, p.sgrLightN = 0, 0, 0
 }
 
 func (p *Pane) consumeOSC(b []byte) int {
@@ -125,8 +150,35 @@ func (p *Pane) consumeOSC(b []byte) int {
 		if parsed {
 			p.osc11 = surfaceTone(c)
 		}
+	case bytes.Equal(payload, []byte("9;4")):
+		p.progress.Store(0)
+	case bytes.HasPrefix(payload, []byte("9;4;")):
+		if state, pct, ok := parseOSCProgress(string(payload[4:])); ok {
+			p.progress.Store(packProgress(state, pct))
+		}
 	}
 	return skip
+}
+
+func parseOSCProgress(s string) (uint8, int, bool) {
+	parts := strings.Split(s, ";")
+	if len(parts) == 0 || parts[0] == "" {
+		return 0, 0, false
+	}
+	st, err := strconv.Atoi(strings.TrimSpace(parts[0]))
+	if err != nil || st < int(progressNone) || st > int(progressPaused) {
+		return 0, 0, false
+	}
+	if st == int(progressNone) {
+		return progressNone, 0, true
+	}
+	pct := 0
+	if len(parts) >= 2 && strings.TrimSpace(parts[1]) != "" {
+		if v, parseErr := strconv.Atoi(strings.TrimSpace(parts[1])); parseErr == nil {
+			pct = min(max(v, 0), 100)
+		}
+	}
+	return uint8(st), pct, true
 }
 
 func (p *Pane) consumeCSI(b []byte) int {
@@ -168,20 +220,69 @@ func (p *Pane) applyCSI(params []byte, cmd byte) {
 		if bg, ok := sgrBackground(parseCSIParams(params)); ok {
 			p.noteSGRBg(bg)
 		}
+	case priv == 0 && cmd == 'J':
+		if p.altScreen && isScreenErase(parseCSINums(params)) {
+			p.addSGRWeight(p.sgrCurBg, eraseDisplayWeight)
+		}
 	}
 }
 
-func (p *Pane) noteSGRBg(bg int32) {
-	if bg == surfaceUnknown {
-		if p.sgrDarkN == 0 && p.sgrLightN == 0 {
-			p.sgrBg = surfaceUnknown
-		}
+// eraseDisplayWeight weights a full-screen erase so a small colored logo or
+// highlight in a default-background TUI does not flip the overlay header.
+const eraseDisplayWeight = 200
+
+func isScreenErase(nums []int) bool {
+	return len(nums) == 0 || nums[0] == 0 || nums[0] == 2
+}
+
+func (p *Pane) noteText(b []byte) {
+	n := visibleRunes(b)
+	if n == 0 {
 		return
 	}
-	if bg == surfaceDark {
-		p.sgrDarkN++
-	} else {
-		p.sgrLightN++
+	if p.sgrCurBg == surfaceUnknown && !p.altScreen {
+		// Ignore normal shell text before alt-screen starts, so scrollback
+		// does not outweigh a reattached snapshot's cell fills.
+		return
+	}
+	p.addSGRWeight(p.sgrCurBg, n)
+}
+
+func visibleRunes(b []byte) int {
+	n := 0
+	for _, c := range b {
+		if c >= 0x20 && c < 0x7f || c >= 0x80 && c&0xc0 != 0x80 {
+			n++
+		}
+	}
+	return n
+}
+
+func (p *Pane) noteSGRBg(bg int32) {
+	p.sgrCurBg = bg
+	if bg != surfaceUnknown {
+		p.addSGRWeight(bg, 1)
+		return
+	}
+	p.updateSGRBg()
+}
+
+func (p *Pane) addSGRWeight(bg int32, n int) {
+	switch bg {
+	case surfaceDark:
+		p.sgrDarkN += n
+	case surfaceLight:
+		p.sgrLightN += n
+	default:
+		p.sgrDefaultN += n
+	}
+	p.updateSGRBg()
+}
+
+func (p *Pane) updateSGRBg() {
+	if p.sgrDefaultN >= p.sgrDarkN && p.sgrDefaultN >= p.sgrLightN {
+		p.sgrBg = surfaceUnknown
+		return
 	}
 	if p.sgrDarkN >= p.sgrLightN {
 		p.sgrBg = surfaceDark
@@ -217,6 +318,9 @@ func parseCSIParams(b []byte) [][]int {
 }
 
 func sgrBackground(params [][]int) (int32, bool) {
+	if len(params) == 0 {
+		return surfaceUnknown, true
+	}
 	tone, found := int32(0), false
 	for i := 0; i < len(params); i++ {
 		g := params[i]
@@ -225,6 +329,8 @@ func sgrBackground(params [][]int) (int32, bool) {
 		}
 		n := g[0]
 		switch {
+		case n == 0:
+			tone, found = surfaceUnknown, true
 		case n == 48 && len(g) >= 2:
 			if t, ok := sgrBGSub(g[1:]); ok {
 				tone, found = t, true

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"fmt"
+	"math"
 	"runtime"
 	"strings"
 	"time"
@@ -45,8 +47,8 @@ const (
 	// paneContentGap is the space between a pane header's buttons and the
 	// terminal grid, in DIPs. The grid's lift follows from it and the
 	// header's height, rather than being tuned per density.
-	paneContentGapComfortable         = 2
-	paneContentGapCompact             = 1.5
+	paneContentGapComfortable         = 10
+	paneContentGapCompact             = 8
 	headerH                           = 33 // pane headers away from the window edge
 	compactChromeH                    = 39
 	trafficLightFrameH                = 14 // AppKit's standard window button height
@@ -721,7 +723,7 @@ func (a *App) overlayHeaderColors(c *ui.Context, p *Pane) *theme.Colors {
 	out := *theme.ColorsFor(dark)
 	bg, fg, _, _ := palette.Colors()
 	out.Text, out.TextMuted = fg, fg.Mix(bg, 0.28)
-	out.TextFaint, out.IconMuted = fg.Mix(bg, 0.4), fg.Mix(bg, 0.36)
+	out.TextFaint, out.IconMuted = fg.Mix(bg, 0.52), fg.Mix(bg, 0.36)
 	out.Hover, out.Pressed = fg.Alpha(0.08), fg.Alpha(0.15)
 	return &out
 }
@@ -1117,7 +1119,7 @@ func (a *App) paneHeader(
 					ui.Text(c, detail).
 						FontSize(12.5).
 						FontWeight(400).
-						TextColor(k.TextMuted).
+						TextColor(k.TextFaint.Alpha(0.75)).
 						SingleLine().
 						Ellipsis("…").
 						Shrink(1).
@@ -1206,53 +1208,151 @@ type status int
 
 const (
 	statusIdle      status = iota // a shell at its prompt
-	statusRunning                 // a program printing
+	statusRunning                 // a program printing or indeterminate progress
+	statusProgress                // OSC 9;4 determinate progress (0-100%)
 	statusQuiet                   // a program running quietly
-	statusAttention               // done or ringing out of sight
+	statusAttention               // done, paused, or ringing out of sight
+	statusError                   // OSC 9;4 error state
 )
 
-func (a *App) statusOf(c *ui.Context, p *Pane) status {
-	if p.attention {
-		return statusAttention
+func (a *App) statusOf(c *ui.Context, p *Pane) (status, int) {
+	if p == nil || !config.Prefs.ActivityIndicators {
+		return statusIdle, 0
 	}
-	if p.info.Idle || p.info.Program == "" || programs.Of(p.info.Program).Shell {
-		return statusIdle
+	idleShell := p.info.Idle || p.info.Program == "" || programs.Of(p.info.Program).Shell
+	if !idleShell {
+		if st, pct := unpackProgress(p.progress.Load()); st != progressNone {
+			switch st {
+			case progressError:
+				return statusError, pct
+			case progressPaused:
+				return statusAttention, pct
+			case progressNormal:
+				return statusProgress, pct
+			case progressIndeterminate:
+				return statusRunning, 0
+			}
+		}
+	}
+	if p.attention {
+		return statusAttention, 0
+	}
+	if idleShell {
+		return statusIdle, 0
 	}
 	last := time.Unix(0, p.lastData.Load())
 	if since := c.Now().Sub(last); since < activeFor {
 		c.After(activeFor - since)
-		return statusRunning
+		return statusRunning, 0
 	}
-	return statusQuiet
+	return statusQuiet, 0
 }
 
-// activityBadge shows what a pane does: a pulse while its program
-// prints, a dot when it asks for attention.
+// activityBadge shows what a pane is doing: three subtle pulsing dots while
+// busy, a muted progress ring for OSC 9;4 percentages, a gentle amber dot for
+// attention, or a small red dot on error.
 func (a *App) activityBadge(c *ui.Context, k *theme.Colors, p *Pane) {
-	switch a.statusOf(c, p) {
+	st, pct := a.statusOf(c, p)
+	activityIndicator(c, k, st, pct)
+}
+
+func activityIndicator(c *ui.Context, k *theme.Colors, st status, pct int) {
+	messages := locales.In(c.Locale())
+	switch st {
 	case statusRunning:
-		activityDot(c, k.Busy, 6)
+		activityDots(c, k.TextMuted, messages.Printing())
+	case statusProgress:
+		activityProgressRing(c, k.TextMuted, pct, fmt.Sprintf("%d%%", pct))
 	case statusAttention:
-		ui.Box(c).
-			Size(7, 7).
-			Radius(4).
-			Background(k.Attention).
-			Margin(0, 0, 0, 2).
-			Tooltip(locales.In(c.Locale()).NeedsAttention())
+		activityPulse(c, k.Attention, messages.NeedsAttention())
+	case statusError:
+		activityErrorDot(c, ui.Hex("#ef4444"), messages.ProgramError())
 	case statusIdle, statusQuiet:
 	}
 }
 
-// activityDot is the dot of a program printing: a solid dot in a soft
-// halo. It does not animate, as drawing frames all along would cost more
-// than it tells.
-func activityDot(c *ui.Context, col ui.Color, size float32) {
-	e := ui.Box(c).Size(size+6, size+6).Margin(0, 0, 0, 1).Tooltip(locales.In(c.Locale()).Printing())
+// activityDots draws three subtle neutral dots with a calm staggered opacity
+// wave so active sessions stay quiet and unobtrusive.
+func activityDots(c *ui.Context, col ui.Color, tip string) {
+	const (
+		boxW    = float32(18)
+		boxH    = float32(12)
+		dotRad  = float32(1.5)
+		spacing = float32(5.2)
+	)
+	e := ui.Box(c).Size(boxW, boxH).Margin(0, 2, 0, 2).Shrink(0).Tooltip(tip)
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
-		halo := size/2 + 2.5
-		p.Fill(ui.Rect{X: cx - halo, Y: cy - halo, W: 2 * halo, H: 2 * halo}, col.Alpha(0.22), halo)
-		p.Fill(ui.Rect{X: cx - size/2, Y: cy - size/2, W: size, H: size}, col, size/2)
+		reduce := p.Preferences().ReduceMotion
+		var sec float64
+		if !reduce {
+			p.AnimationFrameRate(20)
+			sec = float64(p.Now().UnixNano()) / 1e9
+		}
+		for i := range 3 {
+			alpha := float32(0.45 + 0.25*float64(i))
+			if !reduce {
+				phase := math.Mod(sec/1.2-float64(i)*0.18, 1)
+				if phase < 0 {
+					phase++
+				}
+				wave := float32(0.5 - 0.5*math.Cos(2*math.Pi*phase))
+				alpha = 0.28 + 0.67*wave
+			}
+			x := cx + float32(i-1)*spacing
+			p.Fill(
+				ui.Rect{X: x - dotRad, Y: cy - dotRad, W: 2 * dotRad, H: 2 * dotRad},
+				col.Alpha(alpha),
+				dotRad,
+			)
+		}
+	})
+}
+
+func activityProgressRing(c *ui.Context, col ui.Color, pct int, tip string) {
+	const box = float32(14)
+	frac := float32(min(max(pct, 0), 100)) / 100
+	e := ui.Box(c).Size(box, box).Margin(0, 1, 0, 1).Shrink(0).Tooltip(tip)
+	e.Draw(func(p *ui.Painter, r ui.Rect) {
+		cx, cy := r.X+r.W/2, r.Y+r.H/2
+		rad := float32(4.2)
+		ring := ui.Rect{X: cx - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}
+		p.Stroke(ring, col.Alpha(0.22), rad, 1.4)
+		if frac <= 0 {
+			return
+		}
+		var arc ui.Path
+		arc.Circle(cx, cy, rad).Trim(0, frac).Cap(ui.RoundCap)
+		p.Transform(ui.Rotation(-90), cx, cy, func() {
+			p.StrokePath(&arc, 1.5, col)
+		})
+	})
+}
+
+func activityPulse(c *ui.Context, col ui.Color, tip string) {
+	const box = float32(12)
+	e := ui.Box(c).Size(box, box).Margin(0, 1, 0, 1).Shrink(0).Tooltip(tip)
+	e.Draw(func(p *ui.Painter, r ui.Rect) {
+		cx, cy := r.X+r.W/2, r.Y+r.H/2
+		rad := float32(3.0)
+		alpha := float32(0.85)
+		if !p.Preferences().ReduceMotion {
+			p.AnimationFrameRate(20)
+			sec := float64(p.Now().UnixNano()) / 1e9
+			wave := float32(0.5 - 0.5*math.Cos(2*math.Pi*math.Mod(sec/2.0, 1)))
+			alpha = 0.45 + 0.55*wave
+		}
+		p.Fill(ui.Rect{X: cx - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, col.Alpha(alpha), rad)
+	})
+}
+
+func activityErrorDot(c *ui.Context, col ui.Color, tip string) {
+	const box = float32(12)
+	e := ui.Box(c).Size(box, box).Margin(0, 1, 0, 1).Shrink(0).Tooltip(tip)
+	e.Draw(func(p *ui.Painter, r ui.Rect) {
+		cx, cy := r.X+r.W/2, r.Y+r.H/2
+		rad := float32(3.0)
+		p.Fill(ui.Rect{X: cx - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, col.Alpha(0.9), rad)
 	})
 }
 

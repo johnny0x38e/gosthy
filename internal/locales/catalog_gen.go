@@ -692,6 +692,26 @@ func (msgs Messages) UnfocusedPaneOpacityName() string {
 	return Catalog.Format(msgs.locale, "unfocusedPaneOpacityName", nil)
 }
 
+// ActivityIndicators says "Program Activity Indicators"
+// in the language the app shows.
+func ActivityIndicators() string { return In(i18n.Locale()).ActivityIndicators() }
+
+// ActivityIndicators says "Program Activity Indicators"
+// in the language of msgs.
+func (msgs Messages) ActivityIndicators() string {
+	return Catalog.Format(msgs.locale, "activityIndicators", nil)
+}
+
+// ActivityIndicatorsDetail says "Show animated running, progress, and attention indicators in tabs, the sidebar, and pane headers."
+// in the language the app shows.
+func ActivityIndicatorsDetail() string { return In(i18n.Locale()).ActivityIndicatorsDetail() }
+
+// ActivityIndicatorsDetail says "Show animated running, progress, and attention indicators in tabs, the sidebar, and pane headers."
+// in the language of msgs.
+func (msgs Messages) ActivityIndicatorsDetail() string {
+	return Catalog.Format(msgs.locale, "activityIndicatorsDetail", nil)
+}
+
 // BackgroundImage says "Background Image"
 // in the language the app shows.
 func BackgroundImage() string { return In(i18n.Locale()).BackgroundImage() }
@@ -2054,6 +2074,16 @@ func (msgs Messages) Printing() string {
 	return Catalog.Format(msgs.locale, "printing", nil)
 }
 
+// ProgramError says "Error"
+// in the language the app shows.
+func ProgramError() string { return In(i18n.Locale()).ProgramError() }
+
+// ProgramError says "Error"
+// in the language of msgs.
+func (msgs Messages) ProgramError() string {
+	return Catalog.Format(msgs.locale, "programError", nil)
+}
+
 // Dismiss says "Dismiss"
 // in the language the app shows.
 func Dismiss() string { return In(i18n.Locale()).Dismiss() }
@@ -2194,16 +2224,6 @@ func (msgs Messages) ThisComputer() string {
 	return Catalog.Format(msgs.locale, "thisComputer", nil)
 }
 
-// HostSessionDescription says "Sessions live in the server: quit Gosthy and they keep running, and come back as they were when it opens again."
-// in the language the app shows.
-func HostSessionDescription() string { return In(i18n.Locale()).HostSessionDescription() }
-
-// HostSessionDescription says "Sessions live in the server: quit Gosthy and they keep running, and come back as they were when it opens again."
-// in the language of msgs.
-func (msgs Messages) HostSessionDescription() string {
-	return Catalog.Format(msgs.locale, "hostSessionDescription", nil)
-}
-
 // HostName says "Host {name}"
 // in the language the app shows.
 func HostName(name string) string { return In(i18n.Locale()).HostName(name) }
@@ -2282,46 +2302,6 @@ func AutomaticUpdateChecks() string { return In(i18n.Locale()).AutomaticUpdateCh
 // in the language of msgs.
 func (msgs Messages) AutomaticUpdateChecks() string {
 	return Catalog.Format(msgs.locale, "automaticUpdateChecks", nil)
-}
-
-// UpdateCheckFrequency says "Check Frequency"
-// in the language the app shows.
-func UpdateCheckFrequency() string { return In(i18n.Locale()).UpdateCheckFrequency() }
-
-// UpdateCheckFrequency says "Check Frequency"
-// in the language of msgs.
-func (msgs Messages) UpdateCheckFrequency() string {
-	return Catalog.Format(msgs.locale, "updateCheckFrequency", nil)
-}
-
-// UpdateDaily says "Daily"
-// in the language the app shows.
-func UpdateDaily() string { return In(i18n.Locale()).UpdateDaily() }
-
-// UpdateDaily says "Daily"
-// in the language of msgs.
-func (msgs Messages) UpdateDaily() string {
-	return Catalog.Format(msgs.locale, "updateDaily", nil)
-}
-
-// UpdateWeekly says "Weekly"
-// in the language the app shows.
-func UpdateWeekly() string { return In(i18n.Locale()).UpdateWeekly() }
-
-// UpdateWeekly says "Weekly"
-// in the language of msgs.
-func (msgs Messages) UpdateWeekly() string {
-	return Catalog.Format(msgs.locale, "updateWeekly", nil)
-}
-
-// UpdateMonthly says "Monthly"
-// in the language the app shows.
-func UpdateMonthly() string { return In(i18n.Locale()).UpdateMonthly() }
-
-// UpdateMonthly says "Monthly"
-// in the language of msgs.
-func (msgs Messages) UpdateMonthly() string {
-	return Catalog.Format(msgs.locale, "updateMonthly", nil)
 }
 
 // AutomaticUpdateDownloads says "Download Updates in the Background"

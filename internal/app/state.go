@@ -83,10 +83,14 @@ type Pane struct {
 	// use light text on a dark TUI in a light window. 0 is unknown, 1
 	// light, 2 dark. OSC 11 wins; else an alt-screen program's cell fills.
 	surfaceDark atomic.Int32
+	// progress packs OSC 9;4 state (high byte) and percent 0..100 (low byte).
+	progress    atomic.Uint32
 	oscMu       sync.Mutex
 	oscTail     []byte
 	osc11       int32
 	sgrBg       int32
+	sgrCurBg    int32
+	sgrDefaultN int
 	sgrDarkN    int
 	sgrLightN   int
 	altScreen   bool
@@ -318,6 +322,7 @@ func (a *App) copied(_ string, by terminal.CopySource) {
 func (a *App) attach(p *Pane, cols, rows int) {
 	p.chromePad = 0
 	p.surfaceDark.Store(surfaceUnknown)
+	p.progress.Store(0)
 	p.oscMu.Lock()
 	p.oscTail = nil
 	p.osc11 = surfaceUnknown
@@ -409,7 +414,7 @@ func (a *App) attach(p *Pane, cols, rows int) {
 		OnExit: func(int) {
 			err := stream.Err()
 			update(func() {
-				if p.closed || a.quitting {
+				if p.closed || a.quitting || a.updates.phase == updateInstalling {
 					return
 				}
 				if errors.Is(err, session.ErrSessionEnded) {
@@ -1002,7 +1007,7 @@ func (a *App) poll(win *mygo.Window, client *session.Client) {
 		select {
 		case <-client.Closed():
 			win.Update(func() {
-				if !a.quitting {
+				if !a.quitting && a.updates.phase != updateInstalling {
 					a.err = "Lost the connection to the session server."
 				}
 			})
@@ -1035,6 +1040,9 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 			}
 			was := p.info
 			p.info = in
+			if !was.Idle && in.Idle {
+				p.progress.Store(0)
+			}
 			// A program that ran a while and finished out of sight
 			// asks for attention.
 			if !was.Idle && was.Program != "" && in.Idle && was.Program != in.Program {

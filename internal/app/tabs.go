@@ -145,7 +145,7 @@ func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float
 			a.renameField(c, k, t, name)
 			return
 		}
-		nameColor, detailColor := k.Text, k.TextFaint
+		nameColor, detailColor := k.Text, k.TextFaint.Alpha(0.75)
 		if !active {
 			nameColor = k.TextMuted
 		}
@@ -165,10 +165,8 @@ func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float
 			if x.Clicked() {
 				a.later(c, func() { a.closeTab(t) })
 			}
-		} else if t.attention() {
-			ui.Box(c).Size(7, 7).Radius(4).Background(k.Attention).Margin(0, 5, 0, 0)
-		} else if a.tabBusy(c, t) {
-			activityDot(c, k.Busy, 5.5)
+		} else {
+			a.tabActivityBadge(c, k, t)
 		}
 	})
 }
@@ -204,22 +202,36 @@ func (a *App) renameField(c *ui.Context, k *theme.Colors, t *Tab, name string) {
 	}
 }
 
-func (t *Tab) attention() bool {
-	for _, p := range t.panes() {
-		if p.attention {
-			return true
-		}
+func statusPriority(st status) int {
+	switch st {
+	case statusError:
+		return 4
+	case statusAttention:
+		return 3
+	case statusProgress:
+		return 2
+	case statusRunning:
+		return 1
+	case statusIdle, statusQuiet:
+		return 0
 	}
-	return false
+	return 0
 }
 
-func (a *App) tabBusy(c *ui.Context, t *Tab) bool {
+func (a *App) tabStatus(c *ui.Context, t *Tab) (status, int) {
+	best, bestPct := statusIdle, 0
 	for _, p := range t.panes() {
-		if a.statusOf(c, p) == statusRunning {
-			return true
+		st, pct := a.statusOf(c, p)
+		if statusPriority(st) > statusPriority(best) {
+			best, bestPct = st, pct
 		}
 	}
-	return false
+	return best, bestPct
+}
+
+func (a *App) tabActivityBadge(c *ui.Context, k *theme.Colors, t *Tab) {
+	st, pct := a.tabStatus(c, t)
+	activityIndicator(c, k, st, pct)
 }
 
 func (a *App) moveTab(t *Tab, to int) {

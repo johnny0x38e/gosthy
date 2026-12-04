@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo"
 
@@ -116,13 +115,14 @@ type Settings struct {
 	// Ghostty's unfocused-split-opacity: 1 leaves it as it is, and 0 hides
 	// its content. Files without the preference use its default.
 	UnfocusedPaneOpacity float64 `json:"unfocusedPaneOpacity"`
+	// ActivityIndicators shows animated program status indicators in tabs,
+	// the sidebar, and pane headers.
+	ActivityIndicators bool `json:"activityIndicators"`
 	// WindowStates are MyGo's saved window bounds, by StateKey.
 	WindowStates map[string]mygo.WindowState `json:"windowStates,omitempty"`
 
-	AutomaticUpdateChecks    bool      `json:"automaticUpdateChecks,omitzero"`
-	AutomaticUpdateDownloads bool      `json:"automaticUpdateDownloads,omitzero"`
-	UpdateCheckFrequency     string    `json:"updateCheckFrequency,omitempty"`
-	LastUpdateCheck          time.Time `json:"lastUpdateCheck,omitzero"`
+	AutomaticUpdateChecks    bool `json:"automaticUpdateChecks,omitzero"`
+	AutomaticUpdateDownloads bool `json:"automaticUpdateDownloads,omitzero"`
 }
 
 const (
@@ -157,10 +157,6 @@ const (
 	RightClickPaste     = "paste"
 	RightClickCopyPaste = "copy-paste"
 
-	UpdateDaily   = "daily"
-	UpdateWeekly  = "weekly"
-	UpdateMonthly = "monthly"
-
 	MaterialClassic       = "classic"
 	MaterialGlass         = "glass"
 	DefaultGlassIntensity = 45
@@ -191,7 +187,7 @@ func Load() {
 func loadSettings() Settings {
 	defaults := Settings{
 		GlassIntensity: DefaultGlassIntensity, UnfocusedPaneOpacity: DefaultUnfocusedPaneOpacity,
-		TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
+		ActivityIndicators: true, TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
 		FontSmoothing: true, BackgroundImageOpacity: DefaultBackgroundImageOpacity,
 	}
 	settings := defaults
@@ -201,7 +197,6 @@ func loadSettings() Settings {
 		}
 	}
 	settings.applyTypographyDefaults()
-	settings.UpdateCheckFrequency = settings.UpdateFrequency()
 	if settings.SidebarWidth != 0 && (settings.SidebarWidth < SidebarMinW || settings.SidebarWidth > SidebarMaxW) {
 		settings.SidebarWidth = SidebarDefaultW
 	}
@@ -231,16 +226,6 @@ func loadSettings() Settings {
 	}
 	settings.TermPalette = ""
 	return settings
-}
-
-// UpdateFrequency returns the saved interval or the default of daily.
-func (s Settings) UpdateFrequency() string {
-	switch s.UpdateCheckFrequency {
-	case UpdateWeekly, UpdateMonthly:
-		return s.UpdateCheckFrequency
-	default:
-		return UpdateDaily
-	}
 }
 
 // WindowStore keeps MyGo's window states in settings.json, beside the app's

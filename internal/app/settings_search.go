@@ -38,6 +38,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsInterfacePage, locales.Messages.DefaultSplitDirection, false, false},
 	{settingsInterfacePage, locales.Messages.EqualizeOnSplit, false, false},
 	{settingsInterfacePage, locales.Messages.UnfocusedPaneOpacity, false, false},
+	{settingsInterfacePage, locales.Messages.ActivityIndicators, false, false},
 	{settingsInterfacePage, locales.Messages.BackgroundImage, false, false},
 	{settingsInterfacePage, locales.Messages.Image, false, false},
 	{settingsInterfacePage, locales.Messages.BackgroundImageFit, false, false},
@@ -79,7 +80,6 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsUpdatesPage, locales.Messages.InstalledUpdateVersion, false, false},
 	{settingsUpdatesPage, locales.Messages.CheckForUpdates, false, false},
 	{settingsUpdatesPage, locales.Messages.AutomaticUpdateChecks, false, false},
-	{settingsUpdatesPage, locales.Messages.UpdateCheckFrequency, false, false},
 	{settingsUpdatesPage, locales.Messages.AutomaticUpdateDownloads, false, false},
 
 	{settingsLogsPage, locales.Messages.Logs, true, false},
