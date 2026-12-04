@@ -10,6 +10,14 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+### English
+
+- Use the light glass app icon for Windows and Linux; the dark icon remains available.
+
+### 简体中文
+
+- Windows 和 Linux 改用浅色玻璃应用图标，深色图标仍然保留。
+
 ## [v0.1.10] - 2026-12-04
 
 ### English

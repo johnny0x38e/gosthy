@@ -3,6 +3,10 @@
 //	resources/icon.png          dark 1024×1024 PNG fallback (824×824 squircle)
 //	resources/AppIcon.icon/     Icon Composer document (Light, Dark, Tinted)
 //
+// resources/icon-light.png is the Light appearance exported from AppIcon.icon
+// for Windows and Linux, which show one icon in every appearance. This
+// generator and -check leave it alone.
+//
 //	go run ./tools/icon
 //	go run ./tools/icon -check
 package main
