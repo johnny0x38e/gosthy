@@ -10,6 +10,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.11] - 2026-12-04
+
 ### English
 
 - Replace the static green activity dot in tabs, the sidebar, and pane headers with subtle animated status indicators (three muted pulsing dots, OSC 9;4 progress ring, breathing amber dot, and error dot), with a Program Activity Indicators toggle in Interface settings.
