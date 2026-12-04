@@ -65,6 +65,53 @@ func TestSettingsLogs(t *testing.T) {
 	}
 }
 
+func TestSettingsAbout(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	a := &App{settingsPage: settingsAboutPage}
+	view := ui.NewTester(a.settingsView, 720, 680)
+	dark, light := aboutAppIcons()
+	if dark == nil || light == nil {
+		t.Fatal("the embedded app icons did not decode")
+	}
+	for _, text := range []string{
+		"Gosthy", "dev", "A native MyGo interface on the libghostty-vt engine.",
+		"GitHub Repository",
+	} {
+		if !view.HasText(text) {
+			t.Fatalf("settings missing %q: %v", text, view.Texts())
+		}
+	}
+	open, ok := view.AccessByRole(ui.RoleButton, "GitHub Repository")
+	if !ok {
+		t.Fatalf("missing repository button: %v", view.AccessAll())
+	}
+	view.ClickAt(open.Bounds.X+open.Bounds.W/2, midY(open.Bounds))
+	if urls := view.OpenedURLs(); len(urls) != 1 || urls[0] != repositoryURL {
+		t.Fatalf("repository button opened %v, want %s", urls, repositoryURL)
+	}
+	view.SetLocale("zh-Hans")
+	for _, text := range []string{
+		"关于", "GitHub 仓库",
+		"MyGo 原生界面，libghostty-vt 终端引擎。",
+	} {
+		if !view.HasText(text) {
+			t.Fatalf("Chinese settings missing %q: %v", text, view.Texts())
+		}
+	}
+}
+
+func TestVersionLabel(t *testing.T) {
+	for version, want := range map[string]string{
+		"0.1.10":  "v0.1.10",
+		"v0.1.10": "v0.1.10",
+		"dev":     "dev",
+	} {
+		if got := versionLabel(version); got != want {
+			t.Errorf("versionLabel(%q) = %q, want %q", version, got, want)
+		}
+	}
+}
+
 func TestSettingsSearch(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	a := &App{}

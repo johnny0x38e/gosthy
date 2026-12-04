@@ -262,5 +262,8 @@
   "rightClick": "右键",
   "rightClickContextMenu": "上下文菜单",
   "rightClickPaste": "粘贴",
-  "rightClickCopyPaste": "复制或粘贴"
+  "rightClickCopyPaste": "复制或粘贴",
+  "about": "关于",
+  "aboutEngine": "MyGo 原生界面，libghostty-vt 终端引擎。",
+  "githubRepository": "GitHub 仓库"
 }

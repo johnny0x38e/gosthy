@@ -55,6 +55,9 @@ func TestBrandSVGsAreReferenced(t *testing.T) {
 		collect(p.Glyph)
 		collect(p.TileGlyph)
 	}
+	// The About page opens the repository, so it shows the GitHub mark
+	// though no program does.
+	collect("brand:github")
 	entries, err := fs.ReadDir(assets.FS, "brands")
 	if err != nil {
 		t.Fatal(err)

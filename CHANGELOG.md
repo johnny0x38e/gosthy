@@ -12,10 +12,12 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### English
 
+- Add an About page to Settings with the app icon, version, and a link to the GitHub repository.
 - Use the light glass app icon for Windows and Linux; the dark icon remains available.
 
 ### 简体中文
 
+- 设置新增关于页面，显示应用图标、版本和 GitHub 仓库链接。
 - Windows 和 Linux 改用浅色玻璃应用图标，深色图标仍然保留。
 
 ## [v0.1.10] - 2026-12-04

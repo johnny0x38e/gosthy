@@ -2,10 +2,14 @@
 //
 //	resources/icon.png          dark 1024×1024 PNG fallback (824×824 squircle)
 //	resources/AppIcon.icon/     Icon Composer document (Light, Dark, Tinted)
+//	assets/app-icon/{dark,light}.png  small copies for the About page
 //
 // resources/icon-light.png is the Light appearance exported from AppIcon.icon
 // for Windows and Linux, which show one icon in every appearance. This
 // generator and -check leave it alone.
+//
+// The app embeds assets rather than resources, so the About page shows scaled
+// copies of both PNG fallbacks.
 //
 //	go run ./tools/icon
 //	go run ./tools/icon -check
@@ -52,7 +56,10 @@ func generate(root string) error {
 	if err := writeIconDocument(root); err != nil {
 		return err
 	}
-	return writePNG(root)
+	if err := writePNG(root); err != nil {
+		return err
+	}
+	return writeAppIconPNGs(root)
 }
 
 func checkResources(root string) error {
@@ -61,11 +68,31 @@ func checkResources(root string) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
+	// icon-light.png is an input: copy it so generate finds it in tmp.
+	light, err := os.ReadFile(filepath.Join(root, "resources", "icon-light.png"))
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(tmp, "resources"), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(tmp, "resources", "icon-light.png"), light, 0o644); err != nil {
+		return err
+	}
 	if err := generate(tmp); err != nil {
 		return err
 	}
-	want := filepath.Join(tmp, "resources")
-	got := filepath.Join(root, "resources")
+	for _, dir := range []string{"resources", filepath.Join("assets", "app-icon")} {
+		if err := compareTree(filepath.Join(tmp, dir), filepath.Join(root, dir)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// compareTree reports the generated files in want that got lacks or differs
+// from. Files only got has stay, as icon-light.png does in resources.
+func compareTree(want, got string) error {
 	return fs.WalkDir(os.DirFS(want), ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err

@@ -2683,3 +2683,33 @@ func RightClickCopyPaste() string { return In(i18n.Locale()).RightClickCopyPaste
 func (msgs Messages) RightClickCopyPaste() string {
 	return Catalog.Format(msgs.locale, "rightClickCopyPaste", nil)
 }
+
+// About says "About"
+// in the language the app shows.
+func About() string { return In(i18n.Locale()).About() }
+
+// About says "About"
+// in the language of msgs.
+func (msgs Messages) About() string {
+	return Catalog.Format(msgs.locale, "about", nil)
+}
+
+// AboutEngine says "A native MyGo interface on the libghostty-vt engine."
+// in the language the app shows.
+func AboutEngine() string { return In(i18n.Locale()).AboutEngine() }
+
+// AboutEngine says "A native MyGo interface on the libghostty-vt engine."
+// in the language of msgs.
+func (msgs Messages) AboutEngine() string {
+	return Catalog.Format(msgs.locale, "aboutEngine", nil)
+}
+
+// GithubRepository says "GitHub Repository"
+// in the language the app shows.
+func GithubRepository() string { return In(i18n.Locale()).GithubRepository() }
+
+// GithubRepository says "GitHub Repository"
+// in the language of msgs.
+func (msgs Messages) GithubRepository() string {
+	return Catalog.Format(msgs.locale, "githubRepository", nil)
+}

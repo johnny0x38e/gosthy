@@ -85,6 +85,9 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsLogsPage, locales.Messages.Logs, true, false},
 	{settingsLogsPage, locales.Messages.AppLog, false, false},
 	{settingsLogsPage, locales.Messages.ServerLog, false, false},
+
+	{settingsAboutPage, locales.Messages.About, true, false},
+	{settingsAboutPage, locales.Messages.GithubRepository, false, false},
 }
 
 type settingsSearchResult struct {

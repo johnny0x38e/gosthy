@@ -1,0 +1,101 @@
+package app
+
+import (
+	"log"
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/johnny0x38e/gosthy/assets"
+	"github.com/johnny0x38e/gosthy/internal/locales"
+	"github.com/johnny0x38e/gosthy/internal/theme"
+)
+
+// repositoryURL is where Gosthy lives, and the address About opens.
+const repositoryURL = "https://github.com/johnny0x38e/gosthy"
+
+// aboutAppIcons decodes the icons the About page shows, once: the dark one
+// for a dark appearance, the light one otherwise.
+var aboutAppIcons = sync.OnceValues(func() (dark, light *ui.Bitmap) {
+	return decodeAppIcon("app-icon/dark.png"), decodeAppIcon("app-icon/light.png")
+})
+
+// decodeAppIcon returns the embedded icon, or nil when it does not decode:
+// a missing picture is better than an empty About page.
+func decodeAppIcon(name string) *ui.Bitmap {
+	data, err := assets.FS.ReadFile(name)
+	if err != nil {
+		log.Printf("reading the app icon %s: %v", name, err)
+		return nil
+	}
+	picture, err := ui.DecodeBitmap(data)
+	if err != nil {
+		log.Printf("decoding the app icon %s: %v", name, err)
+		return nil
+	}
+	return picture
+}
+
+// appVersion is the version About shows. A build that is not packaged has
+// none, and shows dev.
+func (a *App) appVersion() string {
+	if version := strings.TrimSpace(a.updates.version); version != "" {
+		return version
+	}
+	return "dev"
+}
+
+// versionLabel prefixes a release tag, as the version reads as one.
+func versionLabel(version string) string {
+	if version == "dev" || strings.HasPrefix(version, "v") {
+		return version
+	}
+	return "v" + version
+}
+
+func (a *App) aboutSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
+	settingsSection(c, k, m, "", "about", func() {
+		ui.Row(c).FillWidth().Padding(m.aboutPad, m.rowPad).Gap(m.aboutGap).
+			AlignItems(ui.Center).Children(func() {
+			dark, light := aboutAppIcons()
+			picture := dark
+			if !c.Theme().Dark {
+				picture = light
+			}
+			ui.Image(c, picture).Size(m.aboutIcon, m.aboutIcon)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "Gosthy").FontSize(m.aboutNameFont).FontWeight(600).TextColor(k.Text)
+					versionBadge(c, k, m, versionLabel(a.appVersion()))
+				})
+				ui.Text(c, messages.AboutEngine()).FontSize(m.rowFont).TextColor(k.TextMuted).MinWidth(0)
+			})
+		})
+	})
+	a.aboutRepository(c, k, m, messages)
+}
+
+func versionBadge(c *ui.Context, k *theme.Colors, m settingsMetrics, version string) {
+	ui.Row(c).Height(m.aboutBadgeH).Padding(0, 8).Radius(m.aboutBadgeH / 2).
+		Background(k.TabActive).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, version).FontSize(m.noteFont).FontWeight(500).TextColor(k.TextMuted)
+	})
+}
+
+// aboutRepository opens the repository from its row, as the log rows open
+// their files.
+func (a *App) aboutRepository(c *ui.Context, k *theme.Colors, m settingsMetrics, messages locales.Messages) {
+	services := c.Services()
+	settingsSection(c, k, m, "", "about-repository", func() {
+		ui.Row(c.Key("about-github")).FillWidth().Padding(9, m.rowPad).Gap(12).
+			AlignItems(ui.Center).Children(func() {
+			ui.Text(c, messages.GithubRepository()).FontSize(m.rowFont).FontWeight(500).
+				TextColor(k.Text).Grow(1).MinWidth(0)
+			iconButton(c, k, "brand:github", messages.GithubRepository(), 28, 15).
+				Tooltip(messages.GithubRepository()).
+				OnClick(func() { services.OpenURL(repositoryURL) })
+		})
+	})
+}

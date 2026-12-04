@@ -419,6 +419,7 @@ const (
 	settingsTerminalPage  = 2
 	settingsUpdatesPage   = 3
 	settingsLogsPage      = 4
+	settingsAboutPage     = 5
 )
 
 // settingsPages lists Settings in navigation order. A change of group adds
@@ -433,6 +434,7 @@ var settingsPages = [...]struct {
 	{locales.Messages.Terminal, "terminal", 1},
 	{locales.Messages.Updates, "rotate-ccw", 2},
 	{locales.Messages.Logs, "file-code", 2},
+	{locales.Messages.About, "circle-dot", 3},
 }
 
 // terminalScrollbackSizes are the scrollback lengths Settings offers, in
@@ -453,6 +455,8 @@ type settingsMetrics struct {
 
 	rowH, rowPad, rowGap, rowFont float32
 
+	aboutPad, aboutGap, aboutIcon, aboutNameFont, aboutBadgeH float32
+
 	controlH, controlFont, controlRadius float32
 	segmentH, segmentPad, segmentFont    float32
 	stepW, valueW                        float32
@@ -467,6 +471,7 @@ func settingsStyle() settingsMetrics {
 		titleSize: 17, contentTop: 22, contentX: 24, contentBottom: 24, contentGap: 20, topContentOffset: 8,
 		sectionGap: 8, groupRadius: cardR, sectionFont: 12.5,
 		rowH: 44, rowPad: 14, rowGap: 12, rowFont: 13,
+		aboutPad: 22, aboutGap: 16, aboutIcon: 80, aboutNameFont: 22, aboutBadgeH: 20,
 		controlH: 28, controlFont: 13, controlRadius: 7,
 		segmentH: 22, segmentPad: 9, segmentFont: 12,
 		stepW: 22, valueW: 64, previewPad: 14, noteFont: 12,
@@ -592,6 +597,8 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 						a.updateSettings(c, k, m)
 					case settingsLogsPage:
 						a.logsSettings(c, k, m)
+					case settingsAboutPage:
+						a.aboutSettings(c, k, m)
 					}
 				})
 		})

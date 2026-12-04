@@ -14,7 +14,7 @@
     "dmgTitle": "Gosthy"
   },
   "linux": {
-    "comment": "Native local terminal with persistent sessions, built with mygo and libghostty-vt.",
+    "comment": "A native terminal with persistent sessions, built with MyGo and libghostty-vt.",
     "webview": false,
     "command": ["gosthy"]
   }

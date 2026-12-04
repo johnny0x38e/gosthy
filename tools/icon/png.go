@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"image/draw"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
+	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/vector"
 )
 
@@ -23,6 +25,53 @@ func writePNG(root string) error {
 	}
 	defer f.Close()
 	return png.Encode(f, img)
+}
+
+// aboutIconSide is the side of the About page icons in pixels: the page draws
+// them at 80 DIP, and a 2x display needs 160, with room for future sizes.
+const aboutIconSide = 256
+
+// writeAppIconPNGs scales both PNG fallbacks into the assets the app embeds.
+func writeAppIconPNGs(root string) error {
+	dir := filepath.Join(root, "assets", "app-icon")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	sources := []struct{ source, name string }{
+		{"icon.png", "dark.png"},
+		{"icon-light.png", "light.png"},
+	}
+	for _, s := range sources {
+		if err := writeScaledPNG(
+			filepath.Join(root, "resources", s.source),
+			filepath.Join(dir, s.name),
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeScaledPNG(source, target string) error {
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return err
+	}
+	picture, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	b := picture.Bounds()
+	scale := float64(aboutIconSide) / float64(max(b.Dx(), b.Dy()))
+	w, h := int(math.Round(float64(b.Dx())*scale)), int(math.Round(float64(b.Dy())*scale))
+	scaled := image.NewRGBA(image.Rect(0, 0, w, h))
+	xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), picture, b, xdraw.Src, nil)
+	f, err := os.Create(target)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return png.Encode(f, scaled)
 }
 
 func renderDarkPNG() *image.RGBA {

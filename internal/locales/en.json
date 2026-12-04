@@ -263,5 +263,8 @@
   "rightClick": "Right click",
   "rightClickContextMenu": "Context menu",
   "rightClickPaste": "Paste",
-  "rightClickCopyPaste": "Copy or paste"
+  "rightClickCopyPaste": "Copy or paste",
+  "about": "About",
+  "aboutEngine": "A native MyGo interface on the libghostty-vt engine.",
+  "githubRepository": "GitHub Repository"
 }
