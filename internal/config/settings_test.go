@@ -256,8 +256,7 @@ func TestBackgroundImagePreferences(t *testing.T) {
 	Save()
 	loaded := loadSettings()
 	if loaded.BackgroundImage != "/tmp/wall.png" || loaded.BackgroundFit() != BackgroundImageCenter ||
-		loaded.BackgroundScope() != BackgroundImageWindow || loaded.BackgroundImageOpacity != 0.4 ||
-		loaded.ImageTransparency != 60 {
+		loaded.BackgroundScope() != BackgroundImageWindow || loaded.BackgroundImageOpacity != 0.4 {
 		t.Fatalf("saved picture: %+v", loaded)
 	}
 	for _, tc := range []struct {

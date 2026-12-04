@@ -117,8 +117,12 @@ func (a *App) view(c *ui.Context) {
 	a.updateToast(c, k)
 	a.shortcuts(c)
 	a.palette(c, k)
-	if a.saveDue && time.Since(a.lastSave) > time.Second {
-		a.save()
+	if a.saveDue {
+		if wait := time.Second - time.Since(a.lastSave); wait <= 0 {
+			a.save()
+		} else {
+			c.After(wait)
+		}
 	}
 	// The window's title, which the Window menu and Mission Control show,
 	// is the active tab's.
@@ -777,7 +781,7 @@ func (a *App) paneTerminal(
 			a.changed()
 		}
 		if tv.Focused() {
-			p.attention = false
+			p.clearAttention()
 		}
 	})
 	return content
@@ -1248,15 +1252,26 @@ func (a *App) statusOf(c *ui.Context, p *Pane) (status, int) {
 	return statusQuiet, 0
 }
 
+// attentionPulseFor bounds how long the amber attention dot pulses before
+// settling into a steady dot, so unattended panes do not animate forever.
+const attentionPulseFor = 6 * time.Second
+
+func (a *App) attentionPulseUntil(at time.Time) time.Time {
+	if !a.focusedWin || at.IsZero() {
+		return time.Time{}
+	}
+	return at.Add(attentionPulseFor)
+}
+
 // activityBadge shows what a pane is doing: three subtle pulsing dots while
 // busy, a muted progress ring for OSC 9;4 percentages, a gentle amber dot for
 // attention, or a small red dot on error.
 func (a *App) activityBadge(c *ui.Context, k *theme.Colors, p *Pane) {
 	st, pct := a.statusOf(c, p)
-	activityIndicator(c, k, st, pct)
+	activityIndicator(c, k, st, pct, a.attentionPulseUntil(p.attentionAt))
 }
 
-func activityIndicator(c *ui.Context, k *theme.Colors, st status, pct int) {
+func activityIndicator(c *ui.Context, k *theme.Colors, st status, pct int, pulseUntil time.Time) {
 	messages := locales.In(c.Locale())
 	switch st {
 	case statusRunning:
@@ -1264,7 +1279,7 @@ func activityIndicator(c *ui.Context, k *theme.Colors, st status, pct int) {
 	case statusProgress:
 		activityProgressRing(c, k.TextMuted, pct, fmt.Sprintf("%d%%", pct))
 	case statusAttention:
-		activityPulse(c, k.Attention, messages.NeedsAttention())
+		activityPulse(c, k.Attention, messages.NeedsAttention(), pulseUntil)
 	case statusError:
 		activityErrorDot(c, ui.Hex("#ef4444"), messages.ProgramError())
 	case statusIdle, statusQuiet:
@@ -1329,16 +1344,17 @@ func activityProgressRing(c *ui.Context, col ui.Color, pct int, tip string) {
 	})
 }
 
-func activityPulse(c *ui.Context, col ui.Color, tip string) {
+func activityPulse(c *ui.Context, col ui.Color, tip string, pulseUntil time.Time) {
 	const box = float32(12)
 	e := ui.Box(c).Size(box, box).Margin(0, 1, 0, 1).Shrink(0).Tooltip(tip)
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
 		rad := float32(3.0)
 		alpha := float32(0.85)
-		if !p.Preferences().ReduceMotion {
+		now := p.Now()
+		if !p.Preferences().ReduceMotion && !pulseUntil.IsZero() && now.Before(pulseUntil) {
 			p.AnimationFrameRate(20)
-			sec := float64(p.Now().UnixNano()) / 1e9
+			sec := float64(now.UnixNano()) / 1e9
 			wave := float32(0.5 - 0.5*math.Cos(2*math.Pi*math.Mod(sec/2.0, 1)))
 			alpha = 0.45 + 0.55*wave
 		}

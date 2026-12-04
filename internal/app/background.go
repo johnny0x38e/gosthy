@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"log"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -321,16 +320,6 @@ func (a *App) setBackgroundImageFit(fit string) {
 		return
 	}
 	config.Prefs.BackgroundImageFit = fit
-	a.savePreferences()
-}
-
-func (a *App) setBackgroundImageOpacity(opacity float64) {
-	opacity = math.Round(min(max(opacity, 0), 1)*100) / 100
-	config.Prefs.ImageTransparency = (1 - opacity) * 100
-	if config.Prefs.BackgroundImageOpacity == opacity {
-		return
-	}
-	config.Prefs.BackgroundImageOpacity = opacity
 	a.savePreferences()
 }
 

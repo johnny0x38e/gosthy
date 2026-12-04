@@ -158,3 +158,18 @@ func TestWatchOSCProgress(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkWatchProgramColors(b *testing.B) {
+	line := []byte("\x1b[38;2;120;180;255mINFO\x1b[0m \x1b[1;32mcompiled\x1b[0m internal/app/view.go in 12ms\r\n")
+	var chunk []byte
+	for range 512 {
+		chunk = append(chunk, line...)
+	}
+	p := &Pane{}
+	b.SetBytes(int64(len(chunk)))
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		p.watchProgramColors(chunk)
+	}
+}

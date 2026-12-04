@@ -231,7 +231,15 @@ func (a *App) tabStatus(c *ui.Context, t *Tab) (status, int) {
 
 func (a *App) tabActivityBadge(c *ui.Context, k *theme.Colors, t *Tab) {
 	st, pct := a.tabStatus(c, t)
-	activityIndicator(c, k, st, pct)
+	var latest time.Time
+	if st == statusAttention {
+		for _, p := range t.panes() {
+			if p.attention && p.attentionAt.After(latest) {
+				latest = p.attentionAt
+			}
+		}
+	}
+	activityIndicator(c, k, st, pct, a.attentionPulseUntil(latest))
 }
 
 func (a *App) moveTab(t *Tab, to int) {

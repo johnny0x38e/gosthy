@@ -24,8 +24,8 @@ const (
 	maxBlurWorkSide = 2048
 	// blurSourceSide bounds the picture the blur job decodes for itself.
 	blurSourceSide = 2048
-	// keptBlurs is how many blurred pictures stay cached: one per pane
-	// size in use, and the last size while the window resizes.
+	// keptBlurs is the minimum number of blurred pictures kept cached:
+	// enough for single-pane layouts plus recent resize sizes.
 	keptBlurs = 3
 )
 
@@ -110,8 +110,12 @@ func (a *App) blurredBackground(frame ui.Rect) *ui.Bitmap {
 	}
 	b := &a.blur
 	var near *ui.Bitmap
-	for _, d := range b.done {
+	for i, d := range b.done {
 		if d.key == key {
+			if i < len(b.done)-1 {
+				copy(b.done[i:], b.done[i+1:])
+				b.done[len(b.done)-1] = d
+			}
 			return d.bm
 		}
 		if d.key.path == key.path && d.key.fit == key.fit && d.key.blur == key.blur {
@@ -120,6 +124,16 @@ func (a *App) blurredBackground(frame ui.Rect) *ui.Bitmap {
 	}
 	a.requestBlur(key)
 	return near
+}
+
+// blurCacheLimit scales with the active tab's pane count so splits with four
+// or more distinct sizes do not evict one another and re-render in a loop.
+func (a *App) blurCacheLimit() int {
+	n := 0
+	if t := a.tab(); t != nil {
+		n = len(t.panes())
+	}
+	return max(keptBlurs, n+2)
 }
 
 func (a *App) requestBlur(key blurKey) {
@@ -144,8 +158,8 @@ func (a *App) requestBlur(key blurKey) {
 				log.Printf("background blur %s: %v", key.path, err)
 			} else {
 				b.done = append(b.done, blurredPicture{key: key, bm: bm})
-				if len(b.done) > keptBlurs {
-					b.done = b.done[len(b.done)-keptBlurs:]
+				if limit := a.blurCacheLimit(); len(b.done) > limit {
+					b.done = b.done[len(b.done)-limit:]
 				}
 				a.redraw()
 			}

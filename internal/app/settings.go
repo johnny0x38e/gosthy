@@ -805,10 +805,8 @@ func (a *App) backgroundImageSettings(c *ui.Context, k *theme.Colors, m settings
 		settingsRow(c, k, m, "background-image-opacity", messages.BackgroundImageOpacity(), false, func() {
 			settingsPercentSlider(
 				c, k, m, "background-image-opacity", messages.BackgroundImageOpacity(),
-				&config.Prefs.ImageTransparency, 0, 100, 1, config.Prefs.ImageTransparency,
-				func() {
-					a.setBackgroundImageOpacity(1 - config.Prefs.ImageTransparency/100)
-				},
+				&config.Prefs.BackgroundImageOpacity, 0, 1, 0.01,
+				config.Prefs.BackgroundImageOpacity*100, a.savePreferences,
 			)
 		})
 		if strings.TrimSpace(config.Prefs.BackgroundImage) != "" {

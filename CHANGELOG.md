@@ -10,6 +10,24 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.13] - 2026-12-04
+
+### English
+
+- Change the background image slider from Transparency to Opacity (100% fully visible, 0% hidden) so it matches Unfocused pane opacity and `backgroundImageOpacity`.
+- Scale the background blur cache with the active tab's pane count and keep hits in LRU order, fixing an infinite re-render loop when four or more panes have different sizes.
+- Skip redundant window updates in the 500 ms session poll when no session metadata changed, and schedule deferred layout saves with an independent one-shot timer.
+- Rewrite the terminal OSC/CSI color scanner to scan bytes in place with zero heap allocations.
+- Stop the amber attention dot's pulse animation after 6 seconds (settling into a steady dot) and pause it while the window is unfocused.
+
+### 简体中文
+
+- 将背景图片的「透明度」滑杆改为「不透明度」（100% 完全可见、0% 不可见），与「失焦窗格不透明度」和 `backgroundImageOpacity` 保持一致。
+- 背景模糊缓存上限改为随当前标签页窗格数动态扩展并按 LRU 保留，修复 4 个及以上不同尺寸窗格相互挤掉缓存导致无限重渲染的问题。
+- 500 ms 会话轮询先比对状态，无变化时不再触发整窗重绘；延迟布局保存改由独立单发定时器调度。
+- 重写终端转义序列颜色扫描器，改为零堆分配的原地字节解析。
+- 琥珀色活动提醒点的呼吸动画在 6 秒后停为常亮静态点，窗口失焦时暂停动画。
+
 ## [v0.1.12] - 2026-12-04
 
 ### English

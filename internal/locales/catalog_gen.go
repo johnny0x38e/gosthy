@@ -822,21 +822,21 @@ func (msgs Messages) BackgroundImageCenter() string {
 	return Catalog.Format(msgs.locale, "backgroundImageCenter", nil)
 }
 
-// BackgroundImageOpacity says "Transparency"
+// BackgroundImageOpacity says "Opacity"
 // in the language the app shows.
 func BackgroundImageOpacity() string { return In(i18n.Locale()).BackgroundImageOpacity() }
 
-// BackgroundImageOpacity says "Transparency"
+// BackgroundImageOpacity says "Opacity"
 // in the language of msgs.
 func (msgs Messages) BackgroundImageOpacity() string {
 	return Catalog.Format(msgs.locale, "backgroundImageOpacity", nil)
 }
 
-// BackgroundImageOpacityName says "transparency"
+// BackgroundImageOpacityName says "opacity"
 // in the language the app shows.
 func BackgroundImageOpacityName() string { return In(i18n.Locale()).BackgroundImageOpacityName() }
 
-// BackgroundImageOpacityName says "transparency"
+// BackgroundImageOpacityName says "opacity"
 // in the language of msgs.
 func (msgs Messages) BackgroundImageOpacityName() string {
 	return Catalog.Format(msgs.locale, "backgroundImageOpacityName", nil)
@@ -872,11 +872,11 @@ func (msgs Messages) BackgroundImagePanes() string {
 	return Catalog.Format(msgs.locale, "backgroundImagePanes", nil)
 }
 
-// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; raise its transparency when the text becomes hard to…"
+// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; lower its opacity when the text becomes hard to read."
 // in the language the app shows.
 func BackgroundImageDetail() string { return In(i18n.Locale()).BackgroundImageDetail() }
 
-// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; raise its transparency when the text becomes hard to…"
+// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; lower its opacity when the text becomes hard to read."
 // in the language of msgs.
 func (msgs Messages) BackgroundImageDetail() string {
 	return Catalog.Format(msgs.locale, "backgroundImageDetail", nil)

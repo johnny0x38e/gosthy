@@ -59,9 +59,6 @@ type Settings struct {
 	// BackgroundImageOpacity is how solid the picture shows, from 0 to 1.
 	// Settings written before the preference show it whole.
 	BackgroundImageOpacity float64 `json:"backgroundImageOpacity"`
-	// ImageTransparency is the Transparency slider, 0–100. JSON keeps
-	// BackgroundImageOpacity, as Ghostty's background-opacity.
-	ImageTransparency float64 `json:"-"`
 	// BackgroundImageScope is where the picture shows: "window" for the
 	// whole window, or "panes" for the terminal panes alone. Empty follows
 	// the panes.
@@ -215,7 +212,6 @@ func loadSettings() Settings {
 	settings.BackgroundImageFit = NormalizeBackgroundFit(settings.BackgroundImageFit)
 	settings.BackgroundImageScope = NormalizeBackgroundScope(settings.BackgroundImageScope)
 	settings.BackgroundImageOpacity = min(max(settings.BackgroundImageOpacity, 0), 1)
-	settings.ImageTransparency = (1 - settings.BackgroundImageOpacity) * 100
 	if settings.TermPalette != "Follow appearance" {
 		if settings.TermPaletteLight == "" {
 			settings.TermPaletteLight = settings.TermPalette

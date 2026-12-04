@@ -328,6 +328,80 @@ func TestPaneDrawsCachedBlur(t *testing.T) {
 	}
 }
 
+func TestBlurCacheScalesWithPanes(t *testing.T) {
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Settings{
+		BackgroundImageFit:   config.BackgroundImageStretch,
+		BackgroundImageScope: config.BackgroundImagePanes,
+		BackgroundBlur:       100,
+	}
+
+	// Build a tab with 5 panes so the cache must exceed keptBlurs (3).
+	root := &Node{Pane: &Pane{SID: "p0"}}
+	for i := 1; i < 5; i++ {
+		root = &Node{
+			Vertical: true,
+			Ratio:    0.5,
+			A:        root,
+			B:        &Node{Pane: &Pane{SID: "extra"}},
+		}
+	}
+	a := &App{tabs: []*Tab{{Root: root}}}
+	loadBackgroundPicture(t, a, writeBackgroundImage(t))
+	if limit := a.blurCacheLimit(); limit < 5 {
+		t.Fatalf("blurCacheLimit() = %d, want >= 5", limit)
+	}
+
+	frames := []ui.Rect{
+		{W: 200, H: 200},
+		{W: 300, H: 200},
+		{W: 400, H: 200},
+		{W: 500, H: 200},
+		{W: 600, H: 200},
+	}
+	iw, ih := ui.ImageSize(a.bgImage)
+	blur := backdropBlurRadius(config.Prefs.BackgroundBlur)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		a.runPosted()
+		allHit := true
+		for _, f := range frames {
+			key, ok := blurKeyFor(a.bgPath, config.Prefs.BackgroundFit(), f, iw, ih, blur)
+			if !ok {
+				t.Fatalf("blurKeyFor(%v) returned ok=false", f)
+			}
+			hit := false
+			for _, d := range a.blur.done {
+				if d.key == key {
+					hit = true
+					break
+				}
+			}
+			if !hit {
+				allHit = false
+				a.blurredBackground(f)
+			}
+		}
+		if allHit {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("blur cache thrashed: have %d entries, want all 5", len(a.blur.done))
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	// Another pass over all 5 frames must hit cache without starting a new job.
+	for _, f := range frames {
+		if bm := a.blurredBackground(f); bm == nil {
+			t.Fatalf("frame %v missed cache after settling", f)
+		}
+	}
+	if a.blur.running || a.blur.queued {
+		t.Fatalf("blur job restarted after settling: running=%v queued=%v", a.blur.running, a.blur.queued)
+	}
+}
+
 func TestBackgroundImageSettings(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	previous := config.Prefs
@@ -336,7 +410,7 @@ func TestBackgroundImageSettings(t *testing.T) {
 	a := &App{}
 	view := ui.NewTester(a.settingsView, 720, 1000)
 	for _, text := range []string{
-		"Background Image", "None", "Choose…", "Image fit", "Transparency", "Applies to",
+		"Background Image", "None", "Choose…", "Image fit", "Opacity", "Applies to",
 		"Cover", "Contain", "Stretch", "Center", "Whole window", "Terminal panes",
 	} {
 		if !view.HasText(text) {
@@ -351,17 +425,22 @@ func TestBackgroundImageSettings(t *testing.T) {
 	}
 	click("Center")
 	click("Whole window")
-	transparency, ok := view.AccessByRole(ui.RoleSlider, "Transparency")
+	opacity, ok := view.AccessByRole(ui.RoleSlider, "Opacity")
 	if !ok {
-		t.Fatal("background image has no transparency slider")
+		t.Fatal("background image has no opacity slider")
 	}
-	view.ClickAt(transparency.Bounds.X+transparency.Bounds.W/2, midY(transparency.Bounds))
-	view.Key(0, ui.KeyEnd)
+	view.ClickAt(opacity.Bounds.X+opacity.Bounds.W/2, midY(opacity.Bounds))
+	view.Key(0, ui.KeyHome)
 	view.Frame()
 	if config.Prefs.BackgroundFit() != config.BackgroundImageCenter ||
 		config.Prefs.BackgroundScope() != config.BackgroundImageWindow ||
 		config.Prefs.BackgroundImageOpacity != 0 {
 		t.Fatalf("background image preferences: %+v", config.Prefs)
+	}
+	view.Key(0, ui.KeyEnd)
+	view.Frame()
+	if config.Prefs.BackgroundImageOpacity != 1 {
+		t.Fatalf("background image opacity after End = %v", config.Prefs.BackgroundImageOpacity)
 	}
 	if view.HasText("Background blur") {
 		t.Fatal("background blur is visible without a picture")
@@ -395,7 +474,7 @@ func TestBackgroundImageSettings(t *testing.T) {
 	}
 	view.SetLocale("zh-Hans")
 	for _, text := range []string{
-		"背景图片", "无", "选择…", "填充方式", "透明度", "适用范围",
+		"背景图片", "无", "选择…", "填充方式", "不透明度", "适用范围",
 		"铺满", "适应", "拉伸", "居中", "整个窗口", "仅终端窗格",
 	} {
 		if !view.HasText(text) {

@@ -71,8 +71,10 @@ type Pane struct {
 	// which shows its scroll bar for a moment in scrollbar scroll mode.
 	scrollAt time.Time
 	// attention marks a pane that rang the bell or whose program finished
-	// while it was out of sight; seen clears it.
-	attention bool
+	// while it was out of sight; seen clears it. attentionAt bounds how
+	// long its dot pulses before settling into a steady indicator.
+	attention   bool
+	attentionAt time.Time
 	// bounds is where the pane's card was in the last frame.
 	bounds ui.Rect
 	// chromePad is the extra top grid inset baked into the terminal, in
@@ -235,7 +237,7 @@ func (t *Tab) setFocus(p *Pane) {
 		return
 	}
 	t.Focus = p
-	p.attention = false
+	p.clearAttention()
 	t.recent = slices.DeleteFunc(t.recent, func(q *Pane) bool { return q == p })
 	t.recent = append(t.recent, p)
 }
@@ -446,8 +448,18 @@ func (nopConn) Close() error                { return nil }
 
 func (a *App) ring(p *Pane) {
 	if t := a.tab(); t == nil || t.Focus != p || p.Tab != t || !a.focusedWin {
-		p.attention = true
+		p.markAttention()
 	}
+}
+
+func (p *Pane) markAttention() {
+	p.attention = true
+	p.attentionAt = time.Now()
+}
+
+func (p *Pane) clearAttention() {
+	p.attention = false
+	p.attentionAt = time.Time{}
 }
 
 // newTab opens a tab with a shell in dir, after the active tab.
@@ -613,7 +625,7 @@ func (a *App) selectTab(i int) {
 	a.active = i
 	t := a.tabs[i]
 	if t.Focus != nil {
-		t.Focus.attention = false
+		t.Focus.clearAttention()
 	}
 	a.focusReq = t.Focus
 	a.changed()
@@ -1003,6 +1015,7 @@ func sortedInfos(m map[string]session.SessionInfo) []session.SessionInfo {
 func (a *App) poll(win *mygo.Window, client *session.Client) {
 	tick := time.NewTicker(500 * time.Millisecond)
 	defer tick.Stop()
+	var prev map[string]session.SessionInfo
 	for {
 		select {
 		case <-client.Closed():
@@ -1022,12 +1035,43 @@ func (a *App) poll(win *mygo.Window, client *session.Client) {
 		for _, in := range infos {
 			byID[in.ID] = in
 		}
+		if prev != nil && sessionInfosEqual(prev, byID) {
+			continue
+		}
+		prev = byID
 		win.Update(func() {
 			if a.win == win {
 				a.apply(byID)
 			}
 		})
 	}
+}
+
+// sessionInfosEqual reports whether two poll snapshots carry the same
+// session metadata that apply and the UI read. Ignoring Output and
+// LastOutput avoids waking the window when a session is idle or printing
+// without changing its program, directory, or title.
+func sessionInfosEqual(a, b map[string]session.SessionInfo) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for id, va := range a {
+		vb, ok := b[id]
+		if !ok {
+			return false
+		}
+		if va.Shell != vb.Shell ||
+			va.Program != vb.Program ||
+			va.Idle != vb.Idle ||
+			va.Dir != vb.Dir ||
+			va.Title != vb.Title ||
+			va.Exited != vb.Exited ||
+			!va.LastInput.Equal(vb.LastInput) ||
+			!slices.Equal(va.Args, vb.Args) {
+			return false
+		}
+	}
+	return true
 }
 
 // apply takes what the server said of the sessions.
@@ -1048,7 +1092,7 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 			if !was.Idle && was.Program != "" && in.Idle && was.Program != in.Program {
 				seen := ti == a.active && t.Focus == p && a.focusedWin
 				if !seen {
-					p.attention = true
+					p.markAttention()
 				}
 				if !a.focusedWin && time.Since(was.LastInput) > 8*time.Second {
 					prog := programs.Of(was.Program)

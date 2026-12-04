@@ -643,3 +643,66 @@ func TestCommandClickLink(t *testing.T) {
 	}
 	tt.HoldModifiers(0)
 }
+
+func TestSessionInfosEqual(t *testing.T) {
+	now := time.Now()
+	base := map[string]session.SessionInfo{
+		"s1": {
+			ID:         "s1",
+			Shell:      "zsh",
+			Program:    "go",
+			Args:       []string{"test"},
+			Dir:        "/tmp",
+			Title:      "go test",
+			LastInput:  now,
+			LastOutput: now,
+			Output:     100,
+		},
+	}
+	// Output/LastOutput changes alone must not trigger a poll redraw.
+	same := map[string]session.SessionInfo{
+		"s1": {
+			ID:         "s1",
+			Shell:      "zsh",
+			Program:    "go",
+			Args:       []string{"test"},
+			Dir:        "/tmp",
+			Title:      "go test",
+			LastInput:  now,
+			LastOutput: now.Add(time.Second),
+			Output:     999,
+		},
+	}
+	if !sessionInfosEqual(base, same) {
+		t.Fatal("Output/LastOutput changes should compare equal")
+	}
+	changed := map[string]session.SessionInfo{
+		"s1": {
+			ID:        "s1",
+			Shell:     "zsh",
+			Program:   "zsh",
+			Idle:      true,
+			Dir:       "/tmp",
+			Title:     "go test",
+			LastInput: now,
+		},
+	}
+	if sessionInfosEqual(base, changed) {
+		t.Fatal("Idle/Program change should not compare equal")
+	}
+}
+
+func TestAttentionPulseBounds(t *testing.T) {
+	a := &App{focusedWin: true}
+	if !a.attentionPulseUntil(time.Time{}).IsZero() {
+		t.Fatal("zero attentionAt should not pulse")
+	}
+	at := time.Now()
+	if got := a.attentionPulseUntil(at); !got.Equal(at.Add(attentionPulseFor)) {
+		t.Fatalf("attentionPulseUntil = %v, want %v", got, at.Add(attentionPulseFor))
+	}
+	a.focusedWin = false
+	if !a.attentionPulseUntil(at).IsZero() {
+		t.Fatal("unfocused window should pause attention pulse")
+	}
+}
