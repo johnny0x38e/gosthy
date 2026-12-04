@@ -10,6 +10,16 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.12] - 2026-12-04
+
+### English
+
+- Wait for the old macOS process to exit before reopening the updated app bundle without `-n`, so installing an update reuses an existing pinned Dock icon instead of creating a temporary second icon.
+
+### 简体中文
+
+- macOS 安装更新后改为等待旧进程完全退出再打开新应用包（不再使用 `open -n`），复用已固定在 Dock 栏上的图标，不再多出一个临时图标。
+
 ## [v0.1.11] - 2026-12-04
 
 ### English

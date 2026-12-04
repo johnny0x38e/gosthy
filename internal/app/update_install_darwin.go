@@ -8,7 +8,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 )
 
 // appBundle returns the nearest .app ancestor of exe. A macOS bundle lays out
@@ -26,7 +28,7 @@ func appBundle(exe string) (string, bool) {
 
 // installUpdatePackage mounts the downloaded disk image, stages the new app
 // bundle, calls beforeReplace to stop the session server, replaces the running
-// bundle, and opens the new one. The caller quits this process after it returns.
+// bundle, and schedules the new bundle to open once this process exits.
 func installUpdatePackage(download string, beforeReplace func()) error {
 	if !strings.HasSuffix(strings.ToLower(download), ".dmg") {
 		return fmt.Errorf("unexpected update package %q", filepath.Base(download))
@@ -90,8 +92,34 @@ func installUpdatePackage(download string, beforeReplace func()) error {
 	if err := os.RemoveAll(backup); err != nil {
 		log.Printf("removing the old app bundle: %v", err)
 	}
-	if out, err := exec.Command("/usr/bin/open", "-n", bundle).CombinedOutput(); err != nil {
-		return fmt.Errorf("opening the updated app: %w: %s", err, strings.TrimSpace(string(out)))
+	cmd := relaunchCommand(os.Getpid(), "/usr/bin/open", bundle)
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("opening the updated app: %w", err)
+	}
+	if err := cmd.Process.Release(); err != nil {
+		log.Printf("releasing the relaunch helper: %v", err)
 	}
 	return nil
+}
+
+// relaunchCommand returns a detached shell command that waits for pid to exit
+// before opening bundle. Opening without -n after exit lets macOS reuse an
+// existing pinned Dock icon instead of creating a temporary second icon.
+func relaunchCommand(pid int, opener, bundle string) *exec.Cmd {
+	const script = `pid=$1
+opener=$2
+bundle=$3
+i=0
+while kill -0 "$pid" 2>/dev/null; do
+	i=$((i + 1))
+	if [ "$i" -ge 300 ]; then
+		exit 0
+	fi
+	sleep 0.1
+done
+sleep 0.2
+exec "$opener" "$bundle"`
+	cmd := exec.Command("/bin/sh", "-c", script, "_", strconv.Itoa(pid), opener, bundle)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return cmd
 }
