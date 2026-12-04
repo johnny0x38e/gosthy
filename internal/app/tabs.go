@@ -91,7 +91,7 @@ func tabSelection(c *ui.Context, e ui.Element, k *theme.Colors, radius float32) 
 	tint := k.TabActive.Over(k.Bg)
 	// Native glass forces synchronous presents; restore it when MyGo fixes input latency.
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
-		paintGlassTone(p, r, tint.Alpha(opacity), radius, strength)
+		paintGlassTone(p, r, tint.Alpha(opacity), radius)
 		p.FillGradient(r, ui.LinearGradient{
 			Angle: 172,
 			From:  ui.RGBA(255, 255, 255, 0.15*strength),
@@ -142,7 +142,7 @@ func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float
 	e.Children(func() {
 		a.tiles(c, k, t)
 		if a.renaming == t && !a.sidebarVisible() {
-			a.renameField(c, t, name)
+			a.renameField(c, k, t, name)
 			return
 		}
 		nameColor, detailColor := k.Text, k.TextFaint
@@ -176,8 +176,14 @@ func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float
 // renameField edits the name of a tab in place: Enter or moving the focus
 // away keeps it, Escape goes back, and an empty name follows the panes
 // again.
-func (a *App) renameField(c *ui.Context, t *Tab, name string) {
-	in := ui.TextInput(c, &a.renameText).Placeholder(name).Grow(1).MinWidth(0).Height(22).FontSize(13).AutoFocus()
+func (a *App) renameField(c *ui.Context, k *theme.Colors, t *Tab, name string) {
+	messages := locales.In(c.Locale())
+	label := messages.RenameTabEllipsis()
+	if a.sidebarVisible() {
+		label = messages.RenameSession()
+	}
+	in := appTextInput(c, k, &a.renameText, 22, 7, 13).
+		Placeholder(name).Grow(1).MinWidth(0).Label(label).AutoFocus()
 	done := func(keep bool) {
 		if keep {
 			t.Name = strings.TrimSpace(a.renameText)

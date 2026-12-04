@@ -265,7 +265,7 @@ func TestStartDir(t *testing.T) {
 	}
 }
 
-func TestPaneMaterialIndependent(t *testing.T) {
+func TestPaneMaterialNeedsWindowGlass(t *testing.T) {
 	a, main := newTestApp(t)
 	config.Prefs = config.Settings{GlassIntensity: config.DefaultGlassIntensity}
 	main.SetDark(true)
@@ -286,24 +286,17 @@ func TestPaneMaterialIndependent(t *testing.T) {
 	}
 	main.Frame()
 	main.Advance(200 * time.Millisecond)
-	pane := a.tab().Focus.bounds
-	x, y := int(pane.X+pane.W/2), int(midY(pane))
-	classic := main.Image().RGBAAt(x, y)
-	clickChoice("Pane material", "Glass")
-	if config.Prefs.Glass() || !config.Prefs.PaneGlass() || !settings.HasText("Glass intensity") {
-		t.Fatalf("pane glass did not enable independently: %+v", config.Prefs)
+	if settings.HasText("Pane material") || settings.HasText("Glass transparency") {
+		t.Fatal("a Classic window should not offer pane material or glass transparency")
 	}
-	main.Frame()
-	main.Advance(200 * time.Millisecond)
-	if glass := main.Image().RGBAAt(x, y); glass == classic {
-		t.Errorf("pane still uses the Classic color %v", glass)
-	}
-	main.SetPreferences(ui.Preferences{ReduceTransparency: true})
-	main.Advance(200 * time.Millisecond)
-	if reduced := main.Image().RGBAAt(x, y); reduced != classic {
-		t.Errorf("Reduce Transparency pane color=%v, want %v", reduced, classic)
+	a.setPaneMaterial(config.MaterialGlass)
+	if config.Prefs.PaneGlass() || config.Prefs.PaneMaterial != "" {
+		t.Fatalf("Classic window accepted glass panes: %+v", config.Prefs)
 	}
 	clickChoice("Window material", "Glass")
+	if !config.Prefs.Glass() || !config.Prefs.PaneGlass() || !settings.HasText("Pane material") {
+		t.Fatalf("glass window should glass the panes: %+v", config.Prefs)
+	}
 	clickChoice("Pane material", "Classic")
 	if !config.Prefs.Glass() || config.Prefs.PaneGlass() {
 		t.Fatalf("setting Classic panes also changed the window: %+v", config.Prefs)
@@ -323,6 +316,10 @@ func TestPaneMaterialIndependent(t *testing.T) {
 	if !config.Prefs.PaneGlass() || config.Prefs.PaneMaterial != "" {
 		t.Errorf("panes did not switch back to the window material: %+v", config.Prefs)
 	}
+	clickChoice("Window material", "Classic")
+	if config.Prefs.Glass() || config.Prefs.PaneGlass() || settings.HasText("Pane material") {
+		t.Fatalf("Classic window kept glass panes: %+v", config.Prefs)
+	}
 }
 
 func TestSettingsUpdatesSharedPreferences(t *testing.T) {
@@ -340,7 +337,7 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	theme.TermFont.Weight = config.DefaultTermFontWeight
 	a := &App{}
 	a.menuBar = a.menu()
-	settings := ui.NewTester(a.settingsView, 720, 1000)
+	settings := ui.NewTester(a.settingsView, 720, 1200)
 	click := func(label string) {
 		t.Helper()
 		if err := settings.Click(label); err != nil {
@@ -362,30 +359,38 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 			t.Fatal("font smoothing did not turn on")
 		}
 	}
-	if settings.HasText("Glass intensity") {
-		t.Fatal("glass intensity is visible with Classic selected")
+	if settings.HasText("Glass transparency") {
+		t.Fatal("glass transparency is visible with Classic selected")
 	}
 	click("Compact")
 	click("Down")
 	click("Equalize on split")
-	click("Increase unfocused pane opacity")
-	if config.Prefs.UnfocusedPaneOpacity != 0.3 {
-		t.Fatalf("unfocused pane opacity = %v, want 0.3", config.Prefs.UnfocusedPaneOpacity)
+	unfocused, ok := settings.AccessByRole(ui.RoleSlider, "Unfocused pane opacity")
+	if !ok {
+		t.Fatal("unfocused pane opacity has no slider")
+	}
+	settings.ClickAt(unfocused.Bounds.X+unfocused.Bounds.W/2, midY(unfocused.Bounds))
+	settings.Key(0, ui.KeyEnd)
+	if config.Prefs.UnfocusedPaneOpacity != 1 {
+		t.Fatalf("unfocused pane opacity after End = %v", config.Prefs.UnfocusedPaneOpacity)
 	}
 	click("Glass")
-	slider, ok := settings.AccessByRole(ui.RoleSlider, "Liquid Glass intensity")
+	if settings.HasText("Background blur") {
+		t.Fatal("background blur is offered without a picture")
+	}
+	slider, ok := settings.AccessByRole(ui.RoleSlider, "Glass transparency")
 	if !ok {
-		t.Fatal("Glass has no intensity slider")
+		t.Fatal("Glass has no transparency slider")
 	}
 	track := slider.Bounds
 	settings.ClickAt(track.X+track.W/2, track.Y+track.H/2)
 	settings.Key(0, ui.KeyEnd)
 	if config.Prefs.GlassIntensity != 100 {
-		t.Fatalf("glass intensity after End = %v", config.Prefs.GlassIntensity)
+		t.Fatalf("glass transparency after End = %v", config.Prefs.GlassIntensity)
 	}
 	settings.Key(0, ui.KeyHome)
 	if config.Prefs.GlassIntensity != 0 || !settings.HasText("0%") {
-		t.Fatalf("glass intensity after Home = %v, labels: %v", config.Prefs.GlassIntensity, settings.Texts())
+		t.Fatalf("glass transparency after Home = %v, labels: %v", config.Prefs.GlassIntensity, settings.Texts())
 	}
 	if config.Prefs.TabBar() != config.TabBarTop || config.Prefs.Density() != config.PaneCompact {
 		t.Fatalf("interface settings: %+v", config.Prefs)

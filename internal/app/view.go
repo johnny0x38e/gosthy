@@ -34,11 +34,12 @@ const (
 	compactSplitRight = 5
 
 	// tightScrollbarThumbW and tightScrollbarTrackW are the terminal and
-	// session-list scrollbars, in DIPs: a 5 DIP thumb in a 5.4 DIP track,
-	// 0.2 DIP from the view's right edge. mygo defaults to a 6 DIP thumb
-	// in a 12 DIP track (3 DIP inset).
+	// session-list scrollbars, in DIPs: a 5 DIP thumb in a 9 DIP track,
+	// 2 DIP from the view's edge. 0.2 DIP snapped to 0 device pixels at 1x
+	// and 2x. mygo defaults to a 6 DIP thumb in a 12 DIP track (3 DIP inset).
 	tightScrollbarThumbW  float32 = 5
-	tightScrollbarTrackW  float32 = 5.4
+	tightScrollbarInset   float32 = 2
+	tightScrollbarTrackW          = tightScrollbarThumbW + 2*tightScrollbarInset
 	terminalExtraRightPad         = 2
 	terminalPadY                  = 4
 	// paneContentGap is the space between a pane header's buttons and the
@@ -97,8 +98,10 @@ func (a *App) view(c *ui.Context) {
 	a.runPosted()
 	k := a.windowColors(c)
 	a.focusedWin = a.win == nil || a.win.IsFocused()
+	a.paneHoles = a.paneHoles[:0]
 	// Pane-only glass needs a translucent root; the classic chrome paints over it.
-	styleWindowBackground(c, a.win, k.Bg, config.Prefs.Glass() || paneOnlyGlass(c), a.windowBackgroundPicture())
+	styleWindowBackground(c, a.win, k.Bg, config.Prefs.Glass() || paneOnlyGlass(c), a.windowBackgroundPicture(),
+		&a.paneHoles)
 	ui.Column(c).Fill().Children(func() {
 		a.layout(c, k)
 	})
@@ -186,6 +189,20 @@ func paneContentGap() float32 {
 		return paneContentGapCompact
 	}
 	return paneContentGapComfortable
+}
+
+// overlayChromePad is how far the grid sits below the pane top, in DIPs.
+// The overlay header occupies this band; a full-screen program's colors
+// paint into it, and the first cells start below the buttons. Padding.Y
+// is the same on top and bottom, so paneTerminal clips the extra at the
+// bottom. Comfortable uses the taller side-tab header so a top pane's
+// first line never sits under the buttons.
+func overlayChromePad() float32 {
+	h := float32(compactChromeH)
+	if !compactPanes() {
+		h = float32(titleH) - 2*gap
+	}
+	return (h+float32(chromeBtn))/2 + paneContentGap()
 }
 
 func paneInset() float32 {
@@ -554,7 +571,7 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead,
 }
 
 // tightScrollbarStyle is the app's scroll bar shape: a 5 DIP thumb in a
-// 5.4 DIP track, 0.2 DIP from the view's right edge.
+// 9 DIP track, 2 DIP from the view's edge.
 func tightScrollbarStyle() ui.ScrollbarStyle {
 	return ui.ScrollbarStyle{ThumbWidth: tightScrollbarThumbW, TrackWidth: tightScrollbarTrackW}
 }
@@ -624,7 +641,8 @@ func hideScrollbar(t *ui.Theme) {
 	t.ScrollbarStyle = s
 }
 
-// paneCard draws a pane: a card with a header over its terminal.
+// paneCard draws a pane: a card with a header over its terminal. The
+// header overlays the view so TUI colors fill the chrome band.
 func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, lead, rightmost bool) ui.Element {
 	focused := t.Focus == p
 	compact := compactPanes()
@@ -635,8 +653,7 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 	radius := paneRadius()
 	card := ui.Column(c.Key(p.ID)).Radius(radius).Clip().MinWidth(0).MinHeight(0)
 	strength := glassStrength(c, config.Prefs.PaneGlass())
-	oppositeAppearance := palette.Dark() != c.Theme().Dark
-	background := a.paneBackground()
+	background := a.paneBackground(p.bounds)
 	// A pane without the focus shows under a veil of its own background,
 	// over its header and edges as well as its terminal.
 	veil := ui.Color{}
@@ -645,76 +662,123 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 		veil = ui.RGBA(bg.R, bg.G, bg.B, alpha)
 	}
 	if compact {
-		styleFlatPaneCard(card, palette.Theme.Background, strength, oppositeAppearance, background, veil)
+		styleFlatPaneCard(card, palette.Theme.Background, strength, background, veil)
 	} else {
-		stylePaneCard(
-			card,
-			k,
-			palette.Theme.Background,
-			radius,
-			strength,
-			focused,
-			oppositeAppearance,
-			background,
-			veil,
-		)
+		stylePaneCard(card, k, palette.Theme.Background, radius, strength, focused, background, veil)
 	}
 	hovered := card.Hovered()
+	// The header sits on the terminal: the view fills the card, the grid
+	// starts below the buttons, and PaddingExtend fills the chrome band.
+	overlay := p.chromePad > 0
+	headerK := k
+	if overlay {
+		headerK = a.overlayHeaderColors(c, p)
+	}
 	card.Children(func() {
-		a.paneHeader(c, k, t, p, focused, hovered, atTop, lead, rightmost)
-		body := ui.Box(c).Grow(1).MinHeight(0)
-		if !compact {
-			body.Padding(0, 5, 6, 5)
+		if !overlay {
+			a.paneHeader(c, headerK, t, p, focused, hovered, atTop, lead, rightmost)
 		}
+		body := ui.Box(c).Grow(1).MinHeight(0)
 		body.Children(func() {
-			if p.term == nil {
-				return
+			lift := float32(0)
+			if !overlay {
+				header := paneChromeH(atTop)
+				if windowsTitleHeight(c) > 0 {
+					header = headerH
+				}
+				// Pull the grid into the header so the first line sits just
+				// below the buttons.
+				lift = max((header-float32(chromeBtn))/2+terminalPadY-paneContentGap(), 0)
 			}
-			rightMargin := float32(0)
-			if !compact {
-				// Extend the terminal and its scrollbar into 3 DIP of the body's right padding.
-				rightMargin = -3
-			}
-			header := paneChromeH(atTop)
-			if windowsTitleHeight(c) > 0 {
-				header = headerH
-			}
-			lift := max((header-float32(chromeBtn))/2+terminalPadY-paneContentGap(), 0)
-			// MyGo pads both sides of the grid. Offset the extra left padding to keep column one in place.
-			content := ui.Themed(c, terminalScrollbarTheme(c, palette.Theme.Foreground, p)).
-				FillHeight().
-				AlignSelf(ui.Stretch).
-				Background(ui.Transparent).
-				Margin(-lift, rightMargin, 0, -terminalExtraRightPad)
-			content.Children(func() {
-				tv := terminal.View(c, p.term).Fill()
-				if lift > 0 {
-					// The lifted view's top padding lies in the header's
-					// button band; let those presses reach the buttons.
-					tv.HitTest(func(_, y float32, r ui.Rect) bool {
-						return y-r.Y >= terminalPadY
-					})
-				}
-				if a.focusReq == p && a.tab() == t {
-					tv.Focus()
-					a.focusReq = nil
-				}
-				if tv.Focused() && t.Focus != p {
-					t.setFocus(p)
-					a.changed()
-				}
-				if tv.Focused() {
-					p.attention = false
-				}
-			})
+			a.paneTerminal(c, t, p, palette, lift, 0)
 		})
+		if overlay {
+			a.paneHeader(c, headerK, t, p, focused, hovered, atTop, lead, rightmost)
+		}
 	})
 	p.bounds = card.Bounds()
+	if strength > 0 {
+		a.paneHoles = append(a.paneHoles, paneHole{rect: p.bounds, radius: radius})
+	}
 	if card.Pressed() && t.Focus != p {
 		t.setFocus(p)
 		a.focusReq = p
 	}
 	return card
+}
+
+// overlayHeaderColors is chrome for a header that sits on the terminal:
+// a dark program in a light window gets light text, not the window's.
+func (a *App) overlayHeaderColors(c *ui.Context, p *Pane) *theme.Colors {
+	dark := a.paletteFor(c.Theme().Dark).Dark()
+	switch p.surfaceDark.Load() {
+	case surfaceLight:
+		dark = false
+	case surfaceDark:
+		dark = true
+	}
+	palette := a.paletteFor(dark)
+	out := *theme.ColorsFor(dark)
+	bg, fg, _, _ := palette.Colors()
+	out.Text, out.TextMuted = fg, fg.Mix(bg, 0.28)
+	out.TextFaint, out.IconMuted = fg.Mix(bg, 0.4), fg.Mix(bg, 0.36)
+	out.Hover, out.Pressed = fg.Alpha(0.08), fg.Alpha(0.15)
+	return &out
+}
+
+// paneTerminal draws a pane's terminal. lift pulls it up into the header
+// so the first line sits just below the buttons. chromePad extra at the
+// bottom is clipped by the card, so the symmetric padding only insets the
+// top.
+func (a *App) paneTerminal(
+	c *ui.Context, t *Tab, p *Pane, palette theme.Palette, lift, rightMargin float32,
+) ui.Element {
+	extraBottom := float32(0)
+	if p.chromePad > terminalPadY {
+		extraBottom = p.chromePad - terminalPadY
+	}
+	content := ui.Themed(c, terminalScrollbarTheme(c, palette.Theme.Foreground, p)).
+		AlignSelf(ui.Stretch).
+		Background(ui.Transparent)
+	if extraBottom > 0 {
+		// FillHeight is 100% of the parent, so a negative bottom margin
+		// would not grow the view; Grow takes the extra and the card clips it.
+		content.Grow(1).MinHeight(0).Margin(-lift, rightMargin, -extraBottom, -terminalExtraRightPad)
+	} else {
+		content.FillHeight().Margin(-lift, rightMargin, 0, -terminalExtraRightPad)
+	}
+	if p.term == nil {
+		return content
+	}
+	content.Children(func() {
+		tv := terminal.View(c, p.term).Fill()
+		switch {
+		case p.chromePad > 0:
+			// The overlay header owns this band; the grid starts below it.
+			pad := p.chromePad
+			tv.HitTest(func(_, y float32, r ui.Rect) bool {
+				return y-r.Y >= pad
+			})
+		case lift > 0:
+			// The lifted view's top padding lies in the header's
+			// button band; let those presses reach the buttons.
+			tv.HitTest(func(_, y float32, r ui.Rect) bool {
+				return y-r.Y >= terminalPadY
+			})
+		}
+		if a.focusReq == p && a.tab() == t {
+			tv.Focus()
+			a.focusReq = nil
+		}
+		if tv.Focused() && t.Focus != p {
+			t.setFocus(p)
+			a.changed()
+		}
+		if tv.Focused() {
+			p.attention = false
+		}
+	})
+	return content
 }
 
 // unfocusedVeilAlpha is how much of the pane's own background covers the
@@ -750,37 +814,88 @@ func (a *App) chromePaints(c *ui.Context) bool {
 	return paneOnlyGlass(c) && !a.windowPictureShown()
 }
 
-func styleWindowBackground(c *ui.Context, win *mygo.Window, background ui.Color, glass bool, picture *backgroundPaint) {
+// paneHole is a glass pane's card, which the window's tone leaves out: the
+// pane paints its own, so the desktop shows through one layer, not two.
+type paneHole struct {
+	rect   ui.Rect
+	radius float32
+}
+
+// styleWindowBackground tones the window over its material. holes, read
+// when the frame paints, are the glass panes that tone themselves. They
+// are the cards' bounds from the last layout, a frame behind while a pane
+// resizes.
+func styleWindowBackground(
+	c *ui.Context, win *mygo.Window, background ui.Color, glass bool, picture *backgroundPaint, holes *[]paneHole,
+) {
 	root := c.Root()
 	background = ui.RGB(background.R, background.G, background.B)
 	strength := glassStrength(c, glass && c.Vibrancy())
-	if c.Theme().Dark {
-		background = background.Mix(ui.RGB(0, 0, 0), 0.55*strength)
-	}
 	tone := background.Alpha(1 - strength)
-	if runtime.GOOS == "darwin" && strength > 0 && win != nil && config.Prefs.Glass() {
-		if radius := float32(win.CornerRadius()); radius > 0 {
-			root.Background(ui.Transparent).Draw(func(p *ui.Painter, r ui.Rect) {
-				paintGlassTone(p, r, tone, radius, strength)
-				picture.paint(p, r, 0)
-			})
-			glassEdge(root, radius, strength)
-			return
+	if strength == 0 {
+		root.Background(tone)
+		if picture != nil {
+			root.Draw(func(p *ui.Painter, r ui.Rect) { picture.paint(p, r, 0) })
+		}
+		return
+	}
+	radius := float32(0)
+	if runtime.GOOS == "darwin" && win != nil && config.Prefs.Glass() {
+		radius = float32(win.CornerRadius())
+	}
+	root.Background(ui.Transparent).Draw(func(p *ui.Painter, r ui.Rect) {
+		if tone.A > 0 {
+			var cut []paneHole
+			if holes != nil {
+				cut = *holes
+			}
+			paintToneAround(p, r, radius, tone, cut)
+		}
+		picture.paint(p, r, 0)
+	})
+	if radius > 0 {
+		glassEdge(root, radius, strength)
+	}
+}
+
+// paintToneAround fills r, rounded by radius, with tone, leaving out holes.
+func paintToneAround(p *ui.Painter, r ui.Rect, radius float32, tone ui.Color, holes []paneHole) {
+	if len(holes) == 0 {
+		p.Fill(r, tone, radius)
+		return
+	}
+	path := &ui.Path{}
+	addRoundRect(path, r, radius)
+	for _, h := range holes {
+		if h.rect.W > 0 && h.rect.H > 0 {
+			addRoundRect(path, h.rect, h.radius)
 		}
 	}
-	root.Background(tone)
-	if picture != nil {
-		root.Draw(func(p *ui.Painter, r ui.Rect) { picture.paint(p, r, 0) })
-	}
+	p.FillPath(path.FillRule(ui.EvenOdd), tone)
+}
+
+// addRoundRect adds r, rounded by radius, to path. Cubic corners follow
+// the circular arcs that Element.Radius clips to, so a hole leaves no
+// sliver at a card's corners.
+func addRoundRect(path *ui.Path, r ui.Rect, radius float32) {
+	rad := min(max(radius, 0), r.W/2, r.H/2)
+	k := rad * (1 - 0.5523)
+	x0, y0, x1, y1 := r.X, r.Y, r.X+r.W, r.Y+r.H
+	path.MoveTo(x0+rad, y0).
+		LineTo(x1-rad, y0).CubeTo(x1-k, y0, x1, y0+k, x1, y0+rad).
+		LineTo(x1, y1-rad).CubeTo(x1, y1-k, x1-k, y1, x1-rad, y1).
+		LineTo(x0+rad, y1).CubeTo(x0+k, y1, x0, y1-k, x0, y1-rad).
+		LineTo(x0, y0+rad).CubeTo(x0, y0+k, x0+k, y0, x0+rad, y0).
+		Close()
 }
 
 // styleFlatPaneCard paints a compact pane's background without the edges of
 // a card: no border, rim, or shadow. Flush panes then read as one surface cut
 // by the splitter's line, and a glass pane keeps its tint and blur.
 func styleFlatPaneCard(
-	card ui.Element, tint ui.Color, strength float32, oppositeAppearance bool, bg *backgroundPaint, veil ui.Color,
+	card ui.Element, tint ui.Color, strength float32, bg *backgroundPaint, veil ui.Color,
 ) {
-	paintPaneSurface(card, tint, 0, strength, oppositeAppearance, bg)
+	paintPaneSurface(card, tint, 0, strength, bg)
 	if veil.A > 0 {
 		card.DrawOver(func(p *ui.Painter, r ui.Rect) { p.Fill(r, veil, 0) })
 	}
@@ -793,7 +908,6 @@ func paintPaneSurface(
 	card ui.Element,
 	tint ui.Color,
 	radius, strength float32,
-	oppositeAppearance bool,
 	bg *backgroundPaint,
 ) {
 	color := ui.RGB(tint.R, tint.G, tint.B)
@@ -801,37 +915,36 @@ func paintPaneSurface(
 		// An opaque background keeps MyGo's subpixel text coverage.
 		card.Background(color)
 		if bg != nil {
-			card.Draw(func(p *ui.Painter, r ui.Rect) { bg.paint(p, r, radius) })
+			card.Draw(func(p *ui.Painter, r ui.Rect) {
+				bg.paint(p, r, radius)
+				bg.paintBlur(p, r, radius)
+			})
 		}
 		return
 	}
 	// Native glass forces synchronous presents; restore it when MyGo fixes input latency.
-	toneOpacity := glassToneOpacity(strength)
-	// Keep the palette legible when the window uses the opposite appearance.
-	if oppositeAppearance {
-		toneOpacity = 1 - 0.3*strength
-	}
+	tone := color.Alpha(glassToneOpacity(strength))
 	card.Draw(func(p *ui.Painter, r ui.Rect) {
-		paintGlassTone(p, r, color.Alpha(toneOpacity), radius, strength)
+		if tone.A > 0 {
+			paintGlassTone(p, r, tone, radius)
+		}
 		bg.paint(p, r, radius)
+		bg.paintBlur(p, r, radius)
 	})
 }
 
 func stylePaneCard(
-	card ui.Element, k *theme.Colors, tint ui.Color, radius, strength float32, focused, oppositeAppearance bool,
+	card ui.Element, k *theme.Colors, tint ui.Color, radius, strength float32, focused bool,
 	bg *backgroundPaint, veil ui.Color,
 ) {
-	paintPaneSurface(card, tint, radius, strength, oppositeAppearance, bg)
+	paintPaneSurface(card, tint, radius, strength, bg)
 	border, shadow := k.CardBorder, k.Shadow
 	if focused {
 		border, shadow = k.CardBorderFocused, k.ShadowFocused
 	}
-	if strength > 0 || radius > 0 || (strength == 0 && focused) || veil.A > 0 {
+	if radius > 0 || (strength == 0 && focused) || veil.A > 0 {
 		card.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			switch {
-			case strength > 0:
-				paintGlassSurfaceEdge(p, r, radius, strength)
-			case radius > 0 || (strength == 0 && focused):
+			if radius > 0 || (strength == 0 && focused) {
 				p.Stroke(r, border, radius, 0.5)
 			}
 			if veil.A > 0 {
@@ -850,26 +963,11 @@ func stylePaneCard(
 }
 
 func glassToneOpacity(strength float32) float32 {
-	return (1 - strength) * (1 - 0.5*strength)
+	return 1 - strength
 }
 
-// Thin the palette overlay at the top and bottom so the glass underneath
-// supplies the rim color. Keep the fade in DIPs as the pane resizes.
-func paintGlassTone(p *ui.Painter, r ui.Rect, tone ui.Color, radius, strength float32) {
-	if radius <= 0 || r.H <= 0 {
-		p.Fill(r, tone, radius)
-		return
-	}
-	fade := min(6/r.H, 0.5)
-	lift := min(2*strength, 1)
-	p.FillGradient(r, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
-		{At: 0, Color: tone.Alpha(1 - 0.9*lift)},
-		{At: 0.25 * fade, Color: tone.Alpha(1 - 0.36*lift)},
-		{At: fade, Color: tone},
-		{At: 1 - fade, Color: tone},
-		{At: 1 - 0.25*fade, Color: tone.Alpha(1 - 0.24*lift)},
-		{At: 1, Color: tone.Alpha(1 - 0.62*lift)},
-	}}, radius)
+func paintGlassTone(p *ui.Painter, r ui.Rect, tone ui.Color, radius float32) {
+	p.Fill(r, tone, radius)
 }
 
 // glassEdge lights the rim above the system glass, which shows brighter
@@ -986,6 +1084,9 @@ func (a *App) paneHeader(
 		right += c.TitleBar().Right
 	}
 	h := ui.Row(c).Height(rowH).Padding(0, right, 0, pad).Gap(paneHeaderGap).AlignItems(ui.Center).MinWidth(0)
+	if p.chromePad > 0 {
+		h.Absolute().Top(0).Left(0).Right(0)
+	}
 	if dragChrome {
 		h.DragWindow()
 	}

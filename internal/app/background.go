@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
@@ -38,6 +39,11 @@ type backgroundPaint struct {
 	// frame is where the picture is fitted, in window DIPs. Zero fits it
 	// to the surface.
 	frame ui.Rect
+	// blur is how far the picture blurs, in DIPs, and blurred the picture
+	// already blurred, which draws in its place. With blur and no blurred
+	// picture yet, the surface blurs what it painted (paintBlur).
+	blur    float32
+	blurred *ui.Bitmap
 }
 
 // paint draws the picture over r, rounded by radius. The caller's clip
@@ -55,6 +61,13 @@ func (bg *backgroundPaint) paint(p *ui.Painter, r ui.Rect, radius float32) {
 	if dst.W <= 0 || dst.H <= 0 || src.W <= 0 || src.H <= 0 {
 		return
 	}
+	picture := bg.picture
+	if bg.blur > 0 && bg.blurred != nil {
+		// The blurred picture is smaller; the same part of it shows.
+		bw, bh := ui.ImageSize(bg.blurred)
+		kx, ky := bw/iw, bh/ih
+		picture, src = bg.blurred, ui.Rect{X: src.X * kx, Y: src.Y * ky, W: src.W * kx, H: src.H * ky}
+	}
 	var options ui.ImageOptions
 	if bg.opacity < 1 {
 		// Tint scales the picture's premultiplied colors and alpha, which
@@ -64,8 +77,31 @@ func (bg *backgroundPaint) paint(p *ui.Painter, r ui.Rect, radius float32) {
 	// A draw callback paints before the element's own clip, so a rounded
 	// pane needs this clip to cut the picture's corners.
 	p.Clip(r, radius, func() {
-		p.ImageRegion(bg.picture, src, dst, options)
+		p.ImageRegion(picture, src, dst, options)
 	})
+}
+
+// paintBlur blurs what the surface painted under r while the blurred
+// picture renders: slower than drawing the blurred picture, which then
+// replaces it. The terminal grid, a child drawn afterwards, stays sharp.
+func (bg *backgroundPaint) paintBlur(p *ui.Painter, r ui.Rect, radius float32) {
+	if bg == nil || bg.picture == nil || bg.blur <= 0 || bg.blurred != nil {
+		return
+	}
+	glass.Blur{Radius: bg.blur}.PaintMaterial(p, r, [4]float32{radius, radius, radius, radius})
+}
+
+// maxBackdropBlur is the blur of Background blur at 100%, in DIPs: past
+// it, a picture reads as flat color.
+const maxBackdropBlur = 40
+
+// backdropBlurRadius maps Background blur, 0–100, to a Gaussian radius.
+// The square spreads the eye's steps along the slider: blur reads by its
+// ratio, so equal radius steps change a sharp picture far more than a
+// blurred one.
+func backdropBlurRadius(percent float64) float32 {
+	f := float32(min(max(percent, 0), 100) / 100)
+	return maxBackdropBlur * f * f
 }
 
 // backgroundPlacement returns where a picture of iw×ih DIPs goes in frame
@@ -140,8 +176,9 @@ func (a *App) windowBackgroundPicture() *backgroundPaint {
 }
 
 // paneBackground is how the picture draws in a pane: its own placement, or
-// its part of a window-sized one.
-func (a *App) paneBackground() *backgroundPaint {
+// its part of a window-sized one. pane is the pane's card from the last
+// layout, which the blurred picture is rendered for.
+func (a *App) paneBackground(pane ui.Rect) *backgroundPaint {
 	if a.backgroundPicture() == nil {
 		return nil
 	}
@@ -149,9 +186,14 @@ func (a *App) paneBackground() *backgroundPaint {
 		picture: a.bgImage,
 		fit:     config.Prefs.BackgroundFit(),
 		opacity: config.Prefs.BackgroundImageOpacity,
+		blur:    backdropBlurRadius(config.Prefs.BackgroundBlur),
 	}
+	frame := pane
 	if config.Prefs.BackgroundScope() == config.BackgroundImageWindow {
-		bg.frame = a.viewRect
+		bg.frame, frame = a.viewRect, a.viewRect
+	}
+	if bg.blur > 0 && bg.opacity > 0 {
+		bg.blurred = a.blurredBackground(frame)
 	}
 	return bg
 }
@@ -186,6 +228,12 @@ func (a *App) refreshBackgroundImage() {
 // readBackgroundImage decodes a picture file, no larger on either side
 // than maxBackgroundImageSide.
 func readBackgroundImage(path string) (*ui.Bitmap, error) {
+	return readBackgroundImageScaled(path, maxBackgroundImageSide)
+}
+
+// readBackgroundImageScaled decodes a picture file, no larger on either
+// side than maxSide.
+func readBackgroundImageScaled(path string, maxSide int) (*ui.Bitmap, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -209,7 +257,7 @@ func readBackgroundImage(path string) (*ui.Bitmap, error) {
 		return nil, fmt.Errorf("%s is %d×%d, more than %d megapixels", path, hdr.Width, hdr.Height,
 			maxBackgroundImagePixels/1_000_000)
 	}
-	return ui.DecodeBitmapScaled(data, maxBackgroundImageSide)
+	return ui.DecodeBitmapScaled(data, maxSide)
 }
 
 // chooseBackgroundImage asks for a picture file and shows it. Decoding
@@ -278,6 +326,7 @@ func (a *App) setBackgroundImageFit(fit string) {
 
 func (a *App) setBackgroundImageOpacity(opacity float64) {
 	opacity = math.Round(min(max(opacity, 0), 1)*100) / 100
+	config.Prefs.ImageTransparency = (1 - opacity) * 100
 	if config.Prefs.BackgroundImageOpacity == opacity {
 		return
 	}

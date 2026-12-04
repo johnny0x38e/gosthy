@@ -75,7 +75,22 @@ type Pane struct {
 	attention bool
 	// bounds is where the pane's card was in the last frame.
 	bounds ui.Rect
-	closed bool
+	// chromePad is the extra top grid inset baked into the terminal, in
+	// DIPs, so an overlay header sits on TUI colors without covering the
+	// first line. Zero when the header still takes layout space.
+	chromePad float32
+	// surfaceDark is the program's background, so an overlay header can
+	// use light text on a dark TUI in a light window. 0 is unknown, 1
+	// light, 2 dark. OSC 11 wins; else an alt-screen program's cell fills.
+	surfaceDark atomic.Int32
+	oscMu       sync.Mutex
+	oscTail     []byte
+	osc11       int32
+	sgrBg       int32
+	sgrDarkN    int
+	sgrLightN   int
+	altScreen   bool
+	closed      bool
 	// restored tells that the session was made anew for a pane of a
 	// saved layout whose session was gone.
 	restored bool
@@ -139,6 +154,11 @@ type App struct {
 	bgPath    string
 	bgPicking bool
 	viewRect  ui.Rect
+	// blur is the background picture blurred for the panes.
+	blur pictureBlur
+	// paneHoles are this build's glass panes, which the window's tone
+	// leaves out when the frame paints.
+	paneHoles []paneHole
 
 	// sidebarFolded hides a session's pane tree; sidebarDrag is a resize
 	// of the sidebar in progress. sidebarSlotW is the animated width of
@@ -296,7 +316,21 @@ func (a *App) copied(_ string, by terminal.CopySource) {
 
 // attach makes the pane's terminal, attached to its session.
 func (a *App) attach(p *Pane, cols, rows int) {
-	padding := terminal.Padding{X: 6 + terminalExtraRightPad, Y: terminalPadY}
+	p.chromePad = 0
+	p.surfaceDark.Store(surfaceUnknown)
+	p.oscMu.Lock()
+	p.oscTail = nil
+	p.osc11 = surfaceUnknown
+	p.sgrBg = surfaceUnknown
+	p.sgrDarkN, p.sgrLightN = 0, 0
+	p.altScreen = false
+	p.oscMu.Unlock()
+	p.chromePad = overlayChromePad()
+	padding := terminal.Padding{X: 6 + terminalExtraRightPad, Y: p.chromePad}
+	// PaddingExtend paints a full-screen program's cell colors into the
+	// padding, so the TUI reaches the edges of the view. Overlay padding
+	// is taller on top; paneTerminal clips the matching extra at the
+	// bottom.
 	lightTheme, darkTheme := a.paletteFor(false).Theme, a.paletteFor(true).Theme
 	font := theme.TermFont
 	font.Family = theme.TermFamily(config.Prefs.TermFontFamily)
@@ -307,6 +341,7 @@ func (a *App) attach(p *Pane, cols, rows int) {
 		term, err := terminal.New(terminal.Options{
 			Conn:          nopConn{},
 			Padding:       padding,
+			PaddingColor:  terminal.PaddingExtend,
 			Transparent:   true,
 			NoExitMessage: true,
 			Font:          font,
@@ -336,9 +371,15 @@ func (a *App) attach(p *Pane, cols, rows int) {
 			a.post(fn)
 		}
 	}
+	conn := &colorConn{Stream: stream, pane: p, redraw: func() {
+		if win != nil {
+			win.Invalidate()
+		}
+	}}
 	term, err := terminal.New(terminal.Options{
-		Conn:          stream,
+		Conn:          conn,
 		Padding:       padding,
+		PaddingColor:  terminal.PaddingExtend,
 		Font:          font,
 		Theme:         lightTheme,
 		DarkTheme:     darkTheme,

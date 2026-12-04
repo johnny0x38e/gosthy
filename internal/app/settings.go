@@ -227,11 +227,21 @@ func (a *App) setMaterial(v string) {
 		return
 	}
 	config.Prefs.Material = v
+	if v != config.MaterialGlass && config.Prefs.PaneMaterial == config.MaterialGlass {
+		config.Prefs.PaneMaterial = ""
+	}
 	a.savePreferences()
 }
 
 func (a *App) setPaneMaterial(v string) {
-	config.Prefs.PaneMaterial = config.NormalizePaneMaterial(v)
+	v = config.NormalizePaneMaterial(v)
+	if v == config.MaterialGlass && !config.Prefs.Glass() {
+		v = ""
+	}
+	if config.Prefs.PaneMaterial == v {
+		return
+	}
+	config.Prefs.PaneMaterial = v
 	a.savePreferences()
 }
 
@@ -246,16 +256,6 @@ func (a *App) setTabBar(pos string) {
 	config.Prefs.TabBarPosition = pos
 	syncMainTrafficLights(a.win)
 	a.checkPreferenceMenu("tab-bar:" + pos)
-	a.savePreferences()
-}
-
-// setUnfocusedPaneOpacity saves how solid a pane without the focus shows.
-func (a *App) setUnfocusedPaneOpacity(opacity float64) {
-	opacity = math.Round(min(max(opacity, 0), 1)*100) / 100
-	if config.Prefs.UnfocusedPaneOpacity == opacity {
-		return
-	}
-	config.Prefs.UnfocusedPaneOpacity = opacity
 	a.savePreferences()
 }
 
@@ -288,6 +288,7 @@ func (a *App) setPaneStyle(style string) {
 	config.Prefs.PaneStyle = style
 	syncMainTrafficLights(a.win)
 	a.checkPreferenceMenu("pane-style:" + style)
+	a.reattachTerminals()
 	a.savePreferences()
 }
 
@@ -438,9 +439,9 @@ var settingsPages = [...]struct {
 // mebibytes.
 var terminalScrollbackSizes = []int{2, 4, 8, 16, 32, 64}
 
-// settingsMetrics is the spacing of the Settings window. The pane style sets
-// the window's shell, its outer inset and the sheet's corners, while the
-// content keeps the same sizes in both styles.
+// settingsMetrics is the spacing of the Settings window. The shell is the
+// compact pane style: flush, with square corners. Comfortable and Compact
+// in the main window do not change it. Content sizes stay independent.
 type settingsMetrics struct {
 	outer, sheetRadius, sidebarW, sidebarXPad                      float32
 	navH, navGap, navGroupGap, navRadius, navPad, navIcon, navFont float32
@@ -461,7 +462,7 @@ type settingsMetrics struct {
 
 func settingsStyle() settingsMetrics {
 	return settingsMetrics{
-		outer: paneInset(), sheetRadius: paneRadius(), sidebarW: 200, sidebarXPad: 12,
+		outer: 0, sheetRadius: compactRadius, sidebarW: 200, sidebarXPad: 12,
 		navH: 32, navGap: 2, navGroupGap: 16, navRadius: 16, navPad: 8, navIcon: 16, navFont: 12.5, iconGap: 8,
 		titleSize: 17, contentTop: 22, contentX: 24, contentBottom: 24, contentGap: 20, topContentOffset: 8,
 		sectionGap: 8, groupRadius: cardR, sectionFont: 12.5,
@@ -475,7 +476,7 @@ func settingsStyle() settingsMetrics {
 func (a *App) settingsView(c *ui.Context) {
 	k := a.windowColors(c)
 	m := settingsStyle()
-	styleWindowBackground(c, a.settingsWin, k.Bg, config.Prefs.Glass(), nil)
+	styleWindowBackground(c, a.settingsWin, k.Bg, config.Prefs.Glass(), nil, nil)
 	if runtime.GOOS == "windows" && a.settingsWin != nil {
 		// Windows runs no menu shortcuts in windows of native UI, so the
 		// main window's shortcuts do not hear these here.
@@ -561,7 +562,6 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 		m.sheetRadius,
 		glassStrength(c, config.Prefs.Glass()),
 		c.WindowActive(),
-		false,
 		nil,
 		ui.Color{},
 	)
@@ -625,7 +625,7 @@ func (a *App) settingsHeader(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 
 func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	messages := locales.In(c.Locale())
-	glassMode := config.Prefs.Glass() || config.Prefs.PaneGlass()
+	windowGlass := config.Prefs.Glass()
 	settingsSection(c, k, m, messages.Appearance(), "appearance", func() {
 		settingsRow(c, k, m, "mode", messages.Mode(), false, func() {
 			settingsChoice(
@@ -643,7 +643,7 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 				settingOption{messages.Dark(), "dark"},
 			)
 		})
-		settingsRow(c, k, m, "window-material", messages.WindowMaterial(), false, func() {
+		settingsRow(c, k, m, "window-material", messages.WindowMaterial(), !windowGlass, func() {
 			settingsChoice(
 				c,
 				k,
@@ -658,19 +658,25 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 				settingOption{messages.Glass(), config.MaterialGlass},
 			)
 		})
-		settingsRow(c, k, m, "pane-material", messages.PaneMaterial(), !glassMode, func() {
-			settingsChoice(c, k, m, messages.PaneMaterial(), config.Prefs.PaneMaterial, a.setPaneMaterial,
-				settingOption{messages.MatchWindow(), ""}, settingOption{messages.Classic(), config.MaterialClassic},
-				settingOption{messages.Glass(), config.MaterialGlass})
-		})
-		if glassMode {
+		if windowGlass {
+			settingsRow(c, k, m, "pane-material", messages.PaneMaterial(), false, func() {
+				settingsChoice(
+					c,
+					k,
+					m,
+					messages.PaneMaterial(),
+					config.Prefs.PaneMaterial,
+					a.setPaneMaterial,
+					settingOption{messages.MatchWindow(), ""},
+					settingOption{messages.Classic(), config.MaterialClassic},
+					settingOption{messages.Glass(), config.MaterialGlass},
+				)
+			})
 			settingsRow(c, k, m, "glass-intensity", messages.GlassIntensity(), true, func() {
-				ui.Row(c).Gap(m.rowGap).AlignItems(ui.Center).Children(func() {
-					ui.Slider(c.Key("glass-intensity"), &config.Prefs.GlassIntensity, 0, 100).
-						Step(1).Width(132).Label(messages.LiquidGlassIntensity()).OnChange(a.savePreferences)
-					ui.Textf(c, "%.0f%%", config.Prefs.GlassIntensity).
-						Width(38).TextAlign(ui.End).FontSize(m.controlFont).TextColor(k.TextMuted)
-				})
+				settingsPercentSlider(
+					c, k, m, "glass-intensity", messages.GlassIntensity(),
+					&config.Prefs.GlassIntensity, 0, 100, 1, config.Prefs.GlassIntensity, a.savePreferences,
+				)
 			})
 		}
 	})
@@ -736,11 +742,11 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			a.savePreferences()
 		})
 		settingsRow(c, k, m, "unfocused-pane-opacity", messages.UnfocusedPaneOpacity(), true, func() {
-			opacity := config.Prefs.UnfocusedPaneOpacity
-			settingsNumber(c, k, m, messages.UnfocusedPaneOpacityName(), fmt.Sprintf("%.0f%%", opacity*100),
-				opacity > 0, opacity < 1, func(delta float32) {
-					a.setUnfocusedPaneOpacity(opacity + 0.05*float64(delta))
-				})
+			settingsPercentSlider(
+				c, k, m, "unfocused-pane-opacity", messages.UnfocusedPaneOpacity(),
+				&config.Prefs.UnfocusedPaneOpacity, 0, 1, 0.01,
+				config.Prefs.UnfocusedPaneOpacity*100, a.savePreferences,
+			)
 		})
 	})
 	if config.Prefs.VerticalTabs() {
@@ -781,12 +787,17 @@ func (a *App) backgroundImageSettings(c *ui.Context, k *theme.Colors, m settings
 			)
 		})
 		settingsRow(c, k, m, "background-image-opacity", messages.BackgroundImageOpacity(), false, func() {
-			opacity := config.Prefs.BackgroundImageOpacity
-			settingsNumber(c, k, m, messages.BackgroundImageOpacityName(), fmt.Sprintf("%.0f%%", opacity*100),
-				opacity > 0, opacity < 1, func(delta float32) {
-					a.setBackgroundImageOpacity(opacity + 0.05*float64(delta))
-				})
+			settingsPercentSlider(
+				c, k, m, "background-image-opacity", messages.BackgroundImageOpacity(),
+				&config.Prefs.ImageTransparency, 0, 100, 1, config.Prefs.ImageTransparency,
+				func() {
+					a.setBackgroundImageOpacity(1 - config.Prefs.ImageTransparency/100)
+				},
+			)
 		})
+		if strings.TrimSpace(config.Prefs.BackgroundImage) != "" {
+			a.backgroundBlurRow(c, k, m)
+		}
 		settingsRow(c, k, m, "background-image-scope", messages.BackgroundImageScope(), true, func() {
 			settingsChoice(
 				c, k, m, messages.BackgroundImageScope(), config.Prefs.BackgroundScope(), a.setBackgroundImageScope,
@@ -833,6 +844,24 @@ func (a *App) backgroundImageControl(c *ui.Context, k *theme.Colors, m settingsM
 				a.removeBackgroundImage()
 			}
 		}
+	})
+}
+
+func (a *App) backgroundBlurRow(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
+	tip := messages.BackgroundBlurDetail()
+	ui.Row(c.Key("background-blur")).FillWidth().Height(m.rowH).Padding(0, m.rowPad).Gap(m.rowGap).
+		AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+		ui.Text(c, messages.BackgroundBlur()).FontSize(m.rowFont).TextColor(k.Text).Tooltip(tip)
+		ui.Row(c).Gap(m.rowGap).AlignItems(ui.Center).Children(func() {
+			ui.Slider(c.Key("background-blur"), &config.Prefs.BackgroundBlur, 0, 100).
+				Step(1).Width(132).Label(messages.BackgroundBlur()).
+				Tooltip(tip).OnChange(a.savePreferences)
+			settingsPercentValue(c, k, m, config.Prefs.BackgroundBlur)
+		})
+	})
+	ui.Row(c).FillWidth().Height(1).Padding(0, m.rowPad).AlignItems(ui.Center).Children(func() {
+		ui.Box(c).FillWidth().Height(0.5).Background(k.TabSep)
 	})
 }
 
@@ -1059,6 +1088,25 @@ func settingsRow(
 	}
 }
 
+func settingsPercentSlider(
+	c *ui.Context,
+	k *theme.Colors,
+	m settingsMetrics,
+	key, label string,
+	value *float64,
+	lo, hi, step, shown float64,
+	changed func(),
+) {
+	ui.Row(c).Gap(m.rowGap).AlignItems(ui.Center).Children(func() {
+		ui.Slider(c.Key(key), value, lo, hi).Step(step).Width(132).Label(label).OnChange(changed)
+		settingsPercentValue(c, k, m, shown)
+	})
+}
+
+func settingsPercentValue(c *ui.Context, k *theme.Colors, m settingsMetrics, percent float64) {
+	ui.Textf(c, "%.0f%%", percent).Width(38).TextAlign(ui.End).FontSize(m.controlFont).TextColor(k.TextMuted)
+}
+
 type settingOption struct{ label, value string }
 
 func settingsChoice(
@@ -1158,12 +1206,20 @@ func styleSettingsCombobox(c *ui.Context, k *theme.Colors, m settingsMetrics, co
 }
 
 func settingsTextInput(c *ui.Context, k *theme.Colors, m settingsMetrics, value *string) ui.Element {
-	input := ui.TextInputBase(c, value).Width(230).Height(m.controlH).Padding(0, 9).
-		Radius(m.controlRadius).Background(k.TabActive).BorderWidth(0).FontSize(m.controlFont).
+	return appTextInput(c, k, value, m.controlH, m.controlRadius, m.controlFont).Width(230)
+}
+
+// appTextInput is a single-line field in Gosthy's look: text centered in
+// the box, no native ring, a 3 DIP accent stroke while focused.
+func appTextInput(
+	c *ui.Context, k *theme.Colors, value *string, h, radius, font float32,
+) ui.Element {
+	input := ui.TextInputBase(c, value).Height(h).Padding(0, 9).Radius(radius).
+		Background(k.TabActive).BorderWidth(0).FontSize(font).
 		TextColor(k.Text).FocusRing(false)
 	if input.Focused() {
 		input.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			p.Stroke(r, c.Theme().Accent, m.controlRadius, 3)
+			p.Stroke(r, c.Theme().Accent, radius, 3)
 		})
 	}
 	return input

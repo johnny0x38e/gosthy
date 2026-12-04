@@ -369,6 +369,89 @@ func TestChineseCommandSearch(t *testing.T) {
 	}
 }
 
+func TestPaletteGroupsPanesAndCommands(t *testing.T) {
+	theme.RegisterFonts()
+	a := &App{}
+	tab := &Tab{ID: 1}
+	p := &Pane{ID: 1, Tab: tab, info: session.SessionInfo{Shell: "zsh"}}
+	n := &Node{Pane: p}
+	p.Node = n
+	tab.Root, tab.Focus = n, p
+	a.tabs = []*Tab{tab}
+	tt := ui.NewTester(func(c *ui.Context) { a.palette(c, theme.ColorsOf(c)) }, 800, 500)
+	a.openPalette()
+	tt.Frame()
+	if _, ok := tt.Find("Panes"); !ok {
+		t.Fatalf("missing Panes; texts %q", tt.Texts())
+	}
+	if _, ok := tt.Find("Commands"); !ok {
+		t.Fatalf("missing Commands; texts %q", tt.Texts())
+	}
+	if _, ok := tt.Find("Tab 1"); ok {
+		t.Fatal("a single tab still names its pane as Tab 1")
+	}
+}
+
+func TestPalettePanelIsOpaque(t *testing.T) {
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Settings{Material: config.MaterialGlass, GlassIntensity: 100}
+	theme.RegisterFonts()
+	a := &App{}
+	tab := &Tab{ID: 1}
+	p := &Pane{ID: 1, Tab: tab, info: session.SessionInfo{Shell: "zsh"}}
+	n := &Node{Pane: p}
+	p.Node = n
+	tab.Root, tab.Focus = n, p
+	a.tabs = []*Tab{tab}
+	tt := ui.NewTester(func(c *ui.Context) { a.palette(c, theme.ColorsOf(c)) }, 800, 500)
+	tt.SetVibrancy(true)
+	a.openPalette()
+	tt.Frame()
+	field, ok := tt.AccessByRole(ui.RoleTextField, "Command Palette")
+	if !ok {
+		t.Fatalf("no search field: %v", tt.AccessAll())
+	}
+	x, y := int(field.Bounds.X+16), int(field.Bounds.Y)-4
+	if got := tt.Image().RGBAAt(x, y); got.A != 255 {
+		t.Fatalf("palette panel at (%d,%d) = %v, want opaque like the host popover", x, y, got)
+	}
+}
+
+func TestPaletteCurrentPaneOmitsTabNumber(t *testing.T) {
+	theme.RegisterFonts()
+	makeTab := func(id int, name string) *Tab {
+		tab := &Tab{ID: id}
+		p := &Pane{ID: id, Tab: tab, info: session.SessionInfo{Shell: name}}
+		n := &Node{Pane: p}
+		p.Node = n
+		tab.Root, tab.Focus = n, p
+		return tab
+	}
+	a := &App{tabs: []*Tab{makeTab(1, "alpha"), makeTab(2, "beta")}}
+	tt := ui.NewTester(func(c *ui.Context) { a.palette(c, theme.ColorsOf(c)) }, 800, 500)
+	a.openPalette()
+	tt.Frame()
+	if _, ok := tt.Find("Tab 1"); ok {
+		t.Fatal("the current pane still shows Tab 1")
+	}
+	if _, ok := tt.Find("Tab 2"); !ok {
+		t.Fatalf("the other tab's pane should name its tab; texts %q", tt.Texts())
+	}
+}
+
+func TestPaletteCommandGlyphs(t *testing.T) {
+	if name, rot := cmdNewTab.glyph(); name != "plus" || rot != 0 {
+		t.Errorf("New Tab: %s rotate %v", name, rot)
+	}
+	if name, rot := cmdPrevTab.glyph(); name != "chevron-right" || rot != 180 {
+		t.Errorf("Previous Tab: %s rotate %v", name, rot)
+	}
+	if name, _ := cmdSettings.glyph(); name != "settings" {
+		t.Errorf("Settings: %s", name)
+	}
+}
+
 func TestPaletteScrolls(t *testing.T) {
 	theme.RegisterFonts()
 	a := &App{}

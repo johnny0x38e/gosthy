@@ -44,8 +44,13 @@ type Settings struct {
 	// Material is "classic" or "glass". Empty follows MaterialClassic.
 	Material string `json:"material,omitempty"`
 	// PaneMaterial is "classic", "glass", or empty to follow Material.
+	// Glass panes need a glass window; a classic window treats "glass" as
+	// following the window.
 	PaneMaterial   string  `json:"paneMaterial,omitempty"`
 	GlassIntensity float64 `json:"glassIntensity"`
+	// BackgroundBlur is how much the background picture blurs in a pane,
+	// from 0 (sharp) to 100, as Ghostty's background-blur-radius.
+	BackgroundBlur float64 `json:"backgroundBlur"`
 	// BackgroundImage is the picture behind the window or the terminal
 	// panes, as a file path. Empty shows none.
 	BackgroundImage string `json:"backgroundImage,omitempty"`
@@ -55,6 +60,9 @@ type Settings struct {
 	// BackgroundImageOpacity is how solid the picture shows, from 0 to 1.
 	// Settings written before the preference show it whole.
 	BackgroundImageOpacity float64 `json:"backgroundImageOpacity"`
+	// ImageTransparency is the Transparency slider, 0–100. JSON keeps
+	// BackgroundImageOpacity, as Ghostty's background-opacity.
+	ImageTransparency float64 `json:"-"`
 	// BackgroundImageScope is where the picture shows: "window" for the
 	// whole window, or "panes" for the terminal panes alone. Empty follows
 	// the panes.
@@ -203,11 +211,16 @@ func loadSettings() Settings {
 	settings.SplitDirection = NormalizeSplitDirection(settings.SplitDirection)
 	settings.Material = NormalizeMaterial(settings.Material)
 	settings.PaneMaterial = NormalizePaneMaterial(settings.PaneMaterial)
+	if settings.Material != MaterialGlass && settings.PaneMaterial == MaterialGlass {
+		settings.PaneMaterial = ""
+	}
 	settings.GlassIntensity = min(max(settings.GlassIntensity, 0), 100)
+	settings.BackgroundBlur = min(max(settings.BackgroundBlur, 0), 100)
 	settings.UnfocusedPaneOpacity = min(max(settings.UnfocusedPaneOpacity, 0), 1)
 	settings.BackgroundImageFit = NormalizeBackgroundFit(settings.BackgroundImageFit)
 	settings.BackgroundImageScope = NormalizeBackgroundScope(settings.BackgroundImageScope)
 	settings.BackgroundImageOpacity = min(max(settings.BackgroundImageOpacity, 0), 1)
+	settings.ImageTransparency = (1 - settings.BackgroundImageOpacity) * 100
 	if settings.TermPalette != "Follow appearance" {
 		if settings.TermPaletteLight == "" {
 			settings.TermPaletteLight = settings.TermPalette
@@ -389,8 +402,11 @@ func NormalizePaneMaterial(s string) string {
 func (s Settings) Glass() bool { return NormalizeMaterial(s.Material) == MaterialGlass }
 
 func (s Settings) PaneGlass() bool {
+	if !s.Glass() {
+		return false
+	}
 	if s.PaneMaterial == "" {
-		return s.Glass()
+		return true
 	}
 	return s.PaneMaterial == MaterialGlass
 }

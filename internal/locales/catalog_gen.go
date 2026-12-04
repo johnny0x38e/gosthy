@@ -522,24 +522,34 @@ func (msgs Messages) MatchWindow() string {
 	return Catalog.Format(msgs.locale, "matchWindow", nil)
 }
 
-// GlassIntensity says "Glass intensity"
+// GlassIntensity says "Glass transparency"
 // in the language the app shows.
 func GlassIntensity() string { return In(i18n.Locale()).GlassIntensity() }
 
-// GlassIntensity says "Glass intensity"
+// GlassIntensity says "Glass transparency"
 // in the language of msgs.
 func (msgs Messages) GlassIntensity() string {
 	return Catalog.Format(msgs.locale, "glassIntensity", nil)
 }
 
-// LiquidGlassIntensity says "Liquid Glass intensity"
+// BackgroundBlur says "Background blur"
 // in the language the app shows.
-func LiquidGlassIntensity() string { return In(i18n.Locale()).LiquidGlassIntensity() }
+func BackgroundBlur() string { return In(i18n.Locale()).BackgroundBlur() }
 
-// LiquidGlassIntensity says "Liquid Glass intensity"
+// BackgroundBlur says "Background blur"
 // in the language of msgs.
-func (msgs Messages) LiquidGlassIntensity() string {
-	return Catalog.Format(msgs.locale, "liquidGlassIntensity", nil)
+func (msgs Messages) BackgroundBlur() string {
+	return Catalog.Format(msgs.locale, "backgroundBlur", nil)
+}
+
+// BackgroundBlurDetail says "The new blur is rendered in the background, so it appears after a short wait."
+// in the language the app shows.
+func BackgroundBlurDetail() string { return In(i18n.Locale()).BackgroundBlurDetail() }
+
+// BackgroundBlurDetail says "The new blur is rendered in the background, so it appears after a short wait."
+// in the language of msgs.
+func (msgs Messages) BackgroundBlurDetail() string {
+	return Catalog.Format(msgs.locale, "backgroundBlurDetail", nil)
 }
 
 // Layout says "Layout"
@@ -792,21 +802,21 @@ func (msgs Messages) BackgroundImageCenter() string {
 	return Catalog.Format(msgs.locale, "backgroundImageCenter", nil)
 }
 
-// BackgroundImageOpacity says "Image opacity"
+// BackgroundImageOpacity says "Transparency"
 // in the language the app shows.
 func BackgroundImageOpacity() string { return In(i18n.Locale()).BackgroundImageOpacity() }
 
-// BackgroundImageOpacity says "Image opacity"
+// BackgroundImageOpacity says "Transparency"
 // in the language of msgs.
 func (msgs Messages) BackgroundImageOpacity() string {
 	return Catalog.Format(msgs.locale, "backgroundImageOpacity", nil)
 }
 
-// BackgroundImageOpacityName says "image opacity"
+// BackgroundImageOpacityName says "transparency"
 // in the language the app shows.
 func BackgroundImageOpacityName() string { return In(i18n.Locale()).BackgroundImageOpacityName() }
 
-// BackgroundImageOpacityName says "image opacity"
+// BackgroundImageOpacityName says "transparency"
 // in the language of msgs.
 func (msgs Messages) BackgroundImageOpacityName() string {
 	return Catalog.Format(msgs.locale, "backgroundImageOpacityName", nil)
@@ -842,11 +852,11 @@ func (msgs Messages) BackgroundImagePanes() string {
 	return Catalog.Format(msgs.locale, "backgroundImagePanes", nil)
 }
 
-// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; lower its opacity when the text becomes hard to read."
+// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; raise its transparency when the text becomes hard to…"
 // in the language the app shows.
 func BackgroundImageDetail() string { return In(i18n.Locale()).BackgroundImageDetail() }
 
-// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; lower its opacity when the text becomes hard to read."
+// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; raise its transparency when the text becomes hard to…"
 // in the language of msgs.
 func (msgs Messages) BackgroundImageDetail() string {
 	return Catalog.Format(msgs.locale, "backgroundImageDetail", nil)
@@ -1882,6 +1892,26 @@ func CommandPalettePlaceholder() string { return In(i18n.Locale()).CommandPalett
 // in the language of msgs.
 func (msgs Messages) CommandPalettePlaceholder() string {
 	return Catalog.Format(msgs.locale, "commandPalettePlaceholder", nil)
+}
+
+// PalettePanes says "Panes"
+// in the language the app shows.
+func PalettePanes() string { return In(i18n.Locale()).PalettePanes() }
+
+// PalettePanes says "Panes"
+// in the language of msgs.
+func (msgs Messages) PalettePanes() string {
+	return Catalog.Format(msgs.locale, "palettePanes", nil)
+}
+
+// PaletteCommands says "Commands"
+// in the language the app shows.
+func PaletteCommands() string { return In(i18n.Locale()).PaletteCommands() }
+
+// PaletteCommands says "Commands"
+// in the language of msgs.
+func (msgs Messages) PaletteCommands() string {
+	return Catalog.Format(msgs.locale, "paletteCommands", nil)
 }
 
 // NoMatches says "No matches"

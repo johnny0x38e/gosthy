@@ -434,7 +434,7 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 			}
 			a.tiles(c, k, t)
 			if a.renaming == t && a.sidebarVisible() {
-				a.renameField(c, t, name)
+				a.renameField(c, k, t, name)
 				return
 			}
 			name, detail := t.label()

@@ -51,13 +51,8 @@ func TestTerminalScrollbarInset(t *testing.T) {
 			themed.ThumbWidth, themed.TrackWidth, tightScrollbarThumbW, tightScrollbarTrackW)
 	}
 	inset := (themed.TrackWidth - themed.ThumbWidth) / 2
-	if math.Abs(float64(inset-0.2)) > 1e-5 {
-		t.Fatalf("themed edge inset %v DIP, want 0.2", inset)
-	}
-	// Drag-grow would pull the thumb 2 DIP toward the content; it must
-	// stay off, or a drag would erase the 0.2 DIP inset.
-	if themed.ThumbWidth+2 <= themed.TrackWidth {
-		t.Fatalf("drag-grow is on (thumb+2=%v <= track %v), want it off", themed.ThumbWidth+2, themed.TrackWidth)
+	if math.Abs(float64(inset-tightScrollbarInset)) > 1e-5 {
+		t.Fatalf("themed edge inset %v DIP, want %v", inset, tightScrollbarInset)
 	}
 }
 
@@ -328,16 +323,13 @@ func TestSidebarListScrollbarStyle(t *testing.T) {
 		t.Fatalf("sidebar list style thumb=%v track=%v, want %v and %v",
 			got.ThumbWidth, got.TrackWidth, tightScrollbarThumbW, tightScrollbarTrackW)
 	}
-	if inset := (got.TrackWidth - got.ThumbWidth) / 2; math.Abs(float64(inset-0.2)) > 1e-5 {
-		t.Fatalf("sidebar list edge inset %v DIP, want 0.2", inset)
-	}
-	if got.ThumbWidth+2 <= got.TrackWidth {
-		t.Fatalf("drag-grow is on (thumb+2=%v <= track %v), want it off", got.ThumbWidth+2, got.TrackWidth)
+	if inset := (got.TrackWidth - got.ThumbWidth) / 2; math.Abs(float64(inset-tightScrollbarInset)) > 1e-5 {
+		t.Fatalf("sidebar list edge inset %v DIP, want %v", inset, tightScrollbarInset)
 	}
 }
 
 // snapInset is mygo's paint snap (round edges to whole device pixels)
-// applied to a 0.2 DIP logical inset from a box whose right edge is right.
+// applied to a logical inset from a box whose right edge is right.
 func snapInset(right, scale, inset float32) int {
 	round := func(v float32) float32 { return float32(math.Round(float64(v))) }
 	edge := round(right * scale)
@@ -346,25 +338,20 @@ func snapInset(right, scale, inset float32) int {
 }
 
 func TestTightScrollbarDeviceSnap(t *testing.T) {
-	const inset = float32(0.2)
-	// Integer-aligned right edges (typical pane/sidebar boxes) snap the
-	// 0.2 DIP gap to 0 device pixels at 1x and at 2x (0.2 / 0.4 px).
-	for _, scale := range []float32{1, 2} {
-		if got := snapInset(80, scale, inset); got != 0 {
-			t.Errorf("scale %v, right 80: snapped inset %d px, want 0", scale, got)
-		}
+	inset := tightScrollbarInset
+	// 2 DIP survives snapping on an integer-aligned box: 2 device pixels
+	// at 1x, 4 at 2x.
+	if got := snapInset(80, 1, inset); got != 2 {
+		t.Errorf("scale 1, right 80: snapped inset %d px, want 2", got)
 	}
-	// A half-pixel (2x) or 0.6 DIP (1x) right edge can snap the same
-	// gap to 1 device pixel.
-	if got := snapInset(80.3, 2, inset); got != 1 { // 2R = 160.6
-		t.Errorf("scale 2, right 80.3: snapped inset %d px, want 1", got)
-	}
-	if got := snapInset(80.6, 1, inset); got != 1 {
-		t.Errorf("scale 1, right 80.6: snapped inset %d px, want 1", got)
+	if got := snapInset(80, 2, inset); got != 4 {
+		t.Errorf("scale 2, right 80: snapped inset %d px, want 4", got)
 	}
 
-	// Render an integer-aligned box at 1x and 2x and count the gap.
-	for _, scale := range []float32{1, 2} {
+	for _, tc := range []struct {
+		scale float32
+		want  int
+	}{{1, 2}, {2, 4}} {
 		style := tightScrollbarStyle()
 		style.Thumb = ui.RGBA(255, 255, 255, 1)
 		tt := ui.NewTester(func(c *ui.Context) {
@@ -373,7 +360,7 @@ func TestTightScrollbarDeviceSnap(t *testing.T) {
 				p.Scrollbar(s, ui.ScrollbarState{})
 			})
 		}, 80, 200)
-		tt.SetScale(scale)
+		tt.SetScale(tc.scale)
 		tt.Frame()
 		img := tt.Image()
 		gap := -1
@@ -389,8 +376,8 @@ func TestTightScrollbarDeviceSnap(t *testing.T) {
 				}
 			}
 		}
-		if gap != 0 {
-			t.Errorf("scale %v rendered inset %d device px, want 0 on an integer-aligned box", scale, gap)
+		if gap != tc.want {
+			t.Errorf("scale %v rendered inset %d device px, want %d on an integer-aligned box", tc.scale, gap, tc.want)
 		}
 	}
 }

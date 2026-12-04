@@ -1,10 +1,8 @@
 package app
 
 import (
-	"image"
 	"image/color"
-	"image/draw"
-	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,7 +92,7 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	settings.SetTitleBar(bar)
 	settings.Frame()
 	sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
-	if !ok || abs(sheet.Bounds.Y-(bar.Bottom+paneInset())) > 0.5 {
+	if !ok || abs(sheet.Bounds.Y-bar.Bottom) > 0.5 {
 		t.Errorf("settings sheet %+v should start below the caption", sheet.Bounds)
 	}
 }
@@ -124,7 +122,29 @@ func TestGlassStrengthChangesWindowBackdrop(t *testing.T) {
 	}
 }
 
-func TestOppositePaletteGlassKeepsTextReadable(t *testing.T) {
+// A glass pane is toned once: the window's tone leaves the pane out, so
+// the pane's alpha follows the intensity rather than its square.
+func TestGlassPaneToneIsLinear(t *testing.T) {
+	a, main := newTestApp(t)
+	config.Prefs = config.Settings{Material: config.MaterialGlass, PaneStyle: config.PaneComfortable}
+	main.SetVibrancy(true)
+	for _, step := range []struct {
+		strength float64
+		alpha    uint8
+	}{{25, 191}, {50, 128}, {75, 64}} {
+		config.Prefs.GlassIntensity = step.strength
+		main.Frame()
+		main.Advance(200 * time.Millisecond)
+		main.Frame()
+		pane := a.tab().Focus.bounds
+		got := main.Image().RGBAAt(int(pane.X+pane.W/2), int(pane.Y+pane.H/2)).A
+		if diff := int(got) - int(step.alpha); diff < -3 || diff > 3 {
+			t.Errorf("intensity %v: pane alpha %d, want about %d", step.strength, got, step.alpha)
+		}
+	}
+}
+
+func TestOppositePaletteGlassStaysClearAtFullIntensity(t *testing.T) {
 	a, main := newTestApp(t)
 	config.Prefs = config.Settings{
 		Material:         config.MaterialGlass,
@@ -134,43 +154,19 @@ func TestOppositePaletteGlassKeepsTextReadable(t *testing.T) {
 	}
 	a.palettes = [2]theme.Palette{}
 	main.SetVibrancy(true)
-	luminance := func(r, g, b uint8) float64 {
-		linear := func(v uint8) float64 {
-			s := float64(v) / 255
-			if s <= 0.04045 {
-				return s / 12.92
-			}
-			return math.Pow((s+0.055)/1.055, 2.4)
-		}
-		return 0.2126*linear(r) + 0.7152*linear(g) + 0.0722*linear(b)
-	}
 	for _, dark := range []bool{false, true} {
 		main.SetDark(dark)
 		main.Frame()
 		main.Advance(200 * time.Millisecond)
 		pane := a.tab().Focus.bounds
 		x, y := int(pane.X+pane.W/2), int(pane.Y+pane.H/2)
-		frame := main.Image()
-		if alpha := frame.RGBAAt(x, y).A; alpha == 0 || alpha == 255 {
-			t.Errorf("dark=%v: pane %v alpha=%d, want a translucent palette", dark, pane, alpha)
-		}
-		foreground := a.paletteFor(dark).Theme.Foreground
-		fg := luminance(foreground.R, foreground.G, foreground.B)
-		for _, backdrop := range []color.Color{color.Black, color.White} {
-			pixel := image.NewRGBA(image.Rect(0, 0, 1, 1))
-			pixel.Set(0, 0, backdrop)
-			draw.Draw(pixel, pixel.Bounds(), frame, image.Pt(x, y), draw.Over)
-			bg := pixel.RGBAAt(0, 0)
-			back := luminance(bg.R, bg.G, bg.B)
-			ratio := (max(fg, back) + 0.05) / (min(fg, back) + 0.05)
-			if ratio < 4.5 {
-				t.Errorf("dark=%v backdrop=%v: text contrast=%.2f, want at least 4.5", dark, backdrop, ratio)
-			}
+		if alpha := main.Image().RGBAAt(x, y).A; alpha != 0 {
+			t.Errorf("dark=%v: pane %v alpha=%d, want clear glass", dark, pane, alpha)
 		}
 	}
 }
 
-func TestPaneOnlyGlassKeepsChromeOpaque(t *testing.T) {
+func TestClassicWindowKeepsPanesOpaque(t *testing.T) {
 	a, main := newTestApp(t)
 	config.Prefs = config.Settings{
 		Material:             config.MaterialClassic,
@@ -180,49 +176,11 @@ func TestPaneOnlyGlassKeepsChromeOpaque(t *testing.T) {
 		UnfocusedPaneOpacity: config.DefaultUnfocusedPaneOpacity,
 	}
 	main.SetVibrancy(true)
-	a.split(false)
-	for _, position := range []string{config.TabBarTop, config.TabBarBottom, config.TabBarLeft, config.TabBarRight} {
-		config.Prefs.TabBarPosition = position
-		main.Frame()
-		main.Advance(300 * time.Millisecond)
-		main.Frame()
-		panes := a.tab().panes()
-		if len(panes) != 2 {
-			t.Fatalf("%s: got %d panes, want 2", position, len(panes))
-		}
-		frame := main.Image()
-		for _, pane := range panes {
-			r := pane.bounds
-			if alpha := frame.RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2)).A; alpha == 0 || alpha == 255 {
-				t.Errorf("%s: pane %v alpha=%d, want a translucent pane", position, r, alpha)
-			}
-		}
-		var chromeX, chromeY int
-		switch position {
-		case config.TabBarTop:
-			chromeX, chromeY = frame.Bounds().Dx()/2, 5
-		case config.TabBarBottom:
-			chromeX, chromeY = frame.Bounds().Dx()/2, frame.Bounds().Dy()-5
-		case config.TabBarLeft:
-			chromeX, chromeY = 30, frame.Bounds().Dy()/2
-		case config.TabBarRight:
-			chromeX, chromeY = frame.Bounds().Dx()-30, frame.Bounds().Dy()/2
-		}
-		if alpha := frame.RGBAAt(chromeX, chromeY).A; alpha != 255 {
-			t.Errorf("%s: chrome alpha=%d, want 255", position, alpha)
-		}
-		left, right := panes[0].bounds, panes[1].bounds
-		if alpha := frame.RGBAAt(int((left.X+left.W+right.X)/2), int(left.Y+left.H/2)).A; alpha != 255 {
-			t.Errorf("%s: divider alpha=%d, want 255", position, alpha)
-		}
-	}
-	main.SetPreferences(ui.Preferences{ReduceTransparency: true})
+	main.Frame()
 	main.Advance(300 * time.Millisecond)
-	for _, pane := range a.tab().panes() {
-		r := pane.bounds
-		if alpha := main.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2)).A; alpha != 255 {
-			t.Errorf("reduce transparency: pane alpha=%d, want 255", alpha)
-		}
+	r := a.tab().Focus.bounds
+	if alpha := main.Image().RGBAAt(int(r.X+r.W/2), int(r.Y+r.H/2)).A; alpha != 255 {
+		t.Errorf("Classic window pane alpha=%d, want 255", alpha)
 	}
 }
 
@@ -265,22 +223,17 @@ func TestGlassSurfaceHighlights(t *testing.T) {
 			t.Fatalf("%s: selected tab not found", position)
 		}
 		frame := main.Image()
-		for _, surface := range []struct {
-			name   string
-			bounds ui.Rect
-		}{{"pane", a.tab().Focus.bounds}, {"tab", tab.Bounds}} {
-			r := surface.bounds
-			x, top := int((r.X+r.W*0.75)*2), int(r.Y*2)
-			inside := luminance(frame.RGBAAt(x, top+10))
-			peak := float64(0)
-			for dy := range 5 {
-				peak = max(peak, luminance(frame.RGBAAt(x, top+dy)))
-			}
-			contrast := peak - inside
-			if contrast < 25 || contrast > 85 {
-				t.Errorf("%s %s: edge brightness differs from the interior by %.1f, want 25–85",
-					position, surface.name, contrast)
-			}
+		r := tab.Bounds
+		x, top := int((r.X+r.W*0.75)*2), int(r.Y*2)
+		inside := luminance(frame.RGBAAt(x, top+10))
+		peak := float64(0)
+		for dy := range 5 {
+			peak = max(peak, luminance(frame.RGBAAt(x, top+dy)))
+		}
+		contrast := peak - inside
+		if contrast < 25 || contrast > 85 {
+			t.Errorf("%s tab: edge brightness differs from the interior by %.1f, want 25–85",
+				position, contrast)
 		}
 	}
 }
@@ -359,42 +312,34 @@ func nearColor(got, want color.RGBA, tolerance int) bool {
 	return off(got.R, want.R) && off(got.G, want.G) && off(got.B, want.B) && off(got.A, want.A)
 }
 
-func TestSettingsSheetSharesPaneStyle(t *testing.T) {
-	a, main := newTestApp(t)
-	config.Prefs.Material = config.MaterialGlass
-	config.Prefs.TabBarPosition = config.TabBarLeft
+func TestSettingsSheetIgnoresPaneStyle(t *testing.T) {
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	a := &App{}
 	settings := ui.NewTester(a.settingsView, 720, 680)
-	main.SetVibrancy(true)
-	settings.SetVibrancy(true)
-	for _, dark := range []bool{false, true} {
-		main.SetDark(dark)
-		settings.SetDark(dark)
-		for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
-			config.Prefs.PaneStyle = style
-			for _, strength := range []float64{0, 45, 100} {
-				config.Prefs.GlassIntensity = strength
-				main.Frame()
-				settings.Frame()
-				main.Advance(200 * time.Millisecond)
-				settings.Advance(200 * time.Millisecond)
-				pane := a.tab().Focus.bounds
-				sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
-				if !ok {
-					t.Fatal("settings sheet is missing")
-				}
-				mainAlpha := main.Image().RGBAAt(int(pane.X+pane.W/2), int(pane.Y)+10).A
-				sheetAlpha := settings.Image().RGBAAt(int(sheet.Bounds.X+sheet.Bounds.W/2), int(sheet.Bounds.Y)+10).A
-				if delta := abs(float32(mainAlpha) - float32(sheetAlpha)); delta > 1 {
-					t.Errorf("%s dark=%v glass=%.0f: pane alpha=%d, sheet=%d",
-						style, dark, strength, mainAlpha, sheetAlpha)
-				}
-			}
-			header, headerOK := settings.AccessByRole(ui.RoleBanner, "Settings")
-			sidebar, sidebarOK := settings.AccessByRole(ui.RoleBanner, "Title Bar")
-			if !headerOK || !sidebarOK || midY(header.Bounds) != midY(sidebar.Bounds) {
-				t.Errorf("%s: settings header %v and sidebar title bar %v have different centerlines",
-					style, header.Bounds, sidebar.Bounds)
-			}
+	var first ui.Rect
+	for i, style := range []string{config.PaneComfortable, config.PaneCompact} {
+		config.Prefs.PaneStyle = style
+		settings.Frame()
+		sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
+		if !ok {
+			t.Fatal("settings sheet is missing")
+		}
+		if sheet.Bounds.Y != 0 || abs(sheet.Bounds.X-200) > 0.5 {
+			t.Errorf("%s: settings sheet %+v should sit flush beside the sidebar", style, sheet.Bounds)
+		}
+		header, headerOK := settings.AccessByRole(ui.RoleBanner, "Settings")
+		sidebar, sidebarOK := settings.AccessByRole(ui.RoleBanner, "Title Bar")
+		if !headerOK || !sidebarOK || midY(header.Bounds) != midY(sidebar.Bounds) {
+			t.Errorf("%s: settings header %v and sidebar title bar %v have different centerlines",
+				style, header.Bounds, sidebar.Bounds)
+		}
+		if i == 0 {
+			first = sheet.Bounds
+			continue
+		}
+		if sheet.Bounds != first {
+			t.Errorf("pane style %s moved the settings sheet from %+v to %+v", style, first, sheet.Bounds)
 		}
 	}
 }
@@ -424,4 +369,111 @@ func TestSidebarTooltipFollowsAppearance(t *testing.T) {
 			t.Errorf("dark=%v: tooltip background = %v, want %v", dark, got, want)
 		}
 	}
+}
+
+// The header overlays the terminal: a program background fills the title
+// band, and the first cells sit below the buttons instead of under them.
+func TestHeaderOverlaysTerminalPadding(t *testing.T) {
+	for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
+		t.Run(style, func(t *testing.T) {
+			a, tt := newTestApp(t)
+			p := a.tab().Focus
+			waitFor(t, tt, "the shell", func() bool {
+				return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt)
+			})
+			if config.Prefs.PaneStyle != style {
+				was := p.term
+				a.setPaneStyle(style)
+				waitFor(t, tt, "overlay padding", func() bool {
+					return p.term != nil && p.term != was && p.chromePad == overlayChromePad() &&
+						strings.Contains(p.term.Text(), testShell.prompt)
+				})
+			} else {
+				waitFor(t, tt, "overlay padding", func() bool {
+					return p.chromePad == overlayChromePad()
+				})
+			}
+			p.term.Feed([]byte("\x1b]11;#00c850\x07"))
+			tt.Frame()
+			tt.Frame()
+			pane := p.bounds
+			img := tt.Image()
+			midX, midY := pane.X+pane.W/2, pane.Y+10
+			gotHeader := img.RGBAAt(int(midX), int(midY))
+			wantHeader := color.RGBA{R: 0, G: 200, B: 80, A: 255}
+			if !nearColor(gotHeader, wantHeader, 12) {
+				t.Errorf("header band: got %v, want the program background %v", gotHeader, wantHeader)
+			}
+			tt.ClickAt(midX, midY)
+			tt.Type("header-probe")
+			tt.Frame()
+			if strings.Contains(p.term.Text(), "header-probe") {
+				t.Error("typing in the header band reached the grid")
+			}
+			tt.ClickAt(midX, pane.Y+p.chromePad+12)
+			tt.Type("grid-probe")
+			waitFor(t, tt, "typing below the overlay", func() bool {
+				return strings.Contains(p.term.Text(), "grid-probe")
+			})
+		})
+	}
+}
+
+// An overlay header sits on the terminal: a dark program in a light window
+// uses light title text, not the window's dark chrome.
+func TestOverlayHeaderFollowsProgramBackground(t *testing.T) {
+	for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
+		t.Run(style, func(t *testing.T) {
+			a, tt := newTestApp(t)
+			tt.SetDark(false)
+			p := a.tab().Focus
+			waitFor(t, tt, "the shell", func() bool {
+				return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt)
+			})
+			if config.Prefs.PaneStyle != style {
+				was := p.term
+				a.setPaneStyle(style)
+				waitFor(t, tt, "overlay padding", func() bool {
+					return p.term != nil && p.term != was && p.chromePad == overlayChromePad() &&
+						strings.Contains(p.term.Text(), testShell.prompt)
+				})
+			} else {
+				waitFor(t, tt, "overlay padding", func() bool {
+					return p.chromePad == overlayChromePad()
+				})
+			}
+			assertBrightOverlayTitle := func(why string) {
+				t.Helper()
+				tt.Frame()
+				tt.Frame()
+				if n := overlayTitlePeak(tt, p); n < 300 {
+					t.Errorf("%s: overlay title is too dark (peak luminance %d)", why, n)
+				}
+			}
+			osc := []byte("\x1b]11;#141428\x07")
+			p.term.Feed(osc)
+			p.watchProgramColors(osc)
+			assertBrightOverlayTitle("OSC 11")
+
+			p.watchProgramColors([]byte("\x1b]111\x07"))
+			// Grok Build and Ghostty snapshots use alt-screen + 48:2::, not OSC 11.
+			sgr := []byte("\x1b[0;48:2::20:20:24m\x1b[2J\x1b[?1049h")
+			p.term.Feed(sgr)
+			p.watchProgramColors(sgr)
+			assertBrightOverlayTitle("alt-screen cell fill")
+		})
+	}
+}
+
+func overlayTitlePeak(tt *ui.Tester, p *Pane) int {
+	pane := p.bounds
+	img := tt.Image()
+	bright := 0
+	for y := int(pane.Y) + 8; y < int(pane.Y)+28; y++ {
+		for x := int(pane.X) + 24; x < int(pane.X)+200; x++ {
+			c := img.RGBAAt(x, y)
+			bright = max(bright, int(c.R)+int(c.G)+int(c.B))
+		}
+	}
+	return bright
 }

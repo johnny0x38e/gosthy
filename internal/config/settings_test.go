@@ -23,7 +23,7 @@ func TestLoadGlassIntensity(t *testing.T) {
 		{`{"material":"glass","termPalette":"Gosthy Dark"}`, DefaultGlassIntensity, true, true},
 		{`{"material":"glass","glassIntensity":0}`, 0, true, true},
 		{`{"material":"glass","paneMaterial":"Classic","glassIntensity":150}`, 100, true, false},
-		{`{"material":"classic","paneMaterial":" Glass "}`, DefaultGlassIntensity, false, true},
+		{`{"material":"classic","paneMaterial":" Glass "}`, DefaultGlassIntensity, false, false},
 		{`{"material":"glass","paneMaterial":"unsupported"}`, DefaultGlassIntensity, true, true},
 	} {
 		if err := os.WriteFile(Path(), []byte(tc.data), 0o600); err != nil {
@@ -217,6 +217,26 @@ func TestUnfocusedPaneOpacity(t *testing.T) {
 	}
 }
 
+func TestLoadBackgroundBlur(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	for _, tc := range []struct {
+		data string
+		want float64
+	}{
+		{`{}`, 0},
+		{`{"backgroundBlur":20}`, 20},
+		{`{"backgroundBlur":-5}`, 0},
+		{`{"backgroundBlur":200}`, 100},
+	} {
+		if err := os.WriteFile(Path(), []byte(tc.data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := loadSettings().BackgroundBlur; got != tc.want {
+			t.Errorf("%s: blur %v, want %v", tc.data, got, tc.want)
+		}
+	}
+}
+
 func TestBackgroundImagePreferences(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	old := Prefs
@@ -236,7 +256,8 @@ func TestBackgroundImagePreferences(t *testing.T) {
 	Save()
 	loaded := loadSettings()
 	if loaded.BackgroundImage != "/tmp/wall.png" || loaded.BackgroundFit() != BackgroundImageCenter ||
-		loaded.BackgroundScope() != BackgroundImageWindow || loaded.BackgroundImageOpacity != 0.4 {
+		loaded.BackgroundScope() != BackgroundImageWindow || loaded.BackgroundImageOpacity != 0.4 ||
+		loaded.ImageTransparency != 60 {
 		t.Fatalf("saved picture: %+v", loaded)
 	}
 	for _, tc := range []struct {

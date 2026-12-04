@@ -10,6 +10,34 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+### English
+
+- Restyle the command palette to match the rest of Gosthy: the host popover's shadow and opaque panel, no window dimming, a pill search field, capsule rows, plain shortcut text, per-command icons, and separate Panes and Commands groups.
+- Keep Settings flush and square, like Compact panes, so Comfortable and Compact only change the terminal window.
+- Extend full-screen program colors into the terminal padding so TUIs reach the edges of the view.
+- Overlay pane headers on the terminal so full-screen programs fill the title band in Comfortable and Compact, with the first grid line still below the buttons.
+- Color overlay pane titles for the program's background, so a dark TUI in a light window keeps readable title text.
+- A Classic window keeps Classic panes. Glass panes are available only when the window itself is Glass.
+- Add a Background blur slider for the background picture, as Ghostty's background-blur-radius, with even steps along the slider. The blurred picture is rendered once in the background and reused, so a blurred background costs no more per frame than a sharp one.
+- Glass transparency is linear: a glass pane is toned once rather than over the window's tone, and 100% leaves it clear, with no extra gradient, wash, or opposite-palette floor.
+- Call the glass slider Glass transparency, and show the background picture's transparency instead of opacity. Glass transparency, picture transparency, background blur, and unfocused pane opacity use sliders. A Background blur tooltip explains that a new blur appears after a short wait.
+- Keep a 2 DIP gap between scrollbars and the view's edge, so they no longer sit flush after pixel snapping.
+- Style the in-place tab rename field like the other text inputs: vertically centered text, and a 3 DIP accent stroke instead of the native focus ring.
+
+### 简体中文
+
+- 命令面板改成与其余界面一致：主机弹层那套阴影和实心底色、不再压暗窗口、胶囊搜索框、胶囊行、快捷键为浅色文字、命令使用各自图标，并分为「窗格」与「命令」两组。
+- 设置窗口固定为贴边直角，与紧凑窗格相同，「舒适」和「紧凑」只改变终端窗口。
+- 全屏程序的颜色延伸到终端 padding，TUI 铺到视图边缘。
+- 舒适和紧凑窗格的标题栏都叠在终端上，全屏程序的颜色填进标题一带，第一行格子仍在按钮下方。
+- 叠在终端上的窗格标题跟程序背景走，浅色窗口里的深色 TUI 标题仍可读。
+- 窗口为经典时窗格也是经典，只有窗口为玻璃时才能把窗格设成玻璃。
+- 背景图片增加「背景模糊」滑杆，对应 Ghostty 的 background-blur-radius，滑杆每一段的变化接近均匀。模糊后的图片在后台渲染一次并重复使用，开启模糊后每帧的开销与清晰图片相同。
+- 玻璃透明度改为线性：玻璃窗格只着色一层，不再叠在窗口那层着色上；100% 时完全通透，不再做渐变、罩高光，也不在主题相反时保底压色。
+- 「玻璃效果强度」改为「玻璃透明度」；背景图片的「不透明度」改为「透明度」，数字表示透明程度。玻璃透明度、图片透明度、背景模糊和失焦窗格不透明度都用滑杆。「背景模糊」增加说明：新模糊在后台渲染，所以会稍晚出现。
+- 滚动条与视图边缘留 2 DIP，像素对齐后不再贴边。
+- 标签页就地重命名的输入框与其他输入框一致：文字垂直居中，焦点为 3 DIP 的强调色描边，不再用系统默认的选中圈。
+
 ## [v0.1.9] - 2026-12-03
 
 ### English

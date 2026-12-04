@@ -32,6 +32,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsInterfacePage, locales.Messages.WindowMaterial, false, false},
 	{settingsInterfacePage, locales.Messages.PaneMaterial, false, false},
 	{settingsInterfacePage, locales.Messages.GlassIntensity, false, false},
+	{settingsInterfacePage, locales.Messages.BackgroundBlur, false, false},
 	{settingsInterfacePage, locales.Messages.TabBarPosition, false, false},
 	{settingsInterfacePage, locales.Messages.PaneStyle, false, false},
 	{settingsInterfacePage, locales.Messages.DefaultSplitDirection, false, false},

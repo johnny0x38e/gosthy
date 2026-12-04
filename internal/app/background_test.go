@@ -183,11 +183,10 @@ func TestBackgroundImageAcrossWindow(t *testing.T) {
 	}
 }
 
-func TestBackgroundWindowPictureInPaneOnlyGlass(t *testing.T) {
+func TestBackgroundWindowPictureShowsInSidebar(t *testing.T) {
 	a, tt := newTestApp(t)
 	config.Prefs.Material = config.MaterialClassic
-	config.Prefs.PaneMaterial = config.MaterialGlass
-	config.Prefs.GlassIntensity = config.DefaultGlassIntensity
+	config.Prefs.PaneMaterial = ""
 	config.Prefs.FollowTerminalTheme = false
 	config.Prefs.PaneStyle = config.PaneCompact
 	config.Prefs.TabBarPosition = config.TabBarLeft
@@ -200,8 +199,6 @@ func TestBackgroundWindowPictureInPaneOnlyGlass(t *testing.T) {
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
 
-	// Pane-only glass fills the chrome with the window's color, but a
-	// window picture shows there instead.
 	pane := a.tab().Focus.bounds
 	if got := tt.Image().RGBAAt(20, int(pane.Y+pane.H/2)); !nearColor(got, backgroundRed, 2) {
 		t.Fatalf("sidebar picture = %v, want %v", got, backgroundRed)
@@ -257,6 +254,80 @@ func TestUnfocusedPaneVeilsItsWholeCard(t *testing.T) {
 	}
 }
 
+func TestBlurPicture(t *testing.T) {
+	src, err := readBackgroundImage(writeBackgroundImage(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := blurPicture(src, 64, 64, 4)
+	if b := img.Bounds(); b.Dx() != 64 || b.Dy() != 64 {
+		t.Fatalf("blurred size = %v, want 64×64", b)
+	}
+	// The split mixes, while the edges, mirrored before blurring, keep
+	// their color and stay opaque.
+	if got := img.RGBAAt(32, 32); got.R < 80 || got.B < 80 || got.A != 255 {
+		t.Fatalf("blurred split = %v, want red and blue mixed", got)
+	}
+	for _, pt := range []image.Point{{0, 0}, {0, 63}, {1, 32}} {
+		if got := img.RGBAAt(pt.X, pt.Y); !nearColor(got, backgroundRed, 3) {
+			t.Errorf("blurred left edge at %v = %v, want %v", pt, got, backgroundRed)
+		}
+	}
+	if got := img.RGBAAt(63, 63); !nearColor(got, backgroundBlue, 3) {
+		t.Errorf("blurred corner = %v, want %v", got, backgroundBlue)
+	}
+}
+
+func TestBlurKeyFor(t *testing.T) {
+	frame := ui.Rect{W: 800, H: 400}
+	key, ok := blurKeyFor("/wall.png", config.BackgroundImageStretch, frame, 100, 100, 20)
+	// A blur of 20 DIPs renders a tenth the size at 2 pixels.
+	if !ok || key.w != 80 || key.h != 40 || key.sigma != 2 {
+		t.Fatalf("stretch key = %+v, %v", key, ok)
+	}
+	key, ok = blurKeyFor("/wall.png", config.BackgroundImageCover, frame, 100, 100, 0.5)
+	// A faint blur of a large picture stops at the largest rendered side.
+	if !ok || key.w != maxBlurWorkSide || key.h != maxBlurWorkSide || key.sigma != 1.25 {
+		t.Fatalf("cover key = %+v, %v", key, ok)
+	}
+	if _, ok := blurKeyFor("/wall.png", config.BackgroundImageStretch, frame, 100, 100, 0); ok {
+		t.Fatal("a sharp picture asked for a blur")
+	}
+	if _, ok := blurKeyFor("/wall.png", config.BackgroundImageStretch, ui.Rect{}, 100, 100, 20); ok {
+		t.Fatal("an unlaid pane asked for a blur")
+	}
+}
+
+func TestPaneDrawsCachedBlur(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.Material = config.MaterialClassic
+	config.Prefs.PaneMaterial = ""
+	config.Prefs.FollowTerminalTheme = false
+	config.Prefs.PaneStyle = config.PaneCompact
+	config.Prefs.BackgroundImageFit = config.BackgroundImageStretch
+	config.Prefs.BackgroundImageScope = config.BackgroundImagePanes
+	config.Prefs.BackgroundImageOpacity = 1
+	config.Prefs.BackgroundBlur = 100
+	loadBackgroundPicture(t, a, writeBackgroundImage(t))
+	tt.Frame()
+	tt.Advance(200 * time.Millisecond)
+
+	deadline := time.Now().Add(10 * time.Second)
+	for a.paneBackground(a.tab().Focus.bounds).blurred == nil {
+		if time.Now().After(deadline) {
+			t.Fatal("the blurred picture was not cached")
+		}
+		time.Sleep(10 * time.Millisecond)
+		tt.Frame()
+	}
+	tt.Frame()
+	pane := a.tab().Focus.bounds
+	x, y := int(pane.X+pane.W/2), int(pane.Y+pane.H-4)
+	if got := tt.Image().RGBAAt(x, y); got.R < 60 || got.B < 60 {
+		t.Fatalf("pane center = %v, want the picture's halves blurred together", got)
+	}
+}
+
 func TestBackgroundImageSettings(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	previous := config.Prefs
@@ -265,7 +336,7 @@ func TestBackgroundImageSettings(t *testing.T) {
 	a := &App{}
 	view := ui.NewTester(a.settingsView, 720, 1000)
 	for _, text := range []string{
-		"Background Image", "None", "Choose…", "Image fit", "Image opacity", "Applies to",
+		"Background Image", "None", "Choose…", "Image fit", "Transparency", "Applies to",
 		"Cover", "Contain", "Stretch", "Center", "Whole window", "Terminal panes",
 	} {
 		if !view.HasText(text) {
@@ -280,16 +351,43 @@ func TestBackgroundImageSettings(t *testing.T) {
 	}
 	click("Center")
 	click("Whole window")
-	click("Decrease image opacity")
+	transparency, ok := view.AccessByRole(ui.RoleSlider, "Transparency")
+	if !ok {
+		t.Fatal("background image has no transparency slider")
+	}
+	view.ClickAt(transparency.Bounds.X+transparency.Bounds.W/2, midY(transparency.Bounds))
+	view.Key(0, ui.KeyEnd)
+	view.Frame()
 	if config.Prefs.BackgroundFit() != config.BackgroundImageCenter ||
 		config.Prefs.BackgroundScope() != config.BackgroundImageWindow ||
-		config.Prefs.BackgroundImageOpacity != 0.95 {
+		config.Prefs.BackgroundImageOpacity != 0 {
 		t.Fatalf("background image preferences: %+v", config.Prefs)
+	}
+	if view.HasText("Background blur") {
+		t.Fatal("background blur is visible without a picture")
 	}
 	config.Prefs.BackgroundImage = "/pictures/wall.png"
 	view.Frame()
 	if !view.HasText("wall.png") || !view.HasText("Remove Background Image") {
 		t.Fatalf("chosen picture is missing: %v", view.Texts())
+	}
+	blur, ok := view.AccessByRole(ui.RoleSlider, "Background blur")
+	if !ok {
+		t.Fatal("a picture has no background blur")
+	}
+	const blurTip = "The new blur is rendered in the background, so it appears after a short wait."
+	if blur.Description != blurTip {
+		t.Fatalf("background blur description = %q", blur.Description)
+	}
+	view.Move(blur.Bounds.X+8, midY(blur.Bounds))
+	view.Advance(time.Second)
+	if !view.HasText(blurTip) {
+		t.Fatalf("background blur tooltip missing: %v", view.Texts())
+	}
+	view.ClickAt(blur.Bounds.X+blur.Bounds.W/2, midY(blur.Bounds))
+	view.Key(0, ui.KeyEnd)
+	if config.Prefs.BackgroundBlur != 100 {
+		t.Fatalf("background blur after End = %v", config.Prefs.BackgroundBlur)
 	}
 	click("Remove Background Image")
 	if config.Prefs.BackgroundImage != "" {
@@ -297,7 +395,7 @@ func TestBackgroundImageSettings(t *testing.T) {
 	}
 	view.SetLocale("zh-Hans")
 	for _, text := range []string{
-		"背景图片", "无", "选择…", "填充方式", "图片不透明度", "适用范围",
+		"背景图片", "无", "选择…", "填充方式", "透明度", "适用范围",
 		"铺满", "适应", "拉伸", "居中", "整个窗口", "仅终端窗格",
 	} {
 		if !view.HasText(text) {

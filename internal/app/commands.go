@@ -648,11 +648,21 @@ func (a *App) shortcuts(c *ui.Context) {
 	}
 }
 
+const (
+	palettePanelW    = 560
+	palettePanelMaxH = 440
+	palettePanelR    = 16
+	paletteListMaxH  = 384
+	paletteSectionH  = 22
+)
+
 // paletteItem is a row of the command palette: a command, or a pane to
 // go to.
 type paletteItem struct {
 	title, detail, keys string
 	glyph               string
+	rotate              float32
+	pane, current       bool
 	run                 func()
 }
 
@@ -661,21 +671,27 @@ func (a *App) paletteItems() []paletteItem {
 	var items []paletteItem
 	q := strings.ToLower(strings.TrimSpace(a.paletteQuery))
 	match := func(s string) bool { return q == "" || fuzzy(strings.ToLower(s), q) }
+	manyTabs := len(a.tabs) > 1
 	for ti, t := range a.tabs {
 		for _, p := range t.panes() {
 			name, detail := p.label()
 			if !match(fmt.Sprintf("%s %s tab %d", name, detail, ti+1)) {
 				continue
 			}
-			items = append(items, paletteItem{
+			current := ti == a.active && t.Focus == p
+			item := paletteItem{
 				title: name, detail: detail, glyph: paneProgram(p).Glyph,
-				keys: messages.TabNumber(ti + 1),
+				pane: true, current: current,
 				run: func() {
 					a.selectTab(ti)
 					t.setFocus(p)
 					a.focusReq = p
 				},
-			})
+			}
+			if manyTabs && !current {
+				item.keys = messages.TabNumber(ti + 1)
+			}
+			items = append(items, item)
 		}
 	}
 	for _, cmd := range paletteCommands {
@@ -683,12 +699,66 @@ func (a *App) paletteItems() []paletteItem {
 		if cmd.Hidden || !match(title) && !match(cmd.Title(locales.In("en"))) {
 			continue
 		}
-		items = append(
-			items,
-			paletteItem{title: title, keys: cmd.Keys, glyph: "command", run: func() { cmd.Run(a) }},
-		)
+		glyph, rotate := cmd.glyph()
+		items = append(items, paletteItem{
+			title: title, keys: cmd.Keys, glyph: glyph, rotate: rotate,
+			run: func() { cmd.Run(a) },
+		})
 	}
 	return items
+}
+
+// glyph is the lucide icon the palette shows for a command.
+func (cmd *command) glyph() (name string, rotate float32) {
+	switch cmd {
+	case &cmdNewTab, &cmdBigger:
+		return "plus", 0
+	case &cmdSplit:
+		if config.Prefs.SplitIsDown() {
+			return "rows-2", 0
+		}
+		return "columns-2", 0
+	case &cmdSplitRight:
+		return "columns-2", 0
+	case &cmdSplitDown, &cmdTabBarTop, &cmdTabBarBottom:
+		return "rows-2", 0
+	case &cmdZoom:
+		return "maximize-2", 0
+	case &cmdEqualize, &cmdPaneComfortable:
+		return "layout-grid", 0
+	case &cmdClosePane, &cmdCloseTab, &cmdEndAll:
+		return "x", 0
+	case &cmdNextTab, &cmdFocusRight:
+		return "chevron-right", 0
+	case &cmdPrevTab, &cmdFocusLeft:
+		return "chevron-right", 180
+	case &cmdTabBarRight:
+		return "panel-left", 180
+	case &cmdRenameTab:
+		return "pencil", 0
+	case &cmdFocusUp:
+		return "chevron-down", 180
+	case &cmdFocusDown:
+		return "chevron-down", 0
+	case &cmdGrowLeft, &cmdGrowRight, &cmdGrowUp, &cmdGrowDown, &cmdActualSize:
+		return "plus-minus-circle", 0
+	case &cmdSmaller:
+		return "minus", 0
+	case &cmdLight, &cmdDark, &cmdSystem:
+		return "monitor", 0
+	case &cmdToggleSidebar, &cmdTabBarLeft:
+		return "panel-left", 0
+	case &cmdPaneCompact:
+		return "square", 0
+	case &cmdClearScroll:
+		return "trash-2", 0
+	case &cmdRestart, &cmdCheckUpdates:
+		return "rotate-ccw", 0
+	case &cmdSettings:
+		return "settings", 0
+	default:
+		return "command", 0
+	}
 }
 
 // fuzzy reports whether the letters of q appear in s, in order.
@@ -706,6 +776,36 @@ func fuzzy(s, q string) bool {
 	return i == len(query)
 }
 
+func paletteListHeight(items []paletteItem) float32 {
+	if len(items) == 0 {
+		return 48
+	}
+	h := float32(len(items))*sidebarSessH + 8
+	var pane, command bool
+	for _, it := range items {
+		if it.pane {
+			pane = true
+		} else {
+			command = true
+		}
+	}
+	if pane {
+		h += paletteSectionH
+	}
+	if command {
+		h += paletteSectionH
+	}
+	return min(h, paletteListMaxH)
+}
+
+func stylePalettePanel(panel ui.Element, k *theme.Colors, radius float32) {
+	// Same fill as the host popover: a glass tone lets the terminal show
+	// through the list.
+	panel.Width(palettePanelW).MaxHeight(palettePanelMaxH).Radius(radius).Clip().
+		Background(k.Panel).Border(1, k.PanelBorder).
+		Shadow(0, 12, 32, 0, k.ShadowFocused)
+}
+
 // palette draws the command palette, over the window.
 func (a *App) palette(c *ui.Context, k *theme.Colors) {
 	if !a.paletteOpen {
@@ -717,98 +817,131 @@ func (a *App) palette(c *ui.Context, k *theme.Colors) {
 	// reveal scrolls the selection into view in the frame the keys or the
 	// query move it, and only then, so that the wheel scrolls the list.
 	reveal := false
+	messages := locales.In(c.Locale())
 	ui.DialogBase(c, &a.paletteOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(k.Backdrop).Justify(ui.Start).Padding(78, 0, 0, 0)
-		panel.Width(560).MaxHeight(440).Radius(16).Background(k.Panel).Border(1, k.PanelBorder).
-			Shadow(0, 24, 60, -8, ui.RGBA(0, 0, 0, 0.28)).Shadow(0, 2, 6, 0, ui.RGBA(0, 0, 0, 0.06)).Clip()
-		ui.Row(c).
-			Padding(12, 16).
-			Gap(10).
+		backdrop.Background(ui.Transparent).Justify(ui.Start).Padding(78, 0, 0, 0)
+		stylePalettePanel(panel, k, palettePanelR)
+		search := ui.Row(c.Key("palette-search")).
+			Height(30).
+			Margin(10, 12, 6, 12).
+			Padding(0, 9).
+			Gap(6).
 			AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).
-			BorderColor(k.PanelBorder).
-			Children(func() {
-				ui.Icon(c, programs.Icon("search")).Size(17, 17).TextColor(k.TextFaint)
-				in := ui.TextInputBase(c, &a.paletteQuery).
-					Grow(1).
-					FontSize(15).
-					Placeholder(locales.In(c.Locale()).CommandPalettePlaceholder()).
-					AutoFocus()
-				if in.Changed() {
-					a.paletteSel, reveal = 0, true
-				}
-				if in.Shortcut(0, ui.KeyDown) {
-					a.paletteSel, reveal = min(a.paletteSel+1, len(items)-1), true
-				}
-				if in.Shortcut(0, ui.KeyUp) {
-					a.paletteSel, reveal = max(a.paletteSel-1, 0), true
-				}
-				if in.Submitted() && len(items) > 0 {
-					a.paletteOpen = false
-					items[a.paletteSel].run()
-				}
-			})
-		listH := float32(min(max(len(items), 1)*34+12, 384))
-		ui.Scroll(c).Height(listH).Padding(6).ScrollbarStyle(appScrollbarStyle(c, k.Text)).Children(func() {
-			if len(items) == 0 {
-				ui.Text(c, locales.In(c.Locale()).NoMatches()).FontSize(13).TextColor(k.TextFaint).Padding(14)
+			Radius(15).
+			Background(k.Hover)
+		search.Children(func() {
+			ui.Icon(c, programs.Icon("search")).Size(14, 14).TextColor(k.TextFaint)
+			in := ui.TextInputBase(c.Key("palette-query"), &a.paletteQuery).
+				Grow(1).
+				MinWidth(0).
+				Height(26).
+				FontSize(13).
+				TextColor(k.Text).
+				Placeholder(messages.CommandPalettePlaceholder()).
+				PlaceholderColor(k.TextFaint).
+				Label(messages.CommandPalette()).
+				Search().
+				BorderWidth(0).
+				Background(ui.Transparent).
+				FocusRing(false).
+				AutoFocus()
+			if in.Changed() {
+				a.paletteSel, reveal = 0, true
 			}
-			for i, it := range items {
-				row := ui.Row(c.Key(i)).
-					Height(34).
-					Padding(0, 10).
-					Gap(10).
-					Radius(8).
-					AlignItems(ui.Center).
-					Cursor(ui.CursorPointer)
-				if i == a.paletteSel {
-					row.Background(k.PanelSel)
-					if reveal {
-						row.ScrollIntoView()
-					}
-				} else if row.Hovered() {
-					row.Background(k.Hover)
-				}
-				if row.Clicked() {
-					a.paletteOpen = false
-					it.run()
-				}
-				row.Children(func() {
-					ui.Icon(c, programs.Icon(it.glyph)).Size(15, 15).TextColor(k.TextMuted)
-					ui.Text(c, it.title).
-						FontSize(13.5).
-						FontWeight(500).
-						TextColor(k.Text).
-						SingleLine().
-						Ellipsis("…").
-						Shrink(0.3).
-						MinWidth(0)
-					if it.detail != "" {
-						ui.Text(c, it.detail).
-							FontSize(13).
-							TextColor(k.TextFaint).
-							SingleLine().
-							Ellipsis("…").
-							Shrink(1).
-							MinWidth(0)
-					}
-					ui.Spacer(c)
-					if it.keys != "" {
-						ui.Text(c, it.keys).
-							FontSize(12).
-							TextColor(k.TextFaint).
-							Padding(2, 7).
-							Radius(6).
-							Background(k.Hover).
-							Shrink(0)
-					}
-				})
+			if in.Shortcut(0, ui.KeyDown) {
+				a.paletteSel, reveal = min(a.paletteSel+1, len(items)-1), true
+			}
+			if in.Shortcut(0, ui.KeyUp) {
+				a.paletteSel, reveal = max(a.paletteSel-1, 0), true
+			}
+			if in.Submitted() && len(items) > 0 {
+				a.paletteOpen = false
+				items[a.paletteSel].run()
 			}
 		})
+		ui.Scroll(c).
+			Height(paletteListHeight(items)).
+			Padding(2, 8, 10, 8).
+			ScrollbarStyle(appScrollbarStyle(c, k.Text)).
+			Children(func() {
+				if len(items) == 0 {
+					ui.Text(c, messages.NoMatches()).FontSize(13).TextColor(k.TextFaint).Padding(14)
+					return
+				}
+				var lastPane bool
+				for i, it := range items {
+					if i == 0 || it.pane != lastPane {
+						title, key := messages.PaletteCommands(), "commands"
+						if it.pane {
+							title, key = messages.PalettePanes(), "panes"
+						}
+						ui.Text(c.Key(key), title).
+							FontSize(12.5).
+							FontWeight(500).
+							TextColor(k.TextMuted).
+							Padding(6, 10, 4, 10)
+						lastPane = it.pane
+					}
+					a.paletteRow(c, k, i, it, reveal)
+				}
+			})
 	})
 	if was && !a.paletteOpen {
 		if t := a.tab(); t != nil && a.focusReq == nil {
 			a.focusReq = t.Focus
 		}
 	}
+}
+
+func (a *App) paletteRow(c *ui.Context, k *theme.Colors, i int, it paletteItem, reveal bool) {
+	row := ui.Row(c.Key(i)).
+		Height(sidebarSessH).
+		Padding(0, 10).
+		Gap(8).
+		Radius(sidebarSessH / 2).
+		AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).
+		Role(ui.RoleButton).
+		Label(it.title)
+	if i == a.paletteSel {
+		tabSelection(c, row, k, sidebarSessH/2)
+		if reveal {
+			row.ScrollIntoView()
+		}
+	} else if row.Hovered() {
+		row.Background(k.Hover)
+	}
+	if row.Clicked() {
+		a.paletteOpen = false
+		it.run()
+	}
+	row.Children(func() {
+		icon := ui.Icon(c, programs.Icon(it.glyph)).Size(15, 15).TextColor(k.TextMuted)
+		if it.rotate != 0 {
+			icon.Rotate(it.rotate)
+		}
+		ui.Text(c, it.title).
+			FontSize(13.5).
+			FontWeight(500).
+			TextColor(k.Text).
+			SingleLine().
+			Ellipsis("…").
+			Shrink(0.3).
+			MinWidth(0)
+		if it.detail != "" {
+			ui.Text(c, it.detail).
+				FontSize(13).
+				TextColor(k.TextFaint).
+				SingleLine().
+				Ellipsis("…").
+				Shrink(1).
+				MinWidth(0)
+		}
+		ui.Spacer(c)
+		if it.current {
+			ui.Box(c).Size(6, 6).Radius(3).Background(k.Busy).Shrink(0)
+		} else if it.keys != "" {
+			ui.Text(c, it.keys).FontSize(12).TextColor(k.TextFaint).Shrink(0)
+		}
+	})
 }
