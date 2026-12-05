@@ -10,6 +10,18 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.17] - 2026-12-05
+
+### English
+
+- When Gosthy cannot update itself, such as a Linux package-managed install, the Updates page now offers Download Latest Version and explains why, instead of automatic update controls that cannot work.
+- Keep the session server and its running sessions after an in-app update when the server protocol matches, instead of asking to end them; Settings → Gosthy Server explains that a restart switches the server to the new version.
+
+### 简体中文
+
+- 当 Gosthy 无法自行更新时（例如通过 Linux 包管理器安装），更新页改为提供「下载最新版本」并说明原因，不再显示无法生效的自动更新开关。
+- 应用内更新后，如果服务器协议一致，会话服务器及其正在运行的会话会继续保留，不再要求结束会话；设置 → Gosthy Server 说明重启服务器后才会使用新版本。
+
 ## [v0.1.16] - 2026-12-05
 
 ### English

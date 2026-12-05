@@ -127,6 +127,9 @@ func (a *App) serverSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 			a.serverRestartButton(c, k, m, messages)
 		})
 	})
+	if a.serverStale && a.serverIsRunning() {
+		ui.Text(c, messages.ServerRestartPending()).FontSize(m.noteFont).TextColor(k.TextFaint)
+	}
 
 	// Session & socket details card.
 	openSessions, runningSessions := a.serverCounts()
@@ -291,6 +294,7 @@ func (a *App) requestRestartServer() {
 			}
 			a.client = newClient
 			a.hello = newHello
+			a.serverStale = staleServer(newHello)
 			a.err = ""
 			a.newTab(a.startDir())
 			if win != nil {

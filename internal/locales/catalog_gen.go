@@ -280,14 +280,14 @@ func (msgs Messages) EndSessionsAndRestart() string {
 	return Catalog.Format(msgs.locale, "endSessionsAndRestart", nil)
 }
 
-// ServerBuildMismatch says "The running server was started by a different Gosthy build."
+// ServerRestartPending says "The running server was started by another Gosthy version. Restart it to use this version; restarting ends all running…"
 // in the language the app shows.
-func ServerBuildMismatch() string { return In(i18n.Locale()).ServerBuildMismatch() }
+func ServerRestartPending() string { return In(i18n.Locale()).ServerRestartPending() }
 
-// ServerBuildMismatch says "The running server was started by a different Gosthy build."
+// ServerRestartPending says "The running server was started by another Gosthy version. Restart it to use this version; restarting ends all running…"
 // in the language of msgs.
-func (msgs Messages) ServerBuildMismatch() string {
-	return Catalog.Format(msgs.locale, "serverBuildMismatch", nil)
+func (msgs Messages) ServerRestartPending() string {
+	return Catalog.Format(msgs.locale, "serverRestartPending", nil)
 }
 
 // ServerUptime says "pid {pid, number, ::group-off} · up {uptime}"
@@ -2484,6 +2484,26 @@ func AutomaticUpdates() string { return In(i18n.Locale()).AutomaticUpdates() }
 // in the language of msgs.
 func (msgs Messages) AutomaticUpdates() string {
 	return Catalog.Format(msgs.locale, "automaticUpdates", nil)
+}
+
+// UpdateUnavailableDescription says "Gosthy can’t update itself from its current location. Download the latest version, or update it from where you inst…"
+// in the language the app shows.
+func UpdateUnavailableDescription() string { return In(i18n.Locale()).UpdateUnavailableDescription() }
+
+// UpdateUnavailableDescription says "Gosthy can’t update itself from its current location. Download the latest version, or update it from where you inst…"
+// in the language of msgs.
+func (msgs Messages) UpdateUnavailableDescription() string {
+	return Catalog.Format(msgs.locale, "updateUnavailableDescription", nil)
+}
+
+// DownloadLatestVersion says "Download Latest Version"
+// in the language the app shows.
+func DownloadLatestVersion() string { return In(i18n.Locale()).DownloadLatestVersion() }
+
+// DownloadLatestVersion says "Download Latest Version"
+// in the language of msgs.
+func (msgs Messages) DownloadLatestVersion() string {
+	return Catalog.Format(msgs.locale, "downloadLatestVersion", nil)
 }
 
 // SearchSettings says "Search Settings"

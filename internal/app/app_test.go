@@ -493,6 +493,16 @@ func TestStaleServer(t *testing.T) {
 	if staleServer(session.Hello{Exe: exe, ExeTime: at}) {
 		t.Fatal("same executable")
 	}
+	digest := session.ExecutableDigest(exe)
+	if digest == "" {
+		t.Fatal("could not read test executable")
+	}
+	if staleServer(session.Hello{Exe: exe, ExeTime: at, ExeDigest: digest}) {
+		t.Fatal("same digest")
+	}
+	if !staleServer(session.Hello{Exe: exe, ExeTime: at, ExeDigest: strings.Repeat("0", len(digest))}) {
+		t.Fatal("different digest")
+	}
 	if !staleServer(session.Hello{Exe: exe, ExeTime: at.Add(time.Second)}) {
 		t.Fatal("different mtime")
 	}
@@ -508,33 +518,55 @@ func TestStaleServer(t *testing.T) {
 	}
 }
 
-func TestServerMismatch(t *testing.T) {
+func TestServerProtocolMismatch(t *testing.T) {
 	messages := locales.In("en")
 	exe, at := session.Executable()
 	h := session.Hello{Version: session.ProtocolVersion, Exe: exe, ExeTime: at}
-	if reason := serverMismatch(h, messages); reason != "" {
+	if reason := serverProtocolMismatch(h, messages); reason != "" {
 		t.Fatalf("matching server: %s", reason)
 	}
 	h.Version++
-	if reason := serverMismatch(h, messages); !strings.Contains(reason, "protocol version") {
+	if reason := serverProtocolMismatch(h, messages); !strings.Contains(reason, "protocol version") {
 		t.Fatalf("protocol mismatch: %q", reason)
 	}
+	// A build mismatch is not a protocol mismatch: a release app keeps the
+	// server and its sessions after an update.
 	h.Version = session.ProtocolVersion
 	h.ExeTime = at.Add(time.Second)
-	if reason := serverMismatch(h, messages); !strings.Contains(reason, "different Gosthy build") {
-		t.Fatalf("binary mismatch: %q", reason)
+	if reason := serverProtocolMismatch(h, messages); reason != "" {
+		t.Fatalf("build mismatch: %q", reason)
 	}
-	h.ExeDigest = session.ExecutableDigest(exe)
-	if h.ExeDigest == "" {
+	digest := session.ExecutableDigest(exe)
+	if digest == "" {
 		t.Fatal("could not read test executable")
 	}
-	if reason := serverMismatch(h, messages); reason != "" {
-		t.Fatalf("matching digest with different mtime: %q", reason)
-	}
 	h.ExeTime = at
-	h.ExeDigest = strings.Repeat("0", len(h.ExeDigest))
-	if reason := serverMismatch(h, messages); !strings.Contains(reason, "different Gosthy build") {
-		t.Fatalf("different digest with matching mtime: %q", reason)
+	h.ExeDigest = strings.Repeat("0", len(digest))
+	if reason := serverProtocolMismatch(h, messages); reason != "" {
+		t.Fatalf("digest mismatch: %q", reason)
+	}
+}
+
+func TestRestartSessionServer(t *testing.T) {
+	exe, at := session.Executable()
+	digest := session.ExecutableDigest(exe)
+	if digest == "" {
+		t.Fatal("could not read test executable")
+	}
+	fresh := session.Hello{Exe: exe, ExeTime: at, ExeDigest: digest}
+	stale := fresh
+	stale.ExeDigest = strings.Repeat("0", len(digest))
+	if restartSessionServer(fresh, "", false) {
+		t.Fatal("a release build restarted a matching server")
+	}
+	if !restartSessionServer(fresh, "protocol", false) {
+		t.Fatal("a protocol mismatch did not restart the server")
+	}
+	if restartSessionServer(stale, "", false) {
+		t.Fatal("a release build restarted a server from another build")
+	}
+	if !restartSessionServer(stale, "", true) {
+		t.Fatal("a development build kept a server from another build")
 	}
 }
 

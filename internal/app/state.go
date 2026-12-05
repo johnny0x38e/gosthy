@@ -140,7 +140,10 @@ type App struct {
 	opening           bool
 	client            *session.Client
 	hello             session.Hello
-	err               string
+	// serverStale tells that the running server was started by another
+	// build; it stays so until the server restarts.
+	serverStale bool
+	err         string
 	// copiedToast is what a copy-on-select copied, which the next view
 	// build shows as a toast.
 	copiedToast string

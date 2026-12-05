@@ -50,6 +50,14 @@
 
 Download an installer for your platform from [Releases](https://github.com/johnny0x38e/gosthy/releases), or build from source.
 
+On Linux, the `.deb` and `.rpm` packages install Gosthy in `/opt/gosthy` and are updated by the system package manager; download the newer package to upgrade. `install.sh` installs Gosthy for the current user in `~/.local/gosthy.app`, where the app can update itself. Use the latter if you want in-app updates:
+
+```sh
+curl -fsSL https://github.com/johnny0x38e/gosthy/releases/latest/download/install.sh | sh
+```
+
+Remove the package first when switching to `install.sh`, so `/usr/bin/gosthy` and `~/.local/bin/gosthy` do not both exist.
+
 Building from source requires [Go](https://go.dev/dl/) 1.27+ (no cgo). The repository includes a [Taskfile.yaml](Taskfile.yaml) for [Task](https://taskfile.dev/), or you can run the equivalent commands directly:
 
 | Task          | Command               | Description                                                         |

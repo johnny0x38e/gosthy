@@ -103,6 +103,7 @@ func (a *App) open() {
 		return
 	}
 	a.client, a.hello, a.err = client, hello, ""
+	a.serverStale = staleServer(hello)
 	a.reset()
 	opts := mygo.WindowOptions{
 		Title:           "Gosthy",
@@ -170,11 +171,11 @@ func connectServer(locale string) (*session.Client, session.Hello, error) {
 		return nil, session.Hello{}, fmt.Errorf("Checking the session server: %w", err)
 	}
 	messages := locales.In(locale)
-	reason := serverMismatch(hello, messages)
-	if reason == "" {
+	reason := serverProtocolMismatch(hello, messages)
+	if !restartSessionServer(hello, reason, mygo.IsDev()) {
 		return client, hello, nil
 	}
-	if !mygo.IsDev() || hello.Version != session.ProtocolVersion {
+	if reason != "" {
 		result, dialogErr := mygo.Dialog.Message(mygo.MessageOptions{
 			Type:               mygo.MessageWarning,
 			Message:            messages.ServerRestartTitle(),
@@ -196,21 +197,31 @@ func connectServer(locale string) (*session.Client, session.Hello, error) {
 		ignore(client.Close())
 		return nil, session.Hello{}, fmt.Errorf("Checking the restarted session server: %w", err)
 	}
-	if reason := serverMismatch(hello, messages); reason != "" {
+	if reason := serverProtocolMismatch(hello, messages); reason != "" {
 		ignore(client.Close())
 		return nil, session.Hello{}, fmt.Errorf("%s Close other Gosthy installations and reopen this one", reason)
 	}
 	return client, hello, nil
 }
 
-func serverMismatch(h session.Hello, messages locales.Messages) string {
+// serverProtocolMismatch returns why the running server cannot serve this build,
+// or "". A server from another build is compatible when the protocol
+// matches: a release app keeps it and its sessions after an update until a
+// restart, and only a development build restarts it on its own.
+func serverProtocolMismatch(h session.Hello, messages locales.Messages) string {
 	if h.Version != session.ProtocolVersion {
 		return messages.ServerProtocolMismatch(h.Version, session.ProtocolVersion)
 	}
-	if staleServer(h) {
-		return messages.ServerBuildMismatch()
-	}
 	return ""
+}
+
+// restartSessionServer reports whether the app restarts the running server
+// instead of attaching to it. A protocol mismatch always needs a restart; a
+// development build also restarts a server from the build before it, so its
+// changes apply. A release build keeps a server from before an update, with
+// its sessions, until the user restarts it in the settings.
+func restartSessionServer(h session.Hello, protocolReason string, dev bool) bool {
+	return protocolReason != "" || dev && staleServer(h)
 }
 
 // saveNow sends the layout to the server and waits for it to be kept.
@@ -259,6 +270,9 @@ func (a *App) reset() {
 	a.sidebarFolded, a.sidebarDrag = nil, false
 }
 
+// staleServer reports whether the running server was started by another
+// build. A release app keeps such a server after an update; a development
+// build restarts it so its changes apply.
 func staleServer(h session.Hello) bool {
 	exe, at := session.Executable()
 	if h.ExeDigest != "" {

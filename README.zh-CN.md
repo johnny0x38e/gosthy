@@ -49,6 +49,14 @@
 
 从 [Releases](https://github.com/johnny0x38e/gosthy/releases) 下载对应平台安装包，或从源码构建。
 
+Linux 的 `.deb` 和 `.rpm` 会把 Gosthy 安装到 `/opt/gosthy`，由系统包管理器更新；下载新的安装包覆盖安装即可。`install.sh` 安装到当前用户的 `~/.local/gosthy.app`，可以在应用内检查并安装更新。想使用应用内更新时用后者：
+
+```sh
+curl -fsSL https://github.com/johnny0x38e/gosthy/releases/latest/download/install.sh | sh
+```
+
+如果要从包管理器安装切换到 `install.sh`，先卸载包，避免 `/usr/bin/gosthy` 和 `~/.local/bin/gosthy` 同时存在。
+
 源码构建需要 [Go](https://go.dev/dl/) 1.27+（无需 cgo）。仓库根目录提供了 [Taskfile.yaml](Taskfile.yaml)，安装 [Task](https://taskfile.dev/) 后可直接运行以下任务，也可直接执行对应的 `go` 命令：
 
 | 任务          | 命令                  | 说明                                               |

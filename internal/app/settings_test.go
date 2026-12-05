@@ -913,9 +913,24 @@ func TestSettingsServerPageUI(t *testing.T) {
 			t.Errorf("Server page missing %q; texts=%q", want, tt.Texts())
 		}
 	}
+	if tt.HasText("another Gosthy version") {
+		t.Fatalf("unexpected restart note: %q", tt.Texts())
+	}
+	a.serverStale = true
+	tt.Frame()
+	if !tt.HasText("another Gosthy version") {
+		t.Errorf("Server page missing restart note; texts=%q", tt.Texts())
+	}
 
 	tt.SetLocale("zh-Hans")
-	for _, want := range []string{"服务器", "运行中", "重启服务器…", "服务器版本", "随 Gosthy 内置。"} {
+	for _, want := range []string{
+		"服务器",
+		"运行中",
+		"重启服务器…",
+		"服务器版本",
+		"随 Gosthy 内置。",
+		"另一个 Gosthy 版本启动",
+	} {
 		if !tt.HasText(want) {
 			t.Errorf("Chinese Server page missing %q; texts=%q", want, tt.Texts())
 		}

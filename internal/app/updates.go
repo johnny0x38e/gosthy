@@ -12,17 +12,27 @@ import (
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
+// releasesURL is where the latest packages and install.sh are published;
+// the Updates page opens it when this install cannot update itself.
+const releasesURL = repositoryURL + "/releases/latest"
+
 type updateState struct {
 	version            string
 	automaticChecks    bool
 	automaticDownloads bool
 	availableVersion   string
-	check              func()
-	setChecks          func(bool)
-	setDownloads       func(bool)
+	// selfUpdate reports whether the app can replace itself where it is
+	// installed; development builds keep the update controls for testing.
+	selfUpdate   bool
+	development  bool
+	check        func()
+	setChecks    func(bool)
+	setDownloads func(bool)
 }
 
 func (a *App) initUpdater() {
+	a.updates.selfUpdate = mygo.Updater.Enabled()
+	a.updates.development = mygo.IsDev()
 	mygo.Use(native.New(updater.Options{
 		Interval: 12 * time.Hour,
 	}))
@@ -76,11 +86,18 @@ func (a *App) refreshUpdateViews() {
 func (a *App) updateSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	messages := locales.In(c.Locale())
 	hasAvailable := a.updates.availableVersion != ""
+	// Self-update is off for development builds too, which keep the controls.
+	updatable := a.updates.selfUpdate || a.updates.development
+	services := c.Services()
 	settingsSection(c, k, m, "", "updates", func() {
 		settingsRow(c, k, m, "check-updates", messages.InstalledUpdateVersion(), !hasAvailable, func() {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, versionLabel(a.appVersion())).FontSize(m.controlFont).TextColor(k.TextMuted).SingleLine()
-				updateButton(c.Key("check-for-updates"), k, messages.CheckForUpdates(), a.checkUpdates)
+				label, run := messages.CheckForUpdates(), a.checkUpdates
+				if !updatable {
+					label, run = messages.DownloadLatestVersion(), func() { services.OpenURL(releasesURL) }
+				}
+				updateButton(c.Key("check-for-updates"), k, label, run)
 			})
 		})
 		if hasAvailable {
@@ -97,6 +114,10 @@ func (a *App) updateSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 			)
 		}
 	})
+	if !updatable {
+		ui.Text(c, messages.UpdateUnavailableDescription()).FontSize(m.noteFont).TextColor(k.TextFaint)
+		return
+	}
 	settingsSection(c, k, m, messages.AutomaticUpdates(), "automatic-updates", func() {
 		checks := &a.updates.automaticChecks
 		settingsRow(c, k, m, "automatic-checks", messages.AutomaticUpdateChecks(), false, func() {
