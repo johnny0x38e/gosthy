@@ -412,6 +412,128 @@ func (msgs Messages) Terminal() string {
 	return Catalog.Format(msgs.locale, "terminal", nil)
 }
 
+// KeyboardShortcuts says "Keyboard Shortcuts"
+// in the language the app shows.
+func KeyboardShortcuts() string { return In(i18n.Locale()).KeyboardShortcuts() }
+
+// KeyboardShortcuts says "Keyboard Shortcuts"
+// in the language of msgs.
+func (msgs Messages) KeyboardShortcuts() string {
+	return Catalog.Format(msgs.locale, "keyboardShortcuts", nil)
+}
+
+// Panes says "Panes"
+// in the language the app shows.
+func Panes() string { return In(i18n.Locale()).Panes() }
+
+// Panes says "Panes"
+// in the language of msgs.
+func (msgs Messages) Panes() string {
+	return Catalog.Format(msgs.locale, "panes", nil)
+}
+
+// ShortcutSettingsHint says "Select a shortcut, then press the keys you want to use."
+// in the language the app shows.
+func ShortcutSettingsHint() string { return In(i18n.Locale()).ShortcutSettingsHint() }
+
+// ShortcutSettingsHint says "Select a shortcut, then press the keys you want to use."
+// in the language of msgs.
+func (msgs Messages) ShortcutSettingsHint() string {
+	return Catalog.Format(msgs.locale, "shortcutSettingsHint", nil)
+}
+
+// ResetShortcuts says "Restore All Defaults"
+// in the language the app shows.
+func ResetShortcuts() string { return In(i18n.Locale()).ResetShortcuts() }
+
+// ResetShortcuts says "Restore All Defaults"
+// in the language of msgs.
+func (msgs Messages) ResetShortcuts() string {
+	return Catalog.Format(msgs.locale, "resetShortcuts", nil)
+}
+
+// ShortcutUnassigned says "Unassigned"
+// in the language the app shows.
+func ShortcutUnassigned() string { return In(i18n.Locale()).ShortcutUnassigned() }
+
+// ShortcutUnassigned says "Unassigned"
+// in the language of msgs.
+func (msgs Messages) ShortcutUnassigned() string {
+	return Catalog.Format(msgs.locale, "shortcutUnassigned", nil)
+}
+
+// ShortcutRecord says "Press a shortcut…"
+// in the language the app shows.
+func ShortcutRecord() string { return In(i18n.Locale()).ShortcutRecord() }
+
+// ShortcutRecord says "Press a shortcut…"
+// in the language of msgs.
+func (msgs Messages) ShortcutRecord() string {
+	return Catalog.Format(msgs.locale, "shortcutRecord", nil)
+}
+
+// EditShortcut says "{command} shortcut, {shortcut}"
+// in the language the app shows.
+func EditShortcut(command string, shortcut string) string {
+	return In(i18n.Locale()).EditShortcut(command, shortcut)
+}
+
+// EditShortcut says "{command} shortcut, {shortcut}"
+// in the language of msgs.
+func (msgs Messages) EditShortcut(command string, shortcut string) string {
+	return Catalog.Format(msgs.locale, "editShortcut", map[string]any{"command": command, "shortcut": shortcut})
+}
+
+// ClearShortcut says "Clear Shortcut"
+// in the language the app shows.
+func ClearShortcut() string { return In(i18n.Locale()).ClearShortcut() }
+
+// ClearShortcut says "Clear Shortcut"
+// in the language of msgs.
+func (msgs Messages) ClearShortcut() string {
+	return Catalog.Format(msgs.locale, "clearShortcut", nil)
+}
+
+// RestoreShortcut says "Use Default"
+// in the language the app shows.
+func RestoreShortcut() string { return In(i18n.Locale()).RestoreShortcut() }
+
+// RestoreShortcut says "Use Default"
+// in the language of msgs.
+func (msgs Messages) RestoreShortcut() string {
+	return Catalog.Format(msgs.locale, "restoreShortcut", nil)
+}
+
+// ShortcutNeedsModifier says "Use a modifier with the key, or press a function key."
+// in the language the app shows.
+func ShortcutNeedsModifier() string { return In(i18n.Locale()).ShortcutNeedsModifier() }
+
+// ShortcutNeedsModifier says "Use a modifier with the key, or press a function key."
+// in the language of msgs.
+func (msgs Messages) ShortcutNeedsModifier() string {
+	return Catalog.Format(msgs.locale, "shortcutNeedsModifier", nil)
+}
+
+// ShortcutReserved says "This shortcut is reserved for the system or terminal."
+// in the language the app shows.
+func ShortcutReserved() string { return In(i18n.Locale()).ShortcutReserved() }
+
+// ShortcutReserved says "This shortcut is reserved for the system or terminal."
+// in the language of msgs.
+func (msgs Messages) ShortcutReserved() string {
+	return Catalog.Format(msgs.locale, "shortcutReserved", nil)
+}
+
+// ShortcutConflict says "This shortcut is already used by {command}."
+// in the language the app shows.
+func ShortcutConflict(command string) string { return In(i18n.Locale()).ShortcutConflict(command) }
+
+// ShortcutConflict says "This shortcut is already used by {command}."
+// in the language of msgs.
+func (msgs Messages) ShortcutConflict(command string) string {
+	return Catalog.Format(msgs.locale, "shortcutConflict", map[string]any{"command": command})
+}
+
 // Appearance says "Appearance"
 // in the language the app shows.
 func Appearance() string { return In(i18n.Locale()).Appearance() }

@@ -86,6 +86,8 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsTerminalPage, locales.Messages.RightClick, false, false},
 	{settingsTerminalPage, locales.Messages.ClipboardRead, false, false},
 
+	{settingsShortcutsPage, locales.Messages.KeyboardShortcuts, true, false},
+
 	{settingsIntegrationsPage, locales.Messages.Integrations, true, false},
 	{settingsIntegrationsPage, locales.Messages.SessionNaming, false, false},
 	{settingsIntegrationsPage, locales.Messages.AgentAutoRename, false, false},
@@ -122,7 +124,7 @@ func (a *App) settingsSearchField(c *ui.Context, k *theme.Colors) {
 			Grow(1).MinWidth(0).Height(26).FontSize(12.5).TextColor(k.Text).
 			Placeholder(messages.SearchSettings()).PlaceholderColor(k.TextFaint).
 			Label(messages.SearchSettings()).Search().
-			BorderWidth(0).Background(ui.Transparent).FocusRing(false)
+			BorderWidth(0).Background(ui.Transparent).FocusRing(false).OnChange(a.cancelShortcutRecording)
 		if input.Shortcut(0, ui.KeyEscape) {
 			a.settingsQuery = ""
 		}
@@ -159,10 +161,7 @@ func (a *App) settingsSearchRow(
 	row := ui.Row(c.Key(fmt.Sprintf("settings-search-%d", i))).FillWidth().Height(40).
 		Padding(0, m.rowPad).Gap(10).AlignItems(ui.Center).
 		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(result.label).
-		OnClick(func() {
-			a.settingsPage = result.page
-			a.settingsQuery = ""
-		})
+		OnClick(func() { a.selectSettingsPage(result.page) })
 	if row.Hovered() {
 		row.Background(k.Hover)
 	}

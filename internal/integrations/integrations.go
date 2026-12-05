@@ -440,16 +440,15 @@ func withoutAgentJSONHooks(entries []any, agentID, event string) ([]any, bool) {
 	for _, item := range entries {
 		entry, ok := item.(map[string]any)
 		if ok {
-			if command, _ := entry["command"].(string); isAgentHookCommand(command, agentID, event) {
+			if isAgentHookCommand(stringField(entry, "command"), agentID, event) {
 				removed = true
 				continue
 			}
 			if handlers, ok := entry["hooks"].([]any); ok && len(handlers) > 0 {
 				remaining := handlers[:0]
 				for _, item := range handlers {
-					handler, _ := item.(map[string]any)
-					command, _ := handler["command"].(string)
-					if isAgentHookCommand(command, agentID, event) {
+					handler, ok := item.(map[string]any)
+					if ok && isAgentHookCommand(stringField(handler, "command"), agentID, event) {
 						removed = true
 					} else {
 						remaining = append(remaining, item)

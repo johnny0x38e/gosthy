@@ -13,6 +13,7 @@
 [![Release](https://img.shields.io/github/v/release/johnny0x38e/gosthy?style=flat)](https://github.com/johnny0x38e/gosthy/releases)
 [![CI](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml/badge.svg)](https://github.com/johnny0x38e/gosthy/actions/workflows/ci.yaml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat)](LICENSE)
+
 [![Listed on Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/gosthy)
 
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=flat)](https://go.dev/dl/)

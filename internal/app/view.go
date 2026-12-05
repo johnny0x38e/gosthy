@@ -397,10 +397,10 @@ func (a *App) chromeActions(c *ui.Context, k *theme.Colors, above bool) {
 // tip is the tooltip of a button that runs a command: its label and its
 // keys.
 func tip(label string, cmd *command) string {
-	if cmd.Keys == "" {
-		return label
+	if keys := cmd.shortcutLabel(); keys != "" {
+		return label + "  " + keys
 	}
-	return label + "  " + cmd.Keys
+	return label
 }
 
 // chromeIconSize is the drawn size of a lucide glyph in a chromeBtn hit

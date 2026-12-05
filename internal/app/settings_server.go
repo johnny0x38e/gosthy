@@ -77,7 +77,7 @@ func (a *App) settingsServerNavCard(c *ui.Context, k *theme.Colors, searching bo
 		Label(session.ProcessName).Tooltip(state).FillWidth().Height(36).
 		Padding(0, 8, 0, 6).Gap(8).Justify(ui.Start).BorderWidth(0).Radius(18).
 		AccessSelected(selected).
-		OnClick(func() { a.settingsPage = settingsServerPage; a.settingsQuery = "" })
+		OnClick(func() { a.selectSettingsPage(settingsServerPage) })
 	switch {
 	case selected:
 		tabSelection(c, btn, k, 18)

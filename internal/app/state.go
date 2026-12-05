@@ -117,6 +117,9 @@ type App struct {
 	settingsWin       *mygo.Window
 	settingsPage      int
 	settingsQuery     string
+	shortcutRecording *command
+	shortcutFocus     bool
+	shortcutError     string
 	settingsFont      string
 	settingsCalt      bool
 	settingsLiga      bool

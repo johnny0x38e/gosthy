@@ -1,0 +1,16 @@
+[
+    { "label": "default", "command": "task", "args": ["default"] },
+    { "label": "dev", "command": "task", "args": ["dev"] },
+    { "label": "run", "command": "task", "args": ["run"] },
+    { "label": "build", "command": "task", "args": ["build"] },
+    { "label": "test", "command": "task", "args": ["test"] },
+    { "label": "test:race", "command": "task", "args": ["test:race"] },
+    { "label": "vet", "command": "task", "args": ["vet"] },
+    { "label": "lint", "command": "task", "args": ["lint"] },
+    { "label": "fmt", "command": "task", "args": ["fmt"] },
+    { "label": "check", "command": "task", "args": ["check"] },
+    { "label": "doctor", "command": "task", "args": ["doctor"] },
+    { "label": "icon", "command": "task", "args": ["icon"] },
+    { "label": "icon:check", "command": "task", "args": ["icon:check"] },
+    { "label": "clean", "command": "task", "args": ["clean"] }
+]

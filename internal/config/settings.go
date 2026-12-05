@@ -125,6 +125,8 @@ type Settings struct {
 	// AgentAutoRename lets installed AI agent hooks name sessions that the
 	// user has not manually renamed.
 	AgentAutoRename bool `json:"agentAutoRename"`
+	// Shortcuts stores overrides by command ID. An absent ID uses the platform default.
+	Shortcuts map[string]string `json:"shortcuts,omitempty"`
 	// WindowStates are MyGo's saved window bounds, by StateKey.
 	WindowStates map[string]mygo.WindowState `json:"windowStates,omitempty"`
 }

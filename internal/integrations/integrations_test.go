@@ -126,9 +126,9 @@ func TestCodexHooksPreserveCustomNotifyAndHandlers(t *testing.T) {
 	if st := m.Status(AgentCodex); !st.Installed || st.NeedsUpdate {
 		t.Fatalf("installed status = %+v", st)
 	}
-	root, err := readJSONObject(path)
-	if err != nil {
-		t.Fatal(err)
+	root, readErr := readJSONObject(path)
+	if readErr != nil {
+		t.Fatal(readErr)
 	}
 	groups := root["hooks"].(map[string]any)["Stop"].([]any)
 	userGroup := groups[0].(map[string]any)

@@ -36,9 +36,9 @@ linters:
               linters: [errcheck]
             # PTY/process code is full of best-effort Close/Kill/ioctl on
             # unix and Windows; the icon generator is a one-shot drawing tool.
-            - path: '^internal/session/'
+            - path: "^internal/session/"
               linters: [errcheck]
-            - path: '^tools/'
+            - path: "^tools/"
               linters: [errcheck]
         paths:
             - "^build/"

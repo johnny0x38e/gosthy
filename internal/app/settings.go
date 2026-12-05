@@ -398,7 +398,11 @@ func (a *App) openSettings() {
 			})
 		}()
 	}
-	win.OnClosed(func() { a.settingsWin = nil })
+	win.OnBlur(a.cancelShortcutRecording)
+	win.OnClosed(func() {
+		a.settingsWin = nil
+		a.cancelShortcutRecording()
+	})
 }
 
 func (a *App) savePreferences() {
@@ -430,11 +434,12 @@ const (
 	settingsInterfacePage    = 1
 	settingsThemesPage       = 2
 	settingsTerminalPage     = 3
-	settingsIntegrationsPage = 4
-	settingsUpdatesPage      = 5
-	settingsLogsPage         = 6
-	settingsAboutPage        = 7
-	settingsServerPage       = 8
+	settingsShortcutsPage    = 4
+	settingsIntegrationsPage = 5
+	settingsUpdatesPage      = 6
+	settingsLogsPage         = 7
+	settingsAboutPage        = 8
+	settingsServerPage       = 9
 )
 
 func settingsPageTitle(page int, messages locales.Messages) string {
@@ -468,6 +473,7 @@ var settingsPages = [...]struct {
 	{locales.Messages.Interface, "layout-grid", 0},
 	{locales.Messages.Themes, "sparkles", 0},
 	{locales.Messages.Terminal, "terminal", 1},
+	{locales.Messages.KeyboardShortcuts, "keyboard", 1},
 	{locales.Messages.Integrations, "bot", 1},
 	{locales.Messages.Updates, "rotate-ccw", 2},
 	{locales.Messages.Logs, "file-code", 2},
@@ -519,12 +525,18 @@ func (a *App) settingsView(c *ui.Context) {
 	k := a.windowColors(c)
 	m := settingsStyle()
 	styleWindowBackground(c, a.settingsWin, k.Bg, config.Prefs.Glass(), nil, nil)
-	if runtime.GOOS == "windows" && a.settingsWin != nil {
-		// Windows runs no menu shortcuts in windows of native UI, so the
-		// main window's shortcuts do not hear these here.
+	if runtime.GOOS == "windows" && a.settingsWin != nil && a.shortcutRecording == nil {
 		win := a.settingsWin
-		c.OnWindowShortcut(ui.Ctrl, ui.KeyW, win.Close)
-		c.OnWindowShortcut(ui.Ctrl, ui.KeyComma, win.Focus)
+		closeKey := cmdClosePane.binding()
+		if config.Prefs.Shortcuts[cmdClosePane.ID] == "" {
+			closeKey = shortcut{ui.Ctrl, ui.KeyW}
+		}
+		if closeKey.Key != ui.KeyUnknown {
+			c.OnWindowShortcut(closeKey.Mods, closeKey.Key, win.Close)
+		}
+		if key := cmdSettings.binding(); key.Key != ui.KeyUnknown {
+			c.OnWindowShortcut(key.Mods, key.Key, win.Focus)
+		}
 	}
 	ui.Column(c).Fill().Children(func() {
 		if height := windowsTitleHeight(c); height > 0 {
@@ -537,6 +549,12 @@ func (a *App) settingsView(c *ui.Context) {
 			})
 		})
 	})
+}
+
+func (a *App) selectSettingsPage(page int) {
+	a.cancelShortcutRecording()
+	a.settingsPage = page
+	a.settingsQuery = ""
 }
 
 func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics) {
@@ -564,7 +582,7 @@ func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics)
 				label := page.label(locales.In(c.Locale()))
 				button := ui.Button(c.Key(i), "").Label(label).FillWidth().Height(m.navH).
 					Padding(0, m.navPad).Gap(m.iconGap).Justify(ui.Start).BorderWidth(0).Radius(m.navRadius).
-					AccessSelected(selected).OnClick(func() { a.settingsPage = i; a.settingsQuery = "" })
+					AccessSelected(selected).OnClick(func() { a.selectSettingsPage(i) })
 				switch {
 				case selected:
 					tabSelection(c, button, k, m.navRadius)
@@ -636,6 +654,8 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 						a.themesSettings(c, k, m)
 					case settingsTerminalPage:
 						a.typographySettings(c, k, m)
+					case settingsShortcutsPage:
+						a.shortcutSettings(c, k, m)
 					case settingsIntegrationsPage:
 						a.integrationsSettings(c, k, m)
 					case settingsUpdatesPage:

@@ -1,7 +1,5 @@
 .DS_Store
-.zed/
 .openidea/
-.codegraph/
 build/
 .mygo/
 mygo_windows_*.syso

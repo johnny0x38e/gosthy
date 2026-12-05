@@ -17,6 +17,7 @@ import (
 
 // command is an action of the menus and the command palette.
 type command struct {
+	ID    string
 	Title func(locales.Messages) string
 	// Accel is the menu item's shortcut, and Keys how the palette shows it.
 	Accel, Keys string
@@ -24,8 +25,9 @@ type command struct {
 	// Keys there: Control and a letter are the terminal's, so Shift comes
 	// with it, as when copying and pasting; Alt and Control-Alt make
 	// characters (AltGr), and Alt and a letter open the menus on Windows.
-	Other shortcut
-	Run   func(a *App)
+	Other           shortcut
+	defaultShortcut shortcut
+	Run             func(a *App)
 	// Hidden keeps it out of the palette.
 	Hidden bool
 }
@@ -36,13 +38,14 @@ var (
 		Run:   func(a *App) { a.checkUpdates() },
 	}
 	cmdSettings = command{
+		ID:    "settings",
 		Title: locales.Messages.SettingsEllipsis,
 		Accel: "CmdOrCtrl+,",
 		Keys:  "⌘,",
 		Other: shortcut{ui.Ctrl, ui.KeyComma},
-		Run:   func(a *App) { a.openSettings() },
 	}
 	cmdNewTab = command{
+		ID:    "newTab",
 		Title: locales.Messages.NewTab,
 		Accel: "CmdOrCtrl+T",
 		Keys:  "⌘T",
@@ -50,6 +53,7 @@ var (
 		Run:   func(a *App) { a.newTab(a.currentDir()) },
 	}
 	cmdSplit = command{
+		ID:    "split",
 		Title: locales.Messages.Split,
 		Accel: "CmdOrCtrl+D",
 		Keys:  "⌘D",
@@ -57,10 +61,12 @@ var (
 		Run:   func(a *App) { a.split(config.Prefs.SplitIsDown()) },
 	}
 	cmdSplitRight = command{
+		ID:    "splitRight",
 		Title: locales.Messages.SplitRight,
 		Run:   func(a *App) { a.split(false) },
 	}
 	cmdSplitDown = command{
+		ID:    "splitDown",
 		Title: locales.Messages.SplitDown,
 		Accel: "CmdOrCtrl+Shift+D",
 		Keys:  "⇧⌘D",
@@ -68,6 +74,7 @@ var (
 		Run:   func(a *App) { a.split(true) },
 	}
 	cmdClosePane = command{
+		ID:    "closePane",
 		Title: locales.Messages.ClosePane,
 		Accel: "CmdOrCtrl+W",
 		Keys:  "⌘W",
@@ -75,12 +82,14 @@ var (
 		Run:   func(a *App) { a.closeFocused() },
 	}
 	cmdCloseTab = command{
+		ID:    "closeTab",
 		Title: locales.Messages.CloseTab,
 		Accel: "CmdOrCtrl+Shift+W",
 		Keys:  "⇧⌘W",
 		Run:   func(a *App) { a.closeActiveTab() },
 	}
 	cmdZoom = command{
+		ID:    "zoomPane",
 		Title: locales.Messages.ZoomPane,
 		Accel: "CmdOrCtrl+Shift+Enter",
 		Keys:  "⇧⌘↩",
@@ -88,12 +97,14 @@ var (
 		Run:   func(a *App) { a.toggleZoom() },
 	}
 	cmdEqualize = command{
+		ID:    "equalizePanes",
 		Title: locales.Messages.EqualizePanes,
 		Accel: "CmdOrCtrl+Ctrl+=",
 		Keys:  "⌃⌘=",
 		Run:   func(a *App) { a.equalize() },
 	}
 	cmdNextTab = command{
+		ID:    "nextTab",
 		Title: locales.Messages.NextTab,
 		Accel: "CmdOrCtrl+Shift+]",
 		Keys:  "⇧⌘]",
@@ -101,6 +112,7 @@ var (
 		Run:   func(a *App) { a.cycleTab(1) },
 	}
 	cmdPrevTab = command{
+		ID:    "previousTab",
 		Title: locales.Messages.PreviousTab,
 		Accel: "CmdOrCtrl+Shift+[",
 		Keys:  "⇧⌘[",
@@ -108,6 +120,7 @@ var (
 		Run:   func(a *App) { a.cycleTab(-1) },
 	}
 	cmdRenameTab = command{
+		ID:    "renameTab",
 		Title: locales.Messages.RenameTabEllipsis,
 		Accel: "CmdOrCtrl+Shift+R",
 		Keys:  "⇧⌘R",
@@ -115,6 +128,7 @@ var (
 		Run:   func(a *App) { a.startRename() },
 	}
 	cmdPalette = command{
+		ID:     "commandPalette",
 		Title:  locales.Messages.CommandPaletteEllipsis,
 		Accel:  "CmdOrCtrl+Shift+P",
 		Keys:   "⇧⌘P",
@@ -123,6 +137,7 @@ var (
 		Hidden: true,
 	}
 	cmdPalette2 = command{
+		ID:     "goToPane",
 		Title:  locales.Messages.GoToPaneEllipsis,
 		Accel:  "CmdOrCtrl+P",
 		Keys:   "⌘P",
@@ -130,6 +145,7 @@ var (
 		Hidden: true,
 	}
 	cmdFocusLeft = command{
+		ID:    "focusPaneLeft",
 		Title: locales.Messages.FocusPaneLeft,
 		Accel: "CmdOrCtrl+Alt+Left",
 		Keys:  "⌥⌘←",
@@ -137,6 +153,7 @@ var (
 		Run:   func(a *App) { a.moveFocus(-1, 0) },
 	}
 	cmdFocusRight = command{
+		ID:    "focusPaneRight",
 		Title: locales.Messages.FocusPaneRight,
 		Accel: "CmdOrCtrl+Alt+Right",
 		Keys:  "⌥⌘→",
@@ -144,6 +161,7 @@ var (
 		Run:   func(a *App) { a.moveFocus(1, 0) },
 	}
 	cmdFocusUp = command{
+		ID:    "focusPaneUp",
 		Title: locales.Messages.FocusPaneAbove,
 		Accel: "CmdOrCtrl+Alt+Up",
 		Keys:  "⌥⌘↑",
@@ -151,6 +169,7 @@ var (
 		Run:   func(a *App) { a.moveFocus(0, -1) },
 	}
 	cmdFocusDown = command{
+		ID:    "focusPaneDown",
 		Title: locales.Messages.FocusPaneBelow,
 		Accel: "CmdOrCtrl+Alt+Down",
 		Keys:  "⌥⌘↓",
@@ -158,6 +177,7 @@ var (
 		Run:   func(a *App) { a.moveFocus(0, 1) },
 	}
 	cmdGrowLeft = command{
+		ID:    "moveDividerLeft",
 		Title: locales.Messages.MoveDividerLeft,
 		Accel: "CmdOrCtrl+Ctrl+Left",
 		Keys:  "⌃⌘←",
@@ -165,6 +185,7 @@ var (
 		Run:   func(a *App) { a.resizeFocused(-1, 0) },
 	}
 	cmdGrowRight = command{
+		ID:    "moveDividerRight",
 		Title: locales.Messages.MoveDividerRight,
 		Accel: "CmdOrCtrl+Ctrl+Right",
 		Keys:  "⌃⌘→",
@@ -172,6 +193,7 @@ var (
 		Run:   func(a *App) { a.resizeFocused(1, 0) },
 	}
 	cmdGrowUp = command{
+		ID:    "moveDividerUp",
 		Title: locales.Messages.MoveDividerUp,
 		Accel: "CmdOrCtrl+Ctrl+Up",
 		Keys:  "⌃⌘↑",
@@ -179,6 +201,7 @@ var (
 		Run:   func(a *App) { a.resizeFocused(0, -1) },
 	}
 	cmdGrowDown = command{
+		ID:    "moveDividerDown",
 		Title: locales.Messages.MoveDividerDown,
 		Accel: "CmdOrCtrl+Ctrl+Down",
 		Keys:  "⌃⌘↓",
@@ -186,6 +209,7 @@ var (
 		Run:   func(a *App) { a.resizeFocused(0, 1) },
 	}
 	cmdClear = command{
+		ID:     "clearTerminal",
 		Title:  locales.Messages.ClearScreenAndScrollback,
 		Accel:  "CmdOrCtrl+K",
 		Keys:   "⌘K",
@@ -194,8 +218,11 @@ var (
 		Hidden: true,
 	}
 	cmdClearScroll = command{Title: locales.Messages.ClearScrollback, Run: func(a *App) { a.clearFocused() }}
-	cmdRestart     = command{Title: locales.Messages.RestartShellInPane, Run: func(a *App) { a.restartFocused() }}
-	cmdBigger      = command{
+	cmdRestart     = command{
+		ID: "restartShell", Title: locales.Messages.RestartShellInPane, Run: func(a *App) { a.restartFocused() },
+	}
+	cmdBigger = command{
+		ID:    "biggerText",
 		Title: locales.Messages.BiggerText,
 		Accel: "CmdOrCtrl+=",
 		Keys:  "⌘+",
@@ -203,6 +230,7 @@ var (
 		Run:   func(a *App) { a.setFontSize(theme.TermFont.Size + 1) },
 	}
 	cmdSmaller = command{
+		ID:    "smallerText",
 		Title: locales.Messages.SmallerText,
 		Accel: "CmdOrCtrl+-",
 		Keys:  "⌘−",
@@ -210,6 +238,7 @@ var (
 		Run:   func(a *App) { a.setFontSize(theme.TermFont.Size - 1) },
 	}
 	cmdActualSize = command{
+		ID:    "actualSize",
 		Title: locales.Messages.ActualSize,
 		Accel: "CmdOrCtrl+0",
 		Keys:  "⌘0",
@@ -220,12 +249,14 @@ var (
 	cmdDark   = command{Title: locales.Messages.AppearanceDark, Run: func(a *App) { a.setAppearance("dark") }}
 	cmdSystem = command{Title: locales.Messages.AppearanceSystem, Run: func(a *App) { a.setAppearance("") }}
 	cmdEndAll = command{
+		ID:    "quitAndEndAllSessions",
 		Title: locales.Messages.QuitAndEndAllSessions,
 		Accel: "CmdOrCtrl+Alt+Q",
 		Keys:  "⌥⌘Q",
 		Run:   func(a *App) { a.quitAndEnd() },
 	}
 	cmdToggleSidebar = command{
+		ID:    "toggleSidebar",
 		Title: locales.Messages.ToggleSidebar,
 		Accel: "CmdOrCtrl+B",
 		Keys:  "⌘B",
@@ -233,10 +264,12 @@ var (
 		Run:   func(a *App) { a.toggleSidebar() },
 	}
 	cmdToggleActivity = command{
+		ID:    "toggleActivityView",
 		Title: locales.Messages.ToggleActivityView,
 		Run:   func(a *App) { a.toggleActivityView() },
 	}
 	cmdToggleGroupTabsByFolder = command{
+		ID:    "toggleGroupTabsByFolder",
 		Title: locales.Messages.ToggleGroupTabsByFolder,
 		Run:   func(a *App) { a.toggleGroupTabsByFolder() },
 	}
@@ -306,59 +339,20 @@ var paletteCommands = []*command{
 	&cmdCheckUpdates,
 }
 
-// commands are all of them.
-var commands = append(slices.Clone(paletteCommands), &cmdPalette, &cmdPalette2, &cmdClear)
+// commands includes actions available through menus, the palette, or a shortcut.
+var commands = append(append(slices.Clone(paletteCommands), &cmdPalette, &cmdPalette2, &cmdClear), tabCommands...)
 
 func init() {
-	if runtime.GOOS == "darwin" {
-		return
-	}
+	cmdSettings.Run = (*App).openSettings
 	for _, cmd := range commands {
-		cmd.Accel, cmd.Keys = "", ""
-		if cmd.Other != (shortcut{}) {
+		if runtime.GOOS == "darwin" {
+			cmd.defaultShortcut = parseShortcut(cmd.Accel)
+		} else {
+			cmd.defaultShortcut = cmd.Other
 			cmd.Accel = cmd.Other.String()
 			cmd.Keys = cmd.Accel
 		}
 	}
-}
-
-// shortcut is a key with modifiers, elsewhere than on macOS.
-type shortcut struct {
-	Mods ui.Modifiers
-	Key  ui.Key
-}
-
-func ctrlShift(k ui.Key) shortcut { return shortcut{ui.Ctrl | ui.Shift, k} }
-
-// showTabKey is the shortcut of the nth tab, from 1 to 9.
-func showTabKey(n int) shortcut { return ctrlShift(ui.Key0 + ui.Key(n)) }
-
-// String writes the shortcut as menus take it, and as Windows shows it:
-// "Ctrl+Shift+T".
-func (s shortcut) String() string {
-	var parts []string
-	for _, m := range []struct {
-		mod  ui.Modifiers
-		name string
-	}{{ui.Ctrl, "Ctrl"}, {ui.Alt, "Alt"}, {ui.Shift, "Shift"}} {
-		if s.Mods&m.mod != 0 {
-			parts = append(parts, m.name)
-		}
-	}
-	var key string
-	switch k := s.Key; {
-	case k >= ui.KeyA && k <= ui.KeyZ:
-		key = string(rune('A' + k - ui.KeyA))
-	case k >= ui.Key0 && k <= ui.Key9:
-		key = string(rune('0' + k - ui.Key0))
-	default:
-		key = map[ui.Key]string{
-			ui.KeyEnter: "Enter", ui.KeyPageUp: "PageUp", ui.KeyPageDown: "PageDown",
-			ui.KeyLeft: "Left", ui.KeyRight: "Right", ui.KeyUp: "Up", ui.KeyDown: "Down",
-			ui.KeyEqual: "=", ui.KeyMinus: "-", ui.KeyComma: ",",
-		}[k]
-	}
-	return strings.Join(append(parts, key), "+")
 }
 
 // menu builds the menu bar, whose items run commands in the window.
@@ -366,25 +360,17 @@ func (a *App) menu() *mygo.Menu {
 	messages := locales.In(a.locale)
 	item := func(cmd *command) *mygo.MenuItem {
 		return &mygo.MenuItem{
+			ID:          cmd.ID,
 			Label:       cmd.Title(messages),
-			Accelerator: cmd.Accel,
+			Accelerator: cmd.menuShortcut(),
 			Click: func(*mygo.MenuItem, *mygo.Window) {
 				a.run(cmd)
 			},
 		}
 	}
 	tabItems := []*mygo.MenuItem{item(&cmdNextTab), item(&cmdPrevTab), mygo.Separator()}
-	for i := 1; i <= 9; i++ {
-		accel := fmt.Sprintf("CmdOrCtrl+%d", i)
-		if runtime.GOOS != "darwin" {
-			accel = showTabKey(i).String()
-		}
-		tabItems = append(tabItems, &mygo.MenuItem{
-			Label: messages.ShowTab(i), Accelerator: accel,
-			Click: func(*mygo.MenuItem, *mygo.Window) {
-				a.do(func() { a.showTab(i) })
-			},
-		})
+	for _, cmd := range tabCommands {
+		tabItems = append(tabItems, item(cmd))
 	}
 	appearance := func(label, v string) *mygo.MenuItem {
 		return &mygo.MenuItem{
@@ -438,7 +424,7 @@ func (a *App) menu() *mygo.Menu {
 			{Role: mygo.RoleQuit},
 		}}
 	}
-	return mygo.NewMenu([]*mygo.MenuItem{
+	menu := mygo.NewMenu([]*mygo.MenuItem{
 		appMenu,
 		{Label: messages.Shell(), Submenu: []*mygo.MenuItem{
 			item(&cmdNewTab),
@@ -516,6 +502,17 @@ func (a *App) menu() *mygo.Menu {
 		{Label: messages.Tabs(), Submenu: append(tabItems, mygo.Separator(), item(&cmdRenameTab))},
 		{Role: mygo.RoleWindowMenu},
 	})
+	if a.shortcutRecording != nil {
+		clearMenuAccelerators(menu.Items())
+	}
+	return menu
+}
+
+func clearMenuAccelerators(items []*mygo.MenuItem) {
+	for _, item := range items {
+		item.Accelerator = ""
+		clearMenuAccelerators(item.Submenu)
+	}
 }
 
 // do changes the state on the main thread, from a menu, and draws.
@@ -647,39 +644,21 @@ func (a *App) openPalette() {
 	a.focusReq = nil // the palette takes the focus
 }
 
-// shortcuts handles the keys the menus do not: Control-Tab between tabs,
-// and on Windows, where windows of native UI run no menu shortcuts, those
-// of the commands. The window's shortcuts come before the terminal's keys.
+// shortcuts handles bindings the native menu did not consume. On Windows,
+// native UI windows also route menu shortcuts through this path.
 func (a *App) shortcuts(c *ui.Context) {
-	if c.Shortcut(ui.Ctrl, ui.KeyTab) {
-		a.cycleTab(1)
-	}
-	if c.Shortcut(ui.Ctrl|ui.Shift, ui.KeyTab) {
-		a.cycleTab(-1)
-	}
-	// Cmd+B / Ctrl+Shift+B: Control+B is the terminal's, so Shift comes
-	// with it elsewhere than on macOS, as the other commands do.
-	if runtime.GOOS == "darwin" {
-		if c.Shortcut(ui.Cmd, ui.KeyB) {
-			a.toggleSidebar()
-		}
-	} else if c.Shortcut(ui.Ctrl|ui.Shift, ui.KeyB) {
-		a.toggleSidebar()
-	}
-	if runtime.GOOS != "windows" {
+	if a.shortcutRecording != nil {
 		return
 	}
 	for _, cmd := range commands {
-		if cmd == &cmdToggleSidebar {
-			continue // handled above, so it is not toggled twice
+		if k := cmd.tabCycleShortcut(); k.Key != ui.KeyUnknown && c.Shortcut(k.Mods, k.Key) {
+			cmd.Run(a)
 		}
-		if cmd.Other != (shortcut{}) && c.Shortcut(cmd.Other.Mods, cmd.Other.Key) {
+		if runtime.GOOS != "windows" && cmd != &cmdToggleSidebar && config.Prefs.Shortcuts[cmd.ID] == "" {
+			continue
+		}
+		if k := cmd.binding(); k.Key != ui.KeyUnknown && c.Shortcut(k.Mods, k.Key) {
 			a.later(c, func() { cmd.Run(a) })
-		}
-	}
-	for i := 1; i <= 9; i++ {
-		if k := showTabKey(i); c.Shortcut(k.Mods, k.Key) {
-			a.later(c, func() { a.showTab(i) })
 		}
 	}
 }
@@ -736,8 +715,12 @@ func (a *App) paletteItems() []paletteItem {
 			continue
 		}
 		glyph, rotate := cmd.glyph()
+		keys := cmd.shortcutLabel()
+		if cmd == &cmdClearScroll {
+			keys = cmdClear.shortcutLabel()
+		}
 		items = append(items, paletteItem{
-			title: title, keys: cmd.Keys, glyph: glyph, rotate: rotate,
+			title: title, keys: keys, glyph: glyph, rotate: rotate,
 			run: func() { cmd.Run(a) },
 		})
 	}

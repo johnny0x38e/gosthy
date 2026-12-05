@@ -36,6 +36,7 @@ func Run() error {
 	stopAppLog := startAppLog()
 	defer stopAppLog()
 	config.Load()
+	normalizeShortcutOverrides()
 	applyFontSmoothing(config.Prefs.FontSmoothing)
 	theme.RegisterFonts()
 	mygo.App.SetWindowStateStore(config.WindowStore{})
@@ -46,8 +47,7 @@ func Run() error {
 	theme.TermFont.LineHeight = config.Prefs.LineHeight
 	a := &App{}
 	a.initUpdater()
-	a.menuBar = a.menu()
-	mygo.App.SetMenu(a.menuBar)
+	a.rebuildMenu()
 	mygo.App.OnLocaleChanged(func(locale string) { a.updateLocale(locale) })
 	mygo.App.WhenReady(func() {
 		a.chosenLocale = mygo.App.ChosenLocale()
@@ -75,11 +75,15 @@ func Run() error {
 func (a *App) updateLocale(locale string) {
 	a.locale = locale
 	a.chosenLocale = mygo.App.ChosenLocale()
-	a.menuBar = a.menu()
-	mygo.App.SetMenu(a.menuBar)
+	a.rebuildMenu()
 	if a.settingsWin != nil {
 		a.settingsWin.SetTitle(locales.In(locale).Settings())
 	}
+}
+
+func (a *App) rebuildMenu() {
+	a.menuBar = a.menu()
+	mygo.App.SetMenu(a.menuBar)
 }
 
 // open opens the window, with the tabs the server kept.

@@ -20,7 +20,9 @@ function report(event, payload) {
 
 export default function gosthyHook(pi) {
   pi.on("agent_start", (event) => report("agent_start", event));
-  pi.on("tool_call", (event) => report("tool_call", { tool_name: event?.toolName || event?.name || "" }));
+  pi.on("tool_call", (event) =>
+    report("tool_call", { tool_name: event?.toolName || event?.name || "" }),
+  );
   pi.on("agent_end", (event) => report("agent_end", event));
   pi.on("session_shutdown", () => report("session_shutdown", {}));
 }

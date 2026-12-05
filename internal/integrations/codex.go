@@ -11,8 +11,11 @@ var codexEvents = []string{"UserPromptSubmit", "PreToolUse", "PermissionRequest"
 
 func (m *Manager) codexStatus(hooksPath string) (installed, needsUpdate bool) {
 	installed, needsUpdate = m.jsonHookStatus(hooksPath, codexEvents, AgentCodex)
-	_, legacy, _ := readLegacyCodexNotify(hooksPath)
-	return installed || legacy, needsUpdate || legacy
+	_, legacy, err := readLegacyCodexNotify(hooksPath)
+	if err == nil && legacy {
+		return true, true
+	}
+	return installed, needsUpdate
 }
 
 func (m *Manager) installCodex(hooksPath string) error {

@@ -112,6 +112,119 @@ func TestVersionLabel(t *testing.T) {
 	}
 }
 
+func TestSettingsKeyboardShortcuts(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := config.Prefs
+	t.Cleanup(func() { config.Prefs = old })
+	config.Prefs.Shortcuts = nil
+	config.Prefs.SidebarCollapsed = false
+	config.Prefs.TabBarPosition = config.TabBarLeft
+
+	a := &App{settingsPage: settingsShortcutsPage}
+	view := ui.NewTester(a.settingsView, 720, 680)
+	click := func(label string) {
+		t.Helper()
+		if err := view.Click(label); err != nil {
+			t.Fatal(err)
+		}
+	}
+	editSidebar := func() {
+		t.Helper()
+		label := cmdToggleSidebar.shortcutLabel()
+		if label == "" {
+			label = "Unassigned"
+		}
+		click("Toggle Sidebar shortcut, " + label)
+		if a.shortcutRecording != &cmdToggleSidebar {
+			t.Fatal("sidebar shortcut recorder did not open")
+		}
+	}
+	editSidebar()
+	settingsKey := cmdSettings.binding()
+	view.Key(settingsKey.Mods, settingsKey.Key)
+	if a.shortcutError == "" || len(config.Prefs.Shortcuts) != 0 {
+		t.Fatalf("conflicting binding accepted: %v, %q", config.Prefs.Shortcuts, a.shortcutError)
+	}
+	if item := a.menu().ItemByID(cmdSettings.ID); item == nil || item.Accelerator != "" {
+		t.Fatal("native accelerators must be suspended during recording")
+	}
+	view.Key(0, ui.KeyF8)
+	if a.shortcutRecording != nil || config.Prefs.Shortcuts[cmdToggleSidebar.ID] != "F8" {
+		t.Fatalf("shortcut was not recorded: %v", config.Prefs.Shortcuts)
+	}
+	data, err := os.ReadFile(config.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved config.Settings
+	if err := json.Unmarshal(data, &saved); err != nil || saved.Shortcuts[cmdToggleSidebar.ID] != "F8" {
+		t.Fatalf("shortcut was not persisted: %v, %s", err, data)
+	}
+	if item := a.menu().ItemByID(cmdToggleSidebar.ID); item == nil || item.Accelerator != "F8" {
+		t.Fatal("menu did not pick up the new binding")
+	}
+	a.paletteQuery = "toggle sidebar"
+	if items := a.paletteItems(); len(items) != 1 || items[0].keys != "F8" {
+		t.Fatalf("palette did not pick up the new binding: %+v", items)
+	}
+
+	main := ui.NewTester(func(c *ui.Context) {
+		a.runPosted()
+		a.shortcuts(c)
+	}, 400, 250)
+	original := cmdToggleSidebar.defaultShortcut
+	main.Key(original.Mods, original.Key)
+	main.Frame()
+	if config.Prefs.SidebarCollapsed {
+		t.Fatal("old shortcut still dispatched")
+	}
+	main.Key(0, ui.KeyF8)
+	main.Frame()
+	if !config.Prefs.SidebarCollapsed {
+		t.Fatal("new shortcut did not dispatch")
+	}
+
+	editSidebar()
+	click("Clear Shortcut")
+	if cmdToggleSidebar.binding() != (shortcut{}) {
+		t.Fatal("cleared shortcut still has a binding")
+	}
+	editSidebar()
+	click("Use Default")
+	if cmdToggleSidebar.binding() != original {
+		t.Fatal("shortcut did not return to the default")
+	}
+	editSidebar()
+	view.Key(0, ui.KeyEscape)
+	if a.shortcutRecording != nil || len(config.Prefs.Shortcuts) != 0 {
+		t.Fatal("canceling the recorder changed settings")
+	}
+	editSidebar()
+	view.Key(0, ui.KeyF8)
+	click("Restore All Defaults")
+	if hasShortcutOverrides() || cmdToggleSidebar.binding() != original {
+		t.Fatal("restoring all defaults did not clear the override")
+	}
+}
+
+func TestNormalizeShortcutOverrides(t *testing.T) {
+	old := config.Prefs.Shortcuts
+	t.Cleanup(func() { config.Prefs.Shortcuts = old })
+	config.Prefs.Shortcuts = map[string]string{
+		cmdSettings.ID:      "F8",
+		cmdToggleSidebar.ID: "F8",
+		cmdNewTab.ID:        "invalid",
+		cmdCloseTab.ID:      shortcutDisabled,
+		cmdSplitRight.ID:    "CmdOrCtrl+C",
+		"futureCommand":     "F10",
+	}
+	normalizeShortcutOverrides()
+	if len(config.Prefs.Shortcuts) != 3 || config.Prefs.Shortcuts[cmdSettings.ID] != "F8" ||
+		config.Prefs.Shortcuts[cmdCloseTab.ID] != shortcutDisabled || config.Prefs.Shortcuts["futureCommand"] != "F10" {
+		t.Fatalf("unexpected overrides: %v", config.Prefs.Shortcuts)
+	}
+}
+
 func TestSettingsSearch(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	a := &App{}

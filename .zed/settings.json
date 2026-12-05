@@ -1,0 +1,16 @@
+{
+    "format_on_save": "on",
+    "formatter": "language_server",
+    "tab_size": 4,
+    "file_scan_exclusions": ["**/.DS_Store", "**/.git", "**/.openidea"],
+    "languages": {
+        "JavaScript": {
+            "language_servers": ["oxfmt", "oxlint", "!eslint", "!tailwindcss-language-server", "!vtsls", "..."],
+            "formatter": {
+                "language_server": {
+                    "name": "oxfmt"
+                }
+            }
+        }
+    }
+}
