@@ -10,6 +10,26 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.14] - 2026-12-05
+
+### English
+
+- Add Activity View (eye icon toggle): sidebar mode filters to active and stateful sessions grouped under Needs Attention, Running, and Done with two-line capsule cards and relative timestamps; top and bottom tab bars open a floating popover with status filters and Clear Done.
+- Add Settings → Integrations with one-click Agent Session Hooks installation for Claude Code, Codex, Antigravity CLI, Pi Agent, OpenCode (v2), and Grok Build CLI, reporting live agent states and tool details to Gosthy.
+- Support automatic session naming from AI agent tasks (with an "Allow agents to name sessions" setting) without overwriting manually renamed tabs.
+- Add automatic folder-based tab grouping in both the sidebar (collapsible folder headers with per-folder new session buttons) and horizontal tab bars (collapsible folder chips), controlled in General → Layout and the command palette.
+- Reorganize Settings into General (Language, Layout, Window) and Interface (Appearance, Background Image, Rendering), and add a Gosthy Server status item and page with live uptime, session counts, socket copy, and server restart.
+- Recognize OpenCode in tabs, pane headers, and the sidebar.
+
+### 简体中文
+
+- 新增活动视图（眼睛图标模式）：侧栏模式下仅展示有状态或运行中的会话，按「需要关注 / 运行中 / 已完成」分组，以两行胶囊卡片与相对时间展示；顶/底标签栏模式下以悬浮 Popover 呈现，支持按状态筛选与清除已完成项。
+- 设置新增「集成（Integrations）」页面，支持为 Claude Code、Codex、Antigravity CLI、Pi Agent、OpenCode (v2) 与 Grok Build CLI 一键安装/更新/卸载会话钩子，实时上报助手状态与工具详情。
+- 支持允许 AI 助手根据任务自动命名会话（可在设置中开关），且不覆盖用户手动重命名的标签。
+- 新增按文件夹自动分组标签页：侧栏支持可折叠文件夹标题与目录内一键新建会话，顶/底标签栏支持可折叠文件夹胶囊，可在「通用 → 布局」与命令面板开关。
+- 重新整理设置分类，拆出「通用（语言、布局、窗口）」与精简后的「界面（外观、背景图片、渲染）」，并在侧栏顶部新增 `Gosthy Server` 状态入口与服务器管理页（支持查看运行时长、会话数、复制套接字路径与一键重启服务器）。
+- 在标签页、窗格标题和侧栏中支持识别 OpenCode 进程。
+
 ## [v0.1.13] - 2026-12-04
 
 ### English
