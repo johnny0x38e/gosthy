@@ -2674,6 +2674,46 @@ func (msgs Messages) RightClickCopyPaste() string {
 	return Catalog.Format(msgs.locale, "rightClickCopyPaste", nil)
 }
 
+// ClipboardRead says "Clipboard read"
+// in the language the app shows.
+func ClipboardRead() string { return In(i18n.Locale()).ClipboardRead() }
+
+// ClipboardRead says "Clipboard read"
+// in the language of msgs.
+func (msgs Messages) ClipboardRead() string {
+	return Catalog.Format(msgs.locale, "clipboardRead", nil)
+}
+
+// ClipboardReadAsk says "Ask"
+// in the language the app shows.
+func ClipboardReadAsk() string { return In(i18n.Locale()).ClipboardReadAsk() }
+
+// ClipboardReadAsk says "Ask"
+// in the language of msgs.
+func (msgs Messages) ClipboardReadAsk() string {
+	return Catalog.Format(msgs.locale, "clipboardReadAsk", nil)
+}
+
+// ClipboardReadAllow says "Allow"
+// in the language the app shows.
+func ClipboardReadAllow() string { return In(i18n.Locale()).ClipboardReadAllow() }
+
+// ClipboardReadAllow says "Allow"
+// in the language of msgs.
+func (msgs Messages) ClipboardReadAllow() string {
+	return Catalog.Format(msgs.locale, "clipboardReadAllow", nil)
+}
+
+// ClipboardReadDeny says "Deny"
+// in the language the app shows.
+func ClipboardReadDeny() string { return In(i18n.Locale()).ClipboardReadDeny() }
+
+// ClipboardReadDeny says "Deny"
+// in the language of msgs.
+func (msgs Messages) ClipboardReadDeny() string {
+	return Catalog.Format(msgs.locale, "clipboardReadDeny", nil)
+}
+
 // About says "About"
 // in the language the app shows.
 func About() string { return In(i18n.Locale()).About() }

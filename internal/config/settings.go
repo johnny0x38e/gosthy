@@ -106,6 +106,10 @@ type Settings struct {
 	// paste without one, as Ghostty's right-click-action. Empty follows
 	// RightClickContext.
 	RightClick string `json:"rightClick,omitempty"`
+	// ClipboardRead governs when terminal programs may read the clipboard
+	// via OSC 52 or OSC 5522: "ask", "allow", or "deny". Empty follows
+	// ClipboardReadAsk.
+	ClipboardRead string `json:"clipboardRead,omitempty"`
 	// SplitDirection is where the primary Split command puts the new pane:
 	// "right" or "down". Empty follows SplitRight.
 	SplitDirection string `json:"splitDirection,omitempty"`
@@ -160,6 +164,10 @@ const (
 	RightClickPaste     = "paste"
 	RightClickCopyPaste = "copy-paste"
 
+	ClipboardReadAsk   = "ask"
+	ClipboardReadAllow = "allow"
+	ClipboardReadDeny  = "deny"
+
 	MaterialClassic       = "classic"
 	MaterialGlass         = "glass"
 	DefaultGlassIntensity = 45
@@ -206,6 +214,7 @@ func loadSettings() Settings {
 	settings.TabBarPosition = NormalizeTabBar(settings.TabBarPosition)
 	settings.PaneStyle = NormalizePaneStyle(settings.PaneStyle)
 	settings.ScrollbarMode = NormalizeScrollbarMode(settings.ScrollbarMode)
+	settings.ClipboardRead = NormalizeClipboardRead(settings.ClipboardRead)
 	settings.SplitDirection = NormalizeSplitDirection(settings.SplitDirection)
 	settings.Material = NormalizeMaterial(settings.Material)
 	settings.PaneMaterial = NormalizePaneMaterial(settings.PaneMaterial)
@@ -363,6 +372,22 @@ func NormalizeRightClick(s string) string {
 		return s
 	default:
 		return RightClickContext
+	}
+}
+
+// ClipboardReadMode returns the clipboard-read policy in effect, asking by
+// default.
+func (s Settings) ClipboardReadMode() string { return NormalizeClipboardRead(s.ClipboardRead) }
+
+// NormalizeClipboardRead returns a stored clipboard-read policy: "allow" or
+// "deny", else "ask".
+func NormalizeClipboardRead(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	switch s {
+	case ClipboardReadAllow, ClipboardReadDeny:
+		return s
+	default:
+		return ClipboardReadAsk
 	}
 }
 

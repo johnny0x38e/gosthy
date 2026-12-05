@@ -116,8 +116,8 @@ func TestIntegrationsSettingsPageUI(t *testing.T) {
 		"Codex",
 		"Antigravity CLI",
 		"Pi Agent",
-		"OpenCode (v2)",
-		"Grok Build CLI",
+		"OpenCode",
+		"Grok Build",
 	} {
 		if !tt.HasText(want) {
 			t.Errorf("Integrations page missing %q; texts=%q", want, tt.Texts())

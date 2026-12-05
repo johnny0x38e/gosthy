@@ -81,8 +81,8 @@ func (a *App) windowColors(c *ui.Context) *theme.Colors {
 	k.TabSep, k.TileRim = k.PanelBorder, k.CardBorderFocused
 	k.PaneDivider = fg.Alpha(theme.PaneDividerAlpha)
 	k.PanelSel = selection.Over(bg)
-	k.Busy = palette.Theme.Palette[2]
-	k.Attention = palette.Theme.Palette[3]
+	// Keep Busy and Attention on the fixed green/amber status colors from
+	// theme.ColorsFor; terminal ANSI slots 2 and 3 are not always green/amber.
 	k.Exited = k.TextFaint
 
 	widgets.Background, widgets.Text, widgets.TextMuted = k.Bg, k.Text, k.TextMuted
@@ -94,7 +94,7 @@ func (a *App) windowColors(c *ui.Context) *theme.Colors {
 	widgets.InactiveAccent, widgets.Focus = accent, accent
 	widgets.Selection, widgets.Scrollbar = selection, k.IconMuted
 	widgets.Inverse, widgets.InverseText = k.Panel, k.Text
-	widgets.Success, widgets.Warning, widgets.Danger = k.Busy, k.Attention, palette.Theme.Palette[1]
+	widgets.Success, widgets.Warning = k.Busy, k.Attention
 	if cursor.A == 255 && cursor != bg {
 		widgets.Focus = cursor
 	}

@@ -16,7 +16,9 @@ func TestCatalogIconsExist(t *testing.T) {
 			return
 		}
 		seen[name] = true
-		Icon(name)
+		if u := Icon(name).Unsupported(); len(u) > 0 {
+			t.Errorf("Icon(%q) uses unsupported SVG features: %v", name, u)
+		}
 	}
 	check(shellTile.Glyph)
 	check(shellTile.TileGlyph)
@@ -38,6 +40,7 @@ func TestCodingAgents(t *testing.T) {
 		{"agy", "Antigravity", "brand:antigravity"},
 		{"antigravity", "Antigravity", "brand:antigravity"},
 		{"antigravity-cli", "Antigravity", "brand:antigravity"},
+		{"opencode", "OpenCode", "brand:opencode"},
 	} {
 		p := Of(tc.process)
 		if p.Name != tc.name || p.Glyph != tc.glyph {

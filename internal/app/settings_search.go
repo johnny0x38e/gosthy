@@ -84,6 +84,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsTerminalPage, locales.Messages.Clipboard, false, false},
 	{settingsTerminalPage, locales.Messages.CopyOnSelect, false, false},
 	{settingsTerminalPage, locales.Messages.RightClick, false, false},
+	{settingsTerminalPage, locales.Messages.ClipboardRead, false, false},
 
 	{settingsIntegrationsPage, locales.Messages.Integrations, true, false},
 	{settingsIntegrationsPage, locales.Messages.SessionNaming, false, false},

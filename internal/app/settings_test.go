@@ -808,3 +808,105 @@ func TestSettingsServerPageUI(t *testing.T) {
 		}
 	}
 }
+
+func TestFollowTerminalThemeKeepsSemanticStatusColors(t *testing.T) {
+	prev := config.Prefs
+	t.Cleanup(func() { config.Prefs = prev })
+	config.Prefs.FollowTerminalTheme = true
+
+	lightTerm := &terminal.Theme{
+		Background: ui.Hex("#f5f0e6"),
+		Foreground: ui.Hex("#2a241e"),
+	}
+	lightTerm.Palette[1] = ui.Hex("#00aacc")
+	lightTerm.Palette[2] = ui.Hex("#b55d1c")
+	lightTerm.Palette[3] = ui.Hex("#cc44cc")
+	lightTerm.Palette[4] = ui.Hex("#3366aa")
+
+	darkTerm := &terminal.Theme{
+		Background: ui.Hex("#1e1b18"),
+		Foreground: ui.Hex("#efe7dc"),
+	}
+	darkTerm.Palette[1] = ui.Hex("#00aacc")
+	darkTerm.Palette[2] = ui.Hex("#b55d1c")
+	darkTerm.Palette[3] = ui.Hex("#cc44cc")
+	darkTerm.Palette[4] = ui.Hex("#3366aa")
+
+	a := &App{
+		palettes: [2]theme.Palette{
+			{Name: "custom-light", Theme: lightTerm},
+			{Name: "custom-dark", Theme: darkTerm},
+		},
+	}
+
+	for _, dark := range []bool{false, true} {
+		var got *theme.Colors
+		var gotSuccess, gotWarning, gotDanger ui.Color
+		tt := ui.NewTester(func(c *ui.Context) {
+			got = a.windowColors(c)
+			gotSuccess = c.Theme().Success
+			gotWarning = c.Theme().Warning
+			gotDanger = c.Theme().Danger
+		}, 200, 120)
+		tt.SetDark(dark)
+		tt.Frame()
+
+		want := theme.ColorsFor(dark)
+		if got.Busy != want.Busy {
+			t.Errorf("dark=%v: Busy = %v, want %v", dark, got.Busy, want.Busy)
+		}
+		if got.Attention != want.Attention {
+			t.Errorf("dark=%v: Attention = %v, want %v", dark, got.Attention, want.Attention)
+		}
+		if gotSuccess != want.Busy {
+			t.Errorf("dark=%v: Theme.Success = %v, want %v", dark, gotSuccess, want.Busy)
+		}
+		if gotWarning != want.Attention {
+			t.Errorf("dark=%v: Theme.Warning = %v, want %v", dark, gotWarning, want.Attention)
+		}
+		if gotDanger == lightTerm.Palette[1] {
+			t.Errorf("dark=%v: Theme.Danger took ANSI Palette[1] %v", dark, gotDanger)
+		}
+	}
+}
+
+func TestClipboardReadSetting(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	prev := config.Prefs
+	t.Cleanup(func() { config.Prefs = prev })
+	config.Prefs = config.Settings{}
+
+	if got := config.Prefs.ClipboardReadMode(); got != config.ClipboardReadAsk {
+		t.Fatalf("default ClipboardReadMode = %q, want %q", got, config.ClipboardReadAsk)
+	}
+	if got := clipboardReadAccess(); got != terminal.ClipboardAsk {
+		t.Fatalf("default clipboardReadAccess = %v, want ClipboardAsk", got)
+	}
+
+	a := &App{settingsPage: settingsTerminalPage}
+	tt := ui.NewTester(a.settingsView, 720, 900)
+	tt.Frame()
+	tt.Scroll(360, 600, 0, 500)
+	tt.Frame()
+
+	for _, tc := range []struct {
+		button string
+		mode   string
+		access terminal.ClipboardAccess
+	}{
+		{"Allow", config.ClipboardReadAllow, terminal.ClipboardAllow},
+		{"Deny", config.ClipboardReadDeny, terminal.ClipboardDeny},
+		{"Ask", config.ClipboardReadAsk, terminal.ClipboardAsk},
+	} {
+		if err := tt.Click(tc.button); err != nil {
+			t.Fatalf("click %q: %v", tc.button, err)
+		}
+		tt.Frame()
+		if got := config.Prefs.ClipboardReadMode(); got != tc.mode {
+			t.Errorf("after %q: ClipboardReadMode = %q, want %q", tc.button, got, tc.mode)
+		}
+		if got := clipboardReadAccess(); got != tc.access {
+			t.Errorf("after %q: clipboardReadAccess = %v, want %v", tc.button, got, tc.access)
+		}
+	}
+}

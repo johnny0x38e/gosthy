@@ -86,5 +86,10 @@ func drawTile(p *ui.Painter, k *theme.Colors, r ui.Rect, prog programs.Program, 
 		g = prog.Glyph
 	}
 	s := float32(11)
-	p.Icon(programs.Icon(g), ui.Rect{X: r.X + (r.W-s)/2, Y: r.Y + (r.H-s)/2, W: s, H: s}, prog.TileFg)
+	iconRect := ui.Rect{X: r.X + (r.W-s)/2, Y: r.Y + (r.H-s)/2, W: s, H: s}
+	if prog.TileFg.A == 0 {
+		p.Image(programs.Icon(g), iconRect, ui.Contain)
+		return
+	}
+	p.Icon(programs.Icon(g), iconRect, prog.TileFg)
 }

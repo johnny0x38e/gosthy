@@ -44,8 +44,8 @@ var SupportedAgents = []AgentSpec{
 	{ID: AgentCodex, Name: "Codex", Glyph: "brand:openai", Bin: "codex"},
 	{ID: AgentAntigravity, Name: "Antigravity CLI", Glyph: "brand:antigravity", Bin: "agy"},
 	{ID: AgentPi, Name: "Pi Agent", Glyph: "brand:pi", Bin: "pi"},
-	{ID: AgentOpenCode, Name: "OpenCode (v2)", Glyph: "bot", Bin: "opencode"},
-	{ID: AgentGrok, Name: "Grok Build CLI", Glyph: "brand:grok-build", Bin: "grok"},
+	{ID: AgentOpenCode, Name: "OpenCode", Glyph: "brand:opencode", Bin: "opencode"},
+	{ID: AgentGrok, Name: "Grok Build", Glyph: "brand:grok-build", Bin: "grok"},
 }
 
 // HookStatus reports the installation state of one agent's session hook.

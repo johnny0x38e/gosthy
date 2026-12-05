@@ -75,6 +75,16 @@ func (a *App) setRightClick(mode string) {
 	a.savePreferences()
 }
 
+func (a *App) setClipboardRead(mode string) {
+	mode = config.NormalizeClipboardRead(mode)
+	if config.Prefs.ClipboardReadMode() == mode {
+		return
+	}
+	config.Prefs.ClipboardRead = mode
+	a.reattachTerminals()
+	a.savePreferences()
+}
+
 // applyCopyOnSelect gives the open terminals the saved choice, which the
 // switch itself writes to config.Prefs.
 func (a *App) applyCopyOnSelect() {
@@ -1080,11 +1090,17 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 			config.Prefs.CopyOnSelect = !config.Prefs.CopyOnSelect
 			a.applyCopyOnSelect()
 		})
-		settingsRow(c, k, m, "right-click", messages.RightClick(), true, func() {
+		settingsRow(c, k, m, "right-click", messages.RightClick(), false, func() {
 			settingsChoice(c, k, m, messages.RightClick(), config.Prefs.RightClickMode(), a.setRightClick,
 				settingOption{messages.RightClickContextMenu(), config.RightClickContext},
 				settingOption{messages.RightClickPaste(), config.RightClickPaste},
 				settingOption{messages.RightClickCopyPaste(), config.RightClickCopyPaste})
+		})
+		settingsRow(c, k, m, "clipboard-read", messages.ClipboardRead(), true, func() {
+			settingsChoice(c, k, m, messages.ClipboardRead(), config.Prefs.ClipboardReadMode(), a.setClipboardRead,
+				settingOption{messages.ClipboardReadAsk(), config.ClipboardReadAsk},
+				settingOption{messages.ClipboardReadAllow(), config.ClipboardReadAllow},
+				settingOption{messages.ClipboardReadDeny(), config.ClipboardReadDeny})
 		})
 	})
 	ui.Text(c, messages.CopyOnSelectDescription()).

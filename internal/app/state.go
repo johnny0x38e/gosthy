@@ -302,6 +302,19 @@ func rightClickAction() terminal.RightClickAction {
 	}
 }
 
+// clipboardReadAccess is how terminals answer program clipboard reads
+// (OSC 52 and OSC 5522).
+func clipboardReadAccess() terminal.ClipboardAccess {
+	switch config.Prefs.ClipboardReadMode() {
+	case config.ClipboardReadAllow:
+		return terminal.ClipboardAllow
+	case config.ClipboardReadDeny:
+		return terminal.ClipboardDeny
+	default:
+		return terminal.ClipboardAsk
+	}
+}
+
 // reattachTerminals gives the open panes terminals of their own again, for a
 // setting that only a new terminal takes: each session keeps its screen, and
 // sends it to the terminal that attaches again.
@@ -413,6 +426,7 @@ func (a *App) attach(p *Pane, cols, rows int) {
 		CopyOnSelect:  copyOnSelect(),
 		OnCopy:        a.copied,
 		RightClick:    rightClickAction(),
+		ClipboardRead: clipboardReadAccess(),
 		OnTitle: func(title string) {
 			update(func() { p.title = title })
 		},
