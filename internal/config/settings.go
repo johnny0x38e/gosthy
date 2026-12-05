@@ -35,6 +35,9 @@ type Settings struct {
 	// session sidebar; top and bottom are a horizontal tab strip. The two
 	// never show together.
 	TabBarPosition string `json:"tabBarPosition,omitempty"`
+	// GroupTabsByFolder automatically groups open sessions and tabs by
+	// their working directory in the sidebar and horizontal tab strip.
+	GroupTabsByFolder bool `json:"groupTabsByFolder,omitempty"`
 	// PaneStyle is "comfortable" or "compact". Empty follows PaneCompact.
 	PaneStyle string `json:"paneStyle,omitempty"`
 	// ScrollbarMode is when terminal panes show their scroll bars:
@@ -115,6 +118,9 @@ type Settings struct {
 	// ActivityIndicators shows animated program status indicators in tabs,
 	// the sidebar, and pane headers.
 	ActivityIndicators bool `json:"activityIndicators"`
+	// AgentAutoRename lets installed AI agent hooks name sessions that the
+	// user has not manually renamed.
+	AgentAutoRename bool `json:"agentAutoRename"`
 	// WindowStates are MyGo's saved window bounds, by StateKey.
 	WindowStates map[string]mygo.WindowState `json:"windowStates,omitempty"`
 
@@ -184,7 +190,7 @@ func Load() {
 func loadSettings() Settings {
 	defaults := Settings{
 		GlassIntensity: DefaultGlassIntensity, UnfocusedPaneOpacity: DefaultUnfocusedPaneOpacity,
-		ActivityIndicators: true, TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
+		ActivityIndicators: true, AgentAutoRename: true, TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
 		FontSmoothing: true, BackgroundImageOpacity: DefaultBackgroundImageOpacity,
 	}
 	settings := defaults

@@ -20,6 +20,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/integrations"
 	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/programs"
 	"github.com/johnny0x38e/gosthy/internal/session"
@@ -28,9 +29,10 @@ import (
 
 // Tab is a tab of the window: panes in a tree of splits.
 type Tab struct {
-	ID   int
-	Name string // the name the user gave it, "" to follow its panes
-	Root *Node
+	ID       int
+	Name     string // the name the user gave it, "" to follow its panes
+	AutoName string // the name an AI agent hook suggested, used when Name is ""
+	Root     *Node
 	// Focus is the pane with the focus, and Zoom the pane that fills the
 	// tab, when one does.
 	Focus *Pane
@@ -75,6 +77,12 @@ type Pane struct {
 	// long its dot pulses before settling into a steady indicator.
 	attention   bool
 	attentionAt time.Time
+	// runningSince marks when the current foreground program started, and
+	// doneProgram/doneAt record the last program that returned to a shell
+	// prompt, used by the activity view's Running and Done groups.
+	runningSince time.Time
+	doneProgram  string
+	doneAt       time.Time
 	// bounds is where the pane's card was in the last frame.
 	bounds ui.Rect
 	// chromePad is the extra top grid inset baked into the terminal, in
@@ -118,6 +126,10 @@ type App struct {
 	importedPalettes  []theme.ImportedPalette
 	presets           [2]string
 	editingThemeFiles bool
+	hookManager       *integrations.Manager
+	hookStatuses      []integrations.HookStatus
+	hookErr           string
+	restartingServer  bool
 	menuBar           *mygo.Menu
 	locale            string
 	chosenLocale      string
@@ -138,20 +150,23 @@ type App struct {
 	// terminal.
 	focusReq *Pane
 
-	// The command palette, the host popover and the tab being renamed.
-	paletteOpen  bool
-	paletteQuery string
-	paletteSel   int
-	hostOpen     bool
-	renaming     *Tab
-	renameText   string
-	renameFocus  bool
-	saveDue      bool
-	lastSave     time.Time
-	quitting     bool
-	focusedWin   bool
-	lastSnapshot string
-	title        string
+	// The command palette, the host popover, the activity view, and the tab being renamed.
+	paletteOpen    bool
+	paletteQuery   string
+	paletteSel     int
+	hostOpen       bool
+	activityMode   bool
+	activityOpen   bool
+	activityFilter activityFilter
+	renaming       *Tab
+	renameText     string
+	renameFocus    bool
+	saveDue        bool
+	lastSave       time.Time
+	quitting       bool
+	focusedWin     bool
+	lastSnapshot   string
+	title          string
 
 	// bgImage is the decoded background picture and bgPath the file it
 	// came from; bgPicking tells that the picture picker is open. viewRect
@@ -166,10 +181,11 @@ type App struct {
 	// leaves out when the frame paints.
 	paneHoles []paneHole
 
-	// sidebarFolded hides a session's pane tree; sidebarDrag is a resize
-	// of the sidebar in progress. sidebarSlotW is the animated width of
-	// the left/right session list (0 when collapsed at rest).
+	// sidebarFolded hides a session's pane tree; folderFolded collapses a
+	// folder group; sidebarDrag is a resize of the sidebar in progress.
+	// sidebarSlotW is the animated width of the left/right session list.
 	sidebarFolded map[int]bool
+	folderFolded  map[string]bool
 	sidebarDrag   bool
 	sidebarSlotW  float32
 
@@ -842,10 +858,14 @@ func samePath(a, b string) bool {
 	return a == b
 }
 
-// tabLabel names a tab: its name, or its focused pane's.
+// tabLabel names a tab: its manual name, an AI agent's auto-generated name
+// when enabled, or its focused pane's label.
 func (t *Tab) label() (name, detail string) {
 	if t.Name != "" {
 		return t.Name, ""
+	}
+	if config.Prefs.AgentAutoRename && t.AutoName != "" {
+		return t.AutoName, ""
 	}
 	if t.Focus == nil {
 		return "Shell", ""
@@ -1066,6 +1086,11 @@ func sessionInfosEqual(a, b map[string]session.SessionInfo) bool {
 			va.Dir != vb.Dir ||
 			va.Title != vb.Title ||
 			va.Exited != vb.Exited ||
+			va.Agent != vb.Agent ||
+			va.AgentState != vb.AgentState ||
+			va.AgentDetail != vb.AgentDetail ||
+			va.AgentTitle != vb.AgentTitle ||
+			!va.AgentUpdated.Equal(vb.AgentUpdated) ||
 			!va.LastInput.Equal(vb.LastInput) ||
 			!slices.Equal(va.Args, vb.Args) {
 			return false
@@ -1087,10 +1112,45 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 			if !was.Idle && in.Idle {
 				p.progress.Store(0)
 			}
-			// A program that ran a while and finished out of sight
-			// asks for attention.
-			if !was.Idle && was.Program != "" && in.Idle && was.Program != in.Program {
-				seen := ti == a.active && t.Focus == p && a.focusedWin
+			seen := ti == a.active && t.Focus == p && a.focusedWin
+			if config.Prefs.AgentAutoRename && in.AgentTitle != "" && t.Name == "" {
+				t.AutoName = in.AgentTitle
+			}
+			agentChanged := in.AgentState != was.AgentState || !in.AgentUpdated.Equal(was.AgentUpdated)
+			if agentChanged && in.AgentState != "" {
+				switch in.AgentState {
+				case session.AgentStateWorking:
+					p.doneProgram = ""
+					p.doneAt = time.Time{}
+					p.clearAttention()
+					if p.runningSince.IsZero() {
+						p.runningSince = firstNonZeroTime(in.AgentUpdated, time.Now())
+					}
+				case session.AgentStateAttention:
+					if !seen {
+						p.markAttention()
+					}
+				case session.AgentStateDone:
+					p.runningSince = time.Time{}
+					progName := in.Agent
+					if progName == "" {
+						progName = in.Program
+					}
+					p.doneProgram = progName
+					p.doneAt = firstNonZeroTime(in.AgentUpdated, time.Now())
+					if !seen {
+						p.markAttention()
+					}
+				}
+			}
+			wasIdle := isIdleShell(was)
+			nowIdle := isIdleShell(in)
+			if !wasIdle && nowIdle {
+				p.runningSince = time.Time{}
+				p.doneProgram = was.Program
+				p.doneAt = time.Now()
+				// A program that ran a while and finished out of sight
+				// asks for attention.
 				if !seen {
 					p.markAttention()
 				}
@@ -1101,6 +1161,14 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 						Body:  "in " + shortDir(in.Dir),
 					})
 					ignore(n.Show())
+				}
+			} else if !nowIdle {
+				if in.AgentState != session.AgentStateDone {
+					p.doneProgram = ""
+					p.doneAt = time.Time{}
+				}
+				if wasIdle || was.Program != in.Program || p.runningSince.IsZero() {
+					p.runningSince = time.Now()
 				}
 			}
 			if was.Dir != in.Dir {

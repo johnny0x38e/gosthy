@@ -364,6 +364,16 @@ func (s *Server) do(req Request) (any, error) {
 		}
 		ss.resize(req.Cols, req.Rows)
 		return nil, nil
+	case "agentEvent":
+		if req.Agent == nil {
+			return nil, errors.New("missing agent event")
+		}
+		ss, err := s.session(req.SID)
+		if err != nil {
+			return nil, err
+		}
+		ss.setAgentEvent(*req.Agent)
+		return nil, nil
 	case "getLayout":
 		s.mu.Lock()
 		l := s.layout

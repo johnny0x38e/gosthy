@@ -23,15 +23,15 @@ import (
 func TestSettingsLanguageRendering(t *testing.T) {
 	a := &App{}
 	view := ui.NewTester(a.settingsView, 720, 900)
-	if !view.HasText("Appearance") || !view.HasText("Language") {
+	if !view.HasText("General") || !view.HasText("Layout") || !view.HasText("Language") {
 		t.Fatalf("English settings missing labels: %v", view.Texts())
 	}
 	view.SetLocale("zh-Hans")
-	if !view.HasText("外观") || !view.HasText("语言") || !view.HasText("简体中文") {
+	if !view.HasText("通用") || !view.HasText("布局") || !view.HasText("语言") || !view.HasText("简体中文") {
 		t.Fatalf("Chinese settings missing labels: %v", view.Texts())
 	}
 	view.SetLocale("en")
-	if !view.HasText("Appearance") || !view.HasText("Language") {
+	if !view.HasText("General") || !view.HasText("Layout") || !view.HasText("Language") {
 		t.Fatalf("settings did not return to English: %v", view.Texts())
 	}
 }
@@ -133,7 +133,7 @@ func TestSettingsSearch(t *testing.T) {
 	if err := view.Click("Font size"); err != nil {
 		t.Fatal(err)
 	}
-	if a.settingsQuery != "" || a.settingsPage != 2 {
+	if a.settingsQuery != "" || a.settingsPage != settingsTerminalPage {
 		t.Fatalf("search result opened page %d with query %q", a.settingsPage, a.settingsQuery)
 	}
 	if !view.HasText("Font family") || !view.HasText("Font size") {
@@ -335,6 +335,7 @@ func TestStartDir(t *testing.T) {
 
 func TestPaneMaterialNeedsWindowGlass(t *testing.T) {
 	a, main := newTestApp(t)
+	a.settingsPage = settingsInterfacePage
 	config.Prefs = config.Settings{GlassIntensity: config.DefaultGlassIntensity}
 	main.SetDark(true)
 	settings := ui.NewTester(a.settingsView, 720, 680)
@@ -417,6 +418,10 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 		t.Fatalf("missing Settings menu item: %+v", item)
 	}
 	click("Top")
+	click("Compact")
+	click("Down")
+	click("Equalize on split")
+	click("Interface")
 	if runtime.GOOS == "darwin" {
 		click("Font smoothing")
 		if config.Prefs.FontSmoothing {
@@ -430,9 +435,6 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	if settings.HasText("Glass transparency") {
 		t.Fatal("glass transparency is visible with Classic selected")
 	}
-	click("Compact")
-	click("Down")
-	click("Equalize on split")
 	unfocused, ok := settings.AccessByRole(ui.RoleSlider, "Unfocused pane opacity")
 	if !ok {
 		t.Fatal("unfocused pane opacity has no slider")
@@ -471,6 +473,7 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 			t.Errorf("View menu selection %q was not updated", id)
 		}
 	}
+	click("General")
 	if settings.HasText("Sidebar width") {
 		t.Error("sidebar controls are visible for horizontal tabs")
 	}
@@ -753,5 +756,55 @@ func TestSettingsSegmentsShorterThanNavigation(t *testing.T) {
 	terminal, terminalOK := tt.AccessByRole(ui.RoleButton, "Terminal")
 	if !themesOK || !terminalOK || nav.Bounds.Y >= themes.Bounds.Y || themes.Bounds.Y >= terminal.Bounds.Y {
 		t.Errorf("settings nav order: Interface=%v, Themes=%v, Terminal=%v", nav.Bounds, themes.Bounds, terminal.Bounds)
+	}
+}
+
+func TestSettingsServerPageUI(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	a := &App{
+		hello: session.Hello{
+			PID:     4242,
+			Started: time.Now().Add(-5 * time.Minute),
+			Exe:     "/Applications/Gosthy.app/Contents/MacOS/Gosthy",
+		},
+		tabs: []*Tab{
+			tabOf(10, "work", paneWith(1, "claude", "/tmp/proj", false)),
+		},
+	}
+	tt := ui.NewTester(a.settingsView, 720, 680)
+	tt.Frame()
+
+	srvNav, ok := tt.AccessByRole(ui.RoleButton, session.ProcessName)
+	if !ok {
+		t.Fatalf("missing Gosthy Server item in settings sidebar; access=%v", tt.AccessAll())
+	}
+	genNav, ok := tt.AccessByRole(ui.RoleButton, "General")
+	if !ok || srvNav.Bounds.Y >= genNav.Bounds.Y {
+		t.Fatalf("Server card should sit above General: server=%+v general=%+v", srvNav.Bounds, genNav.Bounds)
+	}
+
+	tt.ClickAt(srvNav.Bounds.X+srvNav.Bounds.W/2, midY(srvNav.Bounds))
+	tt.Frame()
+	if a.settingsPage != settingsServerPage {
+		t.Fatalf("expected settingsServerPage, got %d", a.settingsPage)
+	}
+	for _, want := range []string{
+		session.ProcessName,
+		"Running for 5m",
+		"Restart Server…",
+		"Socket",
+		"Server Version",
+		"Bundled with Gosthy.",
+	} {
+		if !tt.HasText(want) {
+			t.Errorf("Server page missing %q; texts=%q", want, tt.Texts())
+		}
+	}
+
+	tt.SetLocale("zh-Hans")
+	for _, want := range []string{"服务器", "运行中", "重启服务器…", "服务器版本", "随 Gosthy 内置。"} {
+		if !tt.HasText(want) {
+			t.Errorf("Chinese Server page missing %q; texts=%q", want, tt.Texts())
+		}
 	}
 }

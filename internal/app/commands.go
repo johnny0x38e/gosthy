@@ -232,6 +232,14 @@ var (
 		Other: ctrlShift(ui.KeyB),
 		Run:   func(a *App) { a.toggleSidebar() },
 	}
+	cmdToggleActivity = command{
+		Title: locales.Messages.ToggleActivityView,
+		Run:   func(a *App) { a.toggleActivityView() },
+	}
+	cmdToggleGroupTabsByFolder = command{
+		Title: locales.Messages.ToggleGroupTabsByFolder,
+		Run:   func(a *App) { a.toggleGroupTabsByFolder() },
+	}
 	cmdTabBarLeft = command{
 		Title: locales.Messages.TabBarLeft,
 		Run:   func(a *App) { a.setTabBar(config.TabBarLeft) },
@@ -257,13 +265,45 @@ var (
 
 // paletteCommands are those the command palette lists, before the tabs.
 var paletteCommands = []*command{
-	&cmdNewTab, &cmdSplit, &cmdSplitRight, &cmdSplitDown, &cmdZoom, &cmdEqualize, &cmdClosePane, &cmdCloseTab,
-	&cmdNextTab, &cmdPrevTab, &cmdRenameTab,
-	&cmdFocusLeft, &cmdFocusRight, &cmdFocusUp, &cmdFocusDown,
-	&cmdGrowLeft, &cmdGrowRight, &cmdGrowUp, &cmdGrowDown,
-	&cmdBigger, &cmdSmaller, &cmdActualSize, &cmdLight, &cmdDark, &cmdSystem,
-	&cmdToggleSidebar, &cmdTabBarLeft, &cmdTabBarRight, &cmdTabBarTop, &cmdTabBarBottom,
-	&cmdPaneComfortable, &cmdPaneCompact, &cmdClearScroll, &cmdRestart, &cmdEndAll, &cmdSettings, &cmdCheckUpdates,
+	&cmdNewTab,
+	&cmdSplit,
+	&cmdSplitRight,
+	&cmdSplitDown,
+	&cmdZoom,
+	&cmdEqualize,
+	&cmdClosePane,
+	&cmdCloseTab,
+	&cmdNextTab,
+	&cmdPrevTab,
+	&cmdRenameTab,
+	&cmdFocusLeft,
+	&cmdFocusRight,
+	&cmdFocusUp,
+	&cmdFocusDown,
+	&cmdGrowLeft,
+	&cmdGrowRight,
+	&cmdGrowUp,
+	&cmdGrowDown,
+	&cmdBigger,
+	&cmdSmaller,
+	&cmdActualSize,
+	&cmdLight,
+	&cmdDark,
+	&cmdSystem,
+	&cmdToggleSidebar,
+	&cmdToggleActivity,
+	&cmdToggleGroupTabsByFolder,
+	&cmdTabBarLeft,
+	&cmdTabBarRight,
+	&cmdTabBarTop,
+	&cmdTabBarBottom,
+	&cmdPaneComfortable,
+	&cmdPaneCompact,
+	&cmdClearScroll,
+	&cmdRestart,
+	&cmdEndAll,
+	&cmdSettings,
+	&cmdCheckUpdates,
 }
 
 // commands are all of them.

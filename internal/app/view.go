@@ -348,7 +348,7 @@ func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
 		a.hostButton(c, k, true)
 		a.tabStrip(c, k)
 		ui.Spacer(c)
-		a.chromeActions(c, k)
+		a.chromeActions(c, k, true)
 	})
 }
 
@@ -372,13 +372,14 @@ func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 		// The title bar between the tabs and the buttons, which drags the
 		// window, and a double click on which zooms it.
 		ui.Spacer(c).MinWidth(titleFree - 14)
-		a.chromeActions(c, k)
+		a.chromeActions(c, k, false)
 	})
 }
 
 // chromeActions draws the buttons shared by the top and bottom tab bars.
-func (a *App) chromeActions(c *ui.Context, k *theme.Colors) {
+func (a *App) chromeActions(c *ui.Context, k *theme.Colors, above bool) {
 	ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+		a.activityPopoverButton(c, k, above)
 		if chromeButton(
 			c,
 			k,
@@ -1222,6 +1223,12 @@ const (
 func (a *App) statusOf(c *ui.Context, p *Pane) (status, int) {
 	if p == nil || !config.Prefs.ActivityIndicators {
 		return statusIdle, 0
+	}
+	switch p.info.AgentState {
+	case "attention":
+		return statusAttention, 0
+	case "working":
+		return statusRunning, 0
 	}
 	idleShell := p.info.Idle || p.info.Program == "" || programs.Of(p.info.Program).Shell
 	if !idleShell {

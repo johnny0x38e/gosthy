@@ -435,3 +435,35 @@ func TestRightClickMode(t *testing.T) {
 		t.Fatalf("saved right click = %q, want %q", got, RightClickPaste)
 	}
 }
+
+func TestAgentAutoRenameDefaultAndPersist(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+
+	if !loadSettings().AgentAutoRename {
+		t.Fatal("AgentAutoRename should default to true")
+	}
+	Prefs = loadSettings()
+	Prefs.AgentAutoRename = false
+	Save()
+	if loadSettings().AgentAutoRename {
+		t.Fatal("AgentAutoRename=false was not persisted")
+	}
+}
+
+func TestGroupTabsByFolderPersists(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+
+	if loadSettings().GroupTabsByFolder {
+		t.Fatal("GroupTabsByFolder should default to false")
+	}
+	Prefs = loadSettings()
+	Prefs.GroupTabsByFolder = true
+	Save()
+	if !loadSettings().GroupTabsByFolder {
+		t.Fatal("GroupTabsByFolder=true was not persisted")
+	}
+}

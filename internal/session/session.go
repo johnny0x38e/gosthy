@@ -33,19 +33,24 @@ type session struct {
 	// vt is the session's screen, kept by the terminal emulator of the
 	// app's terminals without a view: a window attaching gets a snapshot
 	// of it at its size, as the session shows it now.
-	vt         *terminal.Terminal
-	vtIn       *io.PipeWriter
-	output     uint64
-	bells      atomic.Int64
-	clients    map[*attached]struct{}
-	lastOutput time.Time
-	lastInput  time.Time
-	resync     *time.Timer
-	exited     bool
-	code       int
-	cols, rows int
-	done       chan struct{}
-	hangup     func()
+	vt           *terminal.Terminal
+	vtIn         *io.PipeWriter
+	output       uint64
+	bells        atomic.Int64
+	clients      map[*attached]struct{}
+	lastOutput   time.Time
+	lastInput    time.Time
+	resync       *time.Timer
+	exited       bool
+	code         int
+	cols, rows   int
+	agent        string
+	agentState   string
+	agentDetail  string
+	agentTitle   string
+	agentUpdated time.Time
+	done         chan struct{}
+	hangup       func()
 }
 
 // attached is a connection attached to a session, whose output a
@@ -190,6 +195,9 @@ func sessionEnv(id string, extra []string) []string {
 		"TERM_PROGRAM_VERSION="+sessionVersion(),
 		"GOSTHY_SESSION="+id,
 	)
+	if dir := os.Getenv("GOSTHY_DIR"); dir != "" {
+		env = append(env, "GOSTHY_DIR="+dir)
+	}
 	if !hasLang {
 		env = append(env, "LANG=en_US.UTF-8")
 	}
@@ -361,6 +369,24 @@ func (s *session) kill() {
 	}
 }
 
+func (s *session) setAgentEvent(ev AgentEvent) {
+	at := ev.At
+	if at.IsZero() {
+		at = time.Now()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ev.Agent != "" {
+		s.agent = ev.Agent
+	}
+	s.agentState = ev.State
+	s.agentDetail = ev.Detail
+	if ev.Title != "" {
+		s.agentTitle = ev.Title
+	}
+	s.agentUpdated = at
+}
+
 // info describes the session and what runs in its foreground.
 func (s *session) info() SessionInfo {
 	s.mu.Lock()
@@ -369,6 +395,8 @@ func (s *session) info() SessionInfo {
 		Title: s.vt.Title(), LastOutput: s.lastOutput, LastInput: s.lastInput,
 		Output: s.output, Bells: int(s.bells.Load()), Exited: s.exited, ExitCode: s.code,
 		Attached: len(s.clients), Cols: s.cols, Rows: s.rows,
+		Agent: s.agent, AgentState: s.agentState, AgentDetail: s.agentDetail,
+		AgentTitle: s.agentTitle, AgentUpdated: s.agentUpdated,
 	}
 	s.mu.Unlock()
 	in.PID = s.p.pid()

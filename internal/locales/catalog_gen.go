@@ -372,6 +372,16 @@ func (msgs Messages) SettingsEllipsis() string {
 	return Catalog.Format(msgs.locale, "settingsEllipsis", nil)
 }
 
+// General says "General"
+// in the language the app shows.
+func General() string { return In(i18n.Locale()).General() }
+
+// General says "General"
+// in the language of msgs.
+func (msgs Messages) General() string {
+	return Catalog.Format(msgs.locale, "general", nil)
+}
+
 // Interface says "Interface"
 // in the language the app shows.
 func Interface() string { return In(i18n.Locale()).Interface() }
@@ -2692,4 +2702,496 @@ func GithubRepository() string { return In(i18n.Locale()).GithubRepository() }
 // in the language of msgs.
 func (msgs Messages) GithubRepository() string {
 	return Catalog.Format(msgs.locale, "githubRepository", nil)
+}
+
+// ActivityView says "Activity View"
+// in the language the app shows.
+func ActivityView() string { return In(i18n.Locale()).ActivityView() }
+
+// ActivityView says "Activity View"
+// in the language of msgs.
+func (msgs Messages) ActivityView() string {
+	return Catalog.Format(msgs.locale, "activityView", nil)
+}
+
+// ToggleActivityView says "Toggle Activity View"
+// in the language the app shows.
+func ToggleActivityView() string { return In(i18n.Locale()).ToggleActivityView() }
+
+// ToggleActivityView says "Toggle Activity View"
+// in the language of msgs.
+func (msgs Messages) ToggleActivityView() string {
+	return Catalog.Format(msgs.locale, "toggleActivityView", nil)
+}
+
+// ActivityNeedsAttention says "Needs Attention"
+// in the language the app shows.
+func ActivityNeedsAttention() string { return In(i18n.Locale()).ActivityNeedsAttention() }
+
+// ActivityNeedsAttention says "Needs Attention"
+// in the language of msgs.
+func (msgs Messages) ActivityNeedsAttention() string {
+	return Catalog.Format(msgs.locale, "activityNeedsAttention", nil)
+}
+
+// ActivityRunning says "Running"
+// in the language the app shows.
+func ActivityRunning() string { return In(i18n.Locale()).ActivityRunning() }
+
+// ActivityRunning says "Running"
+// in the language of msgs.
+func (msgs Messages) ActivityRunning() string {
+	return Catalog.Format(msgs.locale, "activityRunning", nil)
+}
+
+// ActivityDone says "Done"
+// in the language the app shows.
+func ActivityDone() string { return In(i18n.Locale()).ActivityDone() }
+
+// ActivityDone says "Done"
+// in the language of msgs.
+func (msgs Messages) ActivityDone() string {
+	return Catalog.Format(msgs.locale, "activityDone", nil)
+}
+
+// ActivityFilterAll says "All"
+// in the language the app shows.
+func ActivityFilterAll() string { return In(i18n.Locale()).ActivityFilterAll() }
+
+// ActivityFilterAll says "All"
+// in the language of msgs.
+func (msgs Messages) ActivityFilterAll() string {
+	return Catalog.Format(msgs.locale, "activityFilterAll", nil)
+}
+
+// ActivityEmpty says "No active sessions"
+// in the language the app shows.
+func ActivityEmpty() string { return In(i18n.Locale()).ActivityEmpty() }
+
+// ActivityEmpty says "No active sessions"
+// in the language of msgs.
+func (msgs Messages) ActivityEmpty() string {
+	return Catalog.Format(msgs.locale, "activityEmpty", nil)
+}
+
+// ActivityEmptyDetail says "Running programs, alerts, and finished tasks appear here."
+// in the language the app shows.
+func ActivityEmptyDetail() string { return In(i18n.Locale()).ActivityEmptyDetail() }
+
+// ActivityEmptyDetail says "Running programs, alerts, and finished tasks appear here."
+// in the language of msgs.
+func (msgs Messages) ActivityEmptyDetail() string {
+	return Catalog.Format(msgs.locale, "activityEmptyDetail", nil)
+}
+
+// ActivityEmptyFiltered says "No sessions in this state"
+// in the language the app shows.
+func ActivityEmptyFiltered() string { return In(i18n.Locale()).ActivityEmptyFiltered() }
+
+// ActivityEmptyFiltered says "No sessions in this state"
+// in the language of msgs.
+func (msgs Messages) ActivityEmptyFiltered() string {
+	return Catalog.Format(msgs.locale, "activityEmptyFiltered", nil)
+}
+
+// ActivityClearDone says "Clear Done"
+// in the language the app shows.
+func ActivityClearDone() string { return In(i18n.Locale()).ActivityClearDone() }
+
+// ActivityClearDone says "Clear Done"
+// in the language of msgs.
+func (msgs Messages) ActivityClearDone() string {
+	return Catalog.Format(msgs.locale, "activityClearDone", nil)
+}
+
+// ActivityJustNow says "just now"
+// in the language the app shows.
+func ActivityJustNow() string { return In(i18n.Locale()).ActivityJustNow() }
+
+// ActivityJustNow says "just now"
+// in the language of msgs.
+func (msgs Messages) ActivityJustNow() string {
+	return Catalog.Format(msgs.locale, "activityJustNow", nil)
+}
+
+// ActivityMinutesAgo says "{n, number, ::group-off}m ago"
+// in the language the app shows.
+func ActivityMinutesAgo(n int) string { return In(i18n.Locale()).ActivityMinutesAgo(n) }
+
+// ActivityMinutesAgo says "{n, number, ::group-off}m ago"
+// in the language of msgs.
+func (msgs Messages) ActivityMinutesAgo(n int) string {
+	return Catalog.Format(msgs.locale, "activityMinutesAgo", map[string]any{"n": n})
+}
+
+// ActivityHoursAgo says "{n, number, ::group-off}h ago"
+// in the language the app shows.
+func ActivityHoursAgo(n int) string { return In(i18n.Locale()).ActivityHoursAgo(n) }
+
+// ActivityHoursAgo says "{n, number, ::group-off}h ago"
+// in the language of msgs.
+func (msgs Messages) ActivityHoursAgo(n int) string {
+	return Catalog.Format(msgs.locale, "activityHoursAgo", map[string]any{"n": n})
+}
+
+// ActivityDaysAgo says "{n, number, ::group-off}d ago"
+// in the language the app shows.
+func ActivityDaysAgo(n int) string { return In(i18n.Locale()).ActivityDaysAgo(n) }
+
+// ActivityDaysAgo says "{n, number, ::group-off}d ago"
+// in the language of msgs.
+func (msgs Messages) ActivityDaysAgo(n int) string {
+	return Catalog.Format(msgs.locale, "activityDaysAgo", map[string]any{"n": n})
+}
+
+// ActivityFinishedProgram says "{program} finished"
+// in the language the app shows.
+func ActivityFinishedProgram(program string) string {
+	return In(i18n.Locale()).ActivityFinishedProgram(program)
+}
+
+// ActivityFinishedProgram says "{program} finished"
+// in the language of msgs.
+func (msgs Messages) ActivityFinishedProgram(program string) string {
+	return Catalog.Format(msgs.locale, "activityFinishedProgram", map[string]any{"program": program})
+}
+
+// Integrations says "Integrations"
+// in the language the app shows.
+func Integrations() string { return In(i18n.Locale()).Integrations() }
+
+// Integrations says "Integrations"
+// in the language of msgs.
+func (msgs Messages) Integrations() string {
+	return Catalog.Format(msgs.locale, "integrations", nil)
+}
+
+// AgentSessionHooks says "Agent Session Hooks"
+// in the language the app shows.
+func AgentSessionHooks() string { return In(i18n.Locale()).AgentSessionHooks() }
+
+// AgentSessionHooks says "Agent Session Hooks"
+// in the language of msgs.
+func (msgs Messages) AgentSessionHooks() string {
+	return Catalog.Format(msgs.locale, "agentSessionHooks", nil)
+}
+
+// AgentSessionHooksDescription says "Install hooks so AI coding agents report their exact running, attention, and completion states to Gosthy."
+// in the language the app shows.
+func AgentSessionHooksDescription() string { return In(i18n.Locale()).AgentSessionHooksDescription() }
+
+// AgentSessionHooksDescription says "Install hooks so AI coding agents report their exact running, attention, and completion states to Gosthy."
+// in the language of msgs.
+func (msgs Messages) AgentSessionHooksDescription() string {
+	return Catalog.Format(msgs.locale, "agentSessionHooksDescription", nil)
+}
+
+// SessionNaming says "Session Naming"
+// in the language the app shows.
+func SessionNaming() string { return In(i18n.Locale()).SessionNaming() }
+
+// SessionNaming says "Session Naming"
+// in the language of msgs.
+func (msgs Messages) SessionNaming() string {
+	return Catalog.Format(msgs.locale, "sessionNaming", nil)
+}
+
+// AgentAutoRename says "Allow agents to name sessions"
+// in the language the app shows.
+func AgentAutoRename() string { return In(i18n.Locale()).AgentAutoRename() }
+
+// AgentAutoRename says "Allow agents to name sessions"
+// in the language of msgs.
+func (msgs Messages) AgentAutoRename() string {
+	return Catalog.Format(msgs.locale, "agentAutoRename", nil)
+}
+
+// AgentAutoRenameDetail says "Automatically name tabs from the task sent to an AI agent unless you renamed the tab yourself."
+// in the language the app shows.
+func AgentAutoRenameDetail() string { return In(i18n.Locale()).AgentAutoRenameDetail() }
+
+// AgentAutoRenameDetail says "Automatically name tabs from the task sent to an AI agent unless you renamed the tab yourself."
+// in the language of msgs.
+func (msgs Messages) AgentAutoRenameDetail() string {
+	return Catalog.Format(msgs.locale, "agentAutoRenameDetail", nil)
+}
+
+// HookInstall says "Install"
+// in the language the app shows.
+func HookInstall() string { return In(i18n.Locale()).HookInstall() }
+
+// HookInstall says "Install"
+// in the language of msgs.
+func (msgs Messages) HookInstall() string {
+	return Catalog.Format(msgs.locale, "hookInstall", nil)
+}
+
+// HookUninstall says "Uninstall"
+// in the language the app shows.
+func HookUninstall() string { return In(i18n.Locale()).HookUninstall() }
+
+// HookUninstall says "Uninstall"
+// in the language of msgs.
+func (msgs Messages) HookUninstall() string {
+	return Catalog.Format(msgs.locale, "hookUninstall", nil)
+}
+
+// HookUpdate says "Update"
+// in the language the app shows.
+func HookUpdate() string { return In(i18n.Locale()).HookUpdate() }
+
+// HookUpdate says "Update"
+// in the language of msgs.
+func (msgs Messages) HookUpdate() string {
+	return Catalog.Format(msgs.locale, "hookUpdate", nil)
+}
+
+// HookInstalled says "Installed"
+// in the language the app shows.
+func HookInstalled() string { return In(i18n.Locale()).HookInstalled() }
+
+// HookInstalled says "Installed"
+// in the language of msgs.
+func (msgs Messages) HookInstalled() string {
+	return Catalog.Format(msgs.locale, "hookInstalled", nil)
+}
+
+// HookNotInstalled says "Not installed"
+// in the language the app shows.
+func HookNotInstalled() string { return In(i18n.Locale()).HookNotInstalled() }
+
+// HookNotInstalled says "Not installed"
+// in the language of msgs.
+func (msgs Messages) HookNotInstalled() string {
+	return Catalog.Format(msgs.locale, "hookNotInstalled", nil)
+}
+
+// HookNeedsUpdate says "Update available"
+// in the language the app shows.
+func HookNeedsUpdate() string { return In(i18n.Locale()).HookNeedsUpdate() }
+
+// HookNeedsUpdate says "Update available"
+// in the language of msgs.
+func (msgs Messages) HookNeedsUpdate() string {
+	return Catalog.Format(msgs.locale, "hookNeedsUpdate", nil)
+}
+
+// HookConflict says "Custom notify set"
+// in the language the app shows.
+func HookConflict() string { return In(i18n.Locale()).HookConflict() }
+
+// HookConflict says "Custom notify set"
+// in the language of msgs.
+func (msgs Messages) HookConflict() string {
+	return Catalog.Format(msgs.locale, "hookConflict", nil)
+}
+
+// HookCodexConflictDetail says "~/.codex/config.toml already defines a custom notify command. Remove or merge it to install Gosthy's hook."
+// in the language the app shows.
+func HookCodexConflictDetail() string { return In(i18n.Locale()).HookCodexConflictDetail() }
+
+// HookCodexConflictDetail says "~/.codex/config.toml already defines a custom notify command. Remove or merge it to install Gosthy's hook."
+// in the language of msgs.
+func (msgs Messages) HookCodexConflictDetail() string {
+	return Catalog.Format(msgs.locale, "hookCodexConflictDetail", nil)
+}
+
+// HookInstallFailed says "Could not update hook for {agent}"
+// in the language the app shows.
+func HookInstallFailed(agent string) string { return In(i18n.Locale()).HookInstallFailed(agent) }
+
+// HookInstallFailed says "Could not update hook for {agent}"
+// in the language of msgs.
+func (msgs Messages) HookInstallFailed(agent string) string {
+	return Catalog.Format(msgs.locale, "hookInstallFailed", map[string]any{"agent": agent})
+}
+
+// GroupTabsByFolder says "Group tabs by folder"
+// in the language the app shows.
+func GroupTabsByFolder() string { return In(i18n.Locale()).GroupTabsByFolder() }
+
+// GroupTabsByFolder says "Group tabs by folder"
+// in the language of msgs.
+func (msgs Messages) GroupTabsByFolder() string {
+	return Catalog.Format(msgs.locale, "groupTabsByFolder", nil)
+}
+
+// GroupTabsByFolderDetail says "Automatically group open sessions and tabs by their working directory."
+// in the language the app shows.
+func GroupTabsByFolderDetail() string { return In(i18n.Locale()).GroupTabsByFolderDetail() }
+
+// GroupTabsByFolderDetail says "Automatically group open sessions and tabs by their working directory."
+// in the language of msgs.
+func (msgs Messages) GroupTabsByFolderDetail() string {
+	return Catalog.Format(msgs.locale, "groupTabsByFolderDetail", nil)
+}
+
+// ToggleGroupTabsByFolder says "Toggle Group Tabs by Folder"
+// in the language the app shows.
+func ToggleGroupTabsByFolder() string { return In(i18n.Locale()).ToggleGroupTabsByFolder() }
+
+// ToggleGroupTabsByFolder says "Toggle Group Tabs by Folder"
+// in the language of msgs.
+func (msgs Messages) ToggleGroupTabsByFolder() string {
+	return Catalog.Format(msgs.locale, "toggleGroupTabsByFolder", nil)
+}
+
+// NewSessionInFolder says "New Session in {folder}"
+// in the language the app shows.
+func NewSessionInFolder(folder string) string { return In(i18n.Locale()).NewSessionInFolder(folder) }
+
+// NewSessionInFolder says "New Session in {folder}"
+// in the language of msgs.
+func (msgs Messages) NewSessionInFolder(folder string) string {
+	return Catalog.Format(msgs.locale, "newSessionInFolder", map[string]any{"folder": folder})
+}
+
+// OtherFolder says "Other"
+// in the language the app shows.
+func OtherFolder() string { return In(i18n.Locale()).OtherFolder() }
+
+// OtherFolder says "Other"
+// in the language of msgs.
+func (msgs Messages) OtherFolder() string {
+	return Catalog.Format(msgs.locale, "otherFolder", nil)
+}
+
+// ServerRunning says "Running"
+// in the language the app shows.
+func ServerRunning() string { return In(i18n.Locale()).ServerRunning() }
+
+// ServerRunning says "Running"
+// in the language of msgs.
+func (msgs Messages) ServerRunning() string {
+	return Catalog.Format(msgs.locale, "serverRunning", nil)
+}
+
+// ServerDisconnected says "Disconnected"
+// in the language the app shows.
+func ServerDisconnected() string { return In(i18n.Locale()).ServerDisconnected() }
+
+// ServerDisconnected says "Disconnected"
+// in the language of msgs.
+func (msgs Messages) ServerDisconnected() string {
+	return Catalog.Format(msgs.locale, "serverDisconnected", nil)
+}
+
+// ServerRestarting says "Restarting…"
+// in the language the app shows.
+func ServerRestarting() string { return In(i18n.Locale()).ServerRestarting() }
+
+// ServerRestarting says "Restarting…"
+// in the language of msgs.
+func (msgs Messages) ServerRestarting() string {
+	return Catalog.Format(msgs.locale, "serverRestarting", nil)
+}
+
+// ServerRunningLessThanMinute says "Running for less than a minute"
+// in the language the app shows.
+func ServerRunningLessThanMinute() string { return In(i18n.Locale()).ServerRunningLessThanMinute() }
+
+// ServerRunningLessThanMinute says "Running for less than a minute"
+// in the language of msgs.
+func (msgs Messages) ServerRunningLessThanMinute() string {
+	return Catalog.Format(msgs.locale, "serverRunningLessThanMinute", nil)
+}
+
+// ServerRunningFor says "Running for {duration}"
+// in the language the app shows.
+func ServerRunningFor(duration string) string { return In(i18n.Locale()).ServerRunningFor(duration) }
+
+// ServerRunningFor says "Running for {duration}"
+// in the language of msgs.
+func (msgs Messages) ServerRunningFor(duration string) string {
+	return Catalog.Format(msgs.locale, "serverRunningFor", map[string]any{"duration": duration})
+}
+
+// RestartServerEllipsis says "Restart Server…"
+// in the language the app shows.
+func RestartServerEllipsis() string { return In(i18n.Locale()).RestartServerEllipsis() }
+
+// RestartServerEllipsis says "Restart Server…"
+// in the language of msgs.
+func (msgs Messages) RestartServerEllipsis() string {
+	return Catalog.Format(msgs.locale, "restartServerEllipsis", nil)
+}
+
+// RestartServerConfirmTitle says "Restart Gosthy Server?"
+// in the language the app shows.
+func RestartServerConfirmTitle() string { return In(i18n.Locale()).RestartServerConfirmTitle() }
+
+// RestartServerConfirmTitle says "Restart Gosthy Server?"
+// in the language of msgs.
+func (msgs Messages) RestartServerConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "restartServerConfirmTitle", nil)
+}
+
+// RestartServerConfirmDetail says "Restarting ends all running terminal sessions and starts a fresh session server."
+// in the language the app shows.
+func RestartServerConfirmDetail() string { return In(i18n.Locale()).RestartServerConfirmDetail() }
+
+// RestartServerConfirmDetail says "Restarting ends all running terminal sessions and starts a fresh session server."
+// in the language of msgs.
+func (msgs Messages) RestartServerConfirmDetail() string {
+	return Catalog.Format(msgs.locale, "restartServerConfirmDetail", nil)
+}
+
+// ServerSocket says "Socket"
+// in the language the app shows.
+func ServerSocket() string { return In(i18n.Locale()).ServerSocket() }
+
+// ServerSocket says "Socket"
+// in the language of msgs.
+func (msgs Messages) ServerSocket() string {
+	return Catalog.Format(msgs.locale, "serverSocket", nil)
+}
+
+// ServerVersion says "Server Version"
+// in the language the app shows.
+func ServerVersion() string { return In(i18n.Locale()).ServerVersion() }
+
+// ServerVersion says "Server Version"
+// in the language of msgs.
+func (msgs Messages) ServerVersion() string {
+	return Catalog.Format(msgs.locale, "serverVersion", nil)
+}
+
+// ServerInstalled says "Installed"
+// in the language the app shows.
+func ServerInstalled() string { return In(i18n.Locale()).ServerInstalled() }
+
+// ServerInstalled says "Installed"
+// in the language of msgs.
+func (msgs Messages) ServerInstalled() string {
+	return Catalog.Format(msgs.locale, "serverInstalled", nil)
+}
+
+// ServerBundledWithGosthy says "Bundled with Gosthy."
+// in the language the app shows.
+func ServerBundledWithGosthy() string { return In(i18n.Locale()).ServerBundledWithGosthy() }
+
+// ServerBundledWithGosthy says "Bundled with Gosthy."
+// in the language of msgs.
+func (msgs Messages) ServerBundledWithGosthy() string {
+	return Catalog.Format(msgs.locale, "serverBundledWithGosthy", nil)
+}
+
+// ServerExecutable says "Executable"
+// in the language the app shows.
+func ServerExecutable() string { return In(i18n.Locale()).ServerExecutable() }
+
+// ServerExecutable says "Executable"
+// in the language of msgs.
+func (msgs Messages) ServerExecutable() string {
+	return Catalog.Format(msgs.locale, "serverExecutable", nil)
+}
+
+// CopyPath says "Copy Path"
+// in the language the app shows.
+func CopyPath() string { return In(i18n.Locale()).CopyPath() }
+
+// CopyPath says "Copy Path"
+// in the language of msgs.
+func (msgs Messages) CopyPath() string {
+	return Catalog.Format(msgs.locale, "copyPath", nil)
 }

@@ -91,7 +91,7 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	settings := ui.NewTester(a.settingsView, 640, 480)
 	settings.SetTitleBar(bar)
 	settings.Frame()
-	sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
+	sheet, ok := settings.AccessByRole(ui.RoleMain, "General")
 	if !ok || abs(sheet.Bounds.Y-bar.Bottom) > 0.5 {
 		t.Errorf("settings sheet %+v should start below the caption", sheet.Bounds)
 	}
@@ -321,7 +321,7 @@ func TestSettingsSheetIgnoresPaneStyle(t *testing.T) {
 	for i, style := range []string{config.PaneComfortable, config.PaneCompact} {
 		config.Prefs.PaneStyle = style
 		settings.Frame()
-		sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
+		sheet, ok := settings.AccessByRole(ui.RoleMain, "General")
 		if !ok {
 			t.Fatal("settings sheet is missing")
 		}

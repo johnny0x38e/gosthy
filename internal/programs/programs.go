@@ -83,6 +83,12 @@ var (
 			TileBg: ui.Hex("#4285f4"),
 			TileFg: ui.Hex("#ffffff"),
 		},
+		"opencode": {
+			Name:   "OpenCode",
+			Glyph:  "bot",
+			TileBg: ui.Hex("#18181b"),
+			TileFg: ui.Hex("#f4f4f5"),
+		},
 		"node": {
 			Name:      "Node",
 			Glyph:     "node-hex",

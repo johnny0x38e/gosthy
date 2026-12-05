@@ -40,6 +40,17 @@ func Connect() (*Client, error) {
 	return newClient(conn), nil
 }
 
+// ConnectExisting connects to an already running session server without
+// spawning one. Hook callbacks use this so running an agent outside Gosthy
+// exits immediately.
+func ConnectExisting() (*Client, error) {
+	conn, err := net.DialTimeout("unix", SocketPath(), 200*time.Millisecond)
+	if err != nil {
+		return nil, err
+	}
+	return newClient(conn), nil
+}
+
 func newClient(conn net.Conn) *Client {
 	c := &Client{conn: conn, pending: map[int64]chan Response{}, closed: make(chan struct{})}
 	go c.read()
@@ -183,6 +194,10 @@ func (c *Client) Kill(sid string) error { return c.call(Request{Op: "kill", SID:
 
 func (c *Client) Resize(sid string, cols, rows int) error {
 	return c.call(Request{Op: "resize", SID: sid, Cols: cols, Rows: rows}, nil)
+}
+
+func (c *Client) ReportAgentEvent(sid string, ev AgentEvent) error {
+	return c.call(Request{Op: "agentEvent", SID: sid, Agent: &ev}, nil)
 }
 
 func (c *Client) Layout() (json.RawMessage, error) {

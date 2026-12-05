@@ -407,7 +407,7 @@ func TestBackgroundImageSettings(t *testing.T) {
 	previous := config.Prefs
 	t.Cleanup(func() { config.Prefs = previous })
 	config.Prefs = config.Settings{BackgroundImageOpacity: config.DefaultBackgroundImageOpacity}
-	a := &App{}
+	a := &App{settingsPage: settingsInterfacePage}
 	view := ui.NewTester(a.settingsView, 720, 1000)
 	for _, text := range []string{
 		"Background Image", "None", "Choose…", "Image fit", "Opacity", "Applies to",

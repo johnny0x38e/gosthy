@@ -148,9 +148,15 @@ func (a *App) startRenameTab(t *Tab) {
 	if i := slices.Index(a.tabs, t); i >= 0 {
 		a.selectTab(i)
 	}
-	if config.Prefs.VerticalTabs() && config.Prefs.SidebarCollapsed {
-		config.Prefs.SidebarCollapsed = false
-		a.savePreferences()
+	if config.Prefs.VerticalTabs() {
+		a.activityMode = false
+		if a.folderFolded != nil {
+			delete(a.folderFolded, folderGroupKey(t.dir()))
+		}
+		if config.Prefs.SidebarCollapsed {
+			config.Prefs.SidebarCollapsed = false
+			a.savePreferences()
+		}
 	}
 	a.renaming, a.renameText, a.renameFocus = t, t.Name, false
 	a.focusReq = nil
@@ -256,6 +262,14 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 				ScrollbarInsets(0, thumbInset, 0, 0).
 				ScrollbarStyle(appScrollbarStyle(c, k.Text)).
 				Children(func() {
+					if a.activityMode {
+						a.sidebarActivityList(c, k)
+						return
+					}
+					if config.Prefs.GroupTabsByFolder {
+						a.sidebarFolderGroups(c, k)
+						return
+					}
 					for i, t := range slices.Clone(a.tabs) {
 						a.sidebarSession(c, k, i, t)
 					}
@@ -329,7 +343,7 @@ func (a *App) sidebarHeaderInsets(c *ui.Context) (left, right float32) {
 
 func (a *App) sidebarHeaderFits(c *ui.Context) bool {
 	left, right := a.sidebarHeaderInsets(c)
-	return a.sidebarSlotW >= left+2*chromeBtn+sidebarHeaderGap+right-0.5
+	return a.sidebarSlotW >= left+3*chromeBtn+2*sidebarHeaderGap+right-0.5
 }
 
 func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
@@ -343,6 +357,7 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 }
 
 func (a *App) sidebarActions(c *ui.Context, k *theme.Colors) {
+	a.sidebarActivityToggle(c, k)
 	if chromeButton(
 		c,
 		k,
@@ -525,8 +540,10 @@ func (a *App) sessionMenu(m *ui.Menu, t *Tab) {
 	if m.Item(locales.In(a.locale).RenameSessionEllipsis()).Chosen() {
 		a.startRenameTab(t)
 	}
-	if t.Name != "" && m.Item(locales.In(a.locale).ResetName()).Chosen() {
+	if (t.Name != "" || (config.Prefs.AgentAutoRename && t.AutoName != "")) &&
+		m.Item(locales.In(a.locale).ResetName()).Chosen() {
 		t.Name = ""
+		t.AutoName = ""
 		a.changed()
 	}
 	m.Separator()

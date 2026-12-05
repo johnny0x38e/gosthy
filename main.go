@@ -12,18 +12,25 @@ import (
 	"os"
 
 	"github.com/johnny0x38e/gosthy/internal/app"
+	"github.com/johnny0x38e/gosthy/internal/integrations"
 	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
 func main() {
-	// -server runs the session server; other arguments are AppKit's, as
-	// -NSWindowResizeTime, which it reads itself.
-	if len(os.Args) > 1 && os.Args[1] == "-server" {
-		log.SetPrefix("[server] ")
-		if err := session.Serve(); err != nil {
-			log.Fatal(err)
+	// -server runs the session server; -hook handles AI agent hook callbacks;
+	// other arguments are AppKit's, as -NSWindowResizeTime, which it reads itself.
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "-server":
+			log.SetPrefix("[server] ")
+			if err := session.Serve(); err != nil {
+				log.Fatal(err)
+			}
+			return
+		case "-hook":
+			integrations.RunHook(os.Args[2:], os.Stdin)
+			return
 		}
-		return
 	}
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

@@ -23,29 +23,38 @@ type settingsSearchItem struct {
 // page itself; the entries after it find a setting on that page. Keep the
 // list in sync with the settingsRow labels on each page.
 var settingsSearchItems = []settingsSearchItem{
+	{settingsServerPage, locales.Messages.Server, true, false},
+	{settingsServerPage, locales.Messages.ServerSocket, false, false},
+	{settingsServerPage, locales.Messages.ServerVersion, false, false},
+	{settingsServerPage, locales.Messages.RestartServerEllipsis, false, false},
+
+	{settingsGeneralPage, locales.Messages.General, true, false},
+	{settingsGeneralPage, locales.Messages.Language, false, false},
+	{settingsGeneralPage, locales.Messages.Layout, false, false},
+	{settingsGeneralPage, locales.Messages.TabBarPosition, false, false},
+	{settingsGeneralPage, locales.Messages.GroupTabsByFolder, false, false},
+	{settingsGeneralPage, locales.Messages.PaneStyle, false, false},
+	{settingsGeneralPage, locales.Messages.DefaultSplitDirection, false, false},
+	{settingsGeneralPage, locales.Messages.EqualizeOnSplit, false, false},
+	{settingsGeneralPage, locales.Messages.Window, false, false},
+	{settingsGeneralPage, locales.Messages.SidebarWidth, false, false},
+
 	{settingsInterfacePage, locales.Messages.Interface, true, false},
 	{settingsInterfacePage, locales.Messages.Appearance, false, false},
-	{settingsInterfacePage, locales.Messages.Rendering, false, true},
-	{settingsInterfacePage, locales.Messages.FontSmoothing, false, true},
-	{settingsInterfacePage, locales.Messages.Layout, false, false},
 	{settingsInterfacePage, locales.Messages.Mode, false, false},
 	{settingsInterfacePage, locales.Messages.WindowMaterial, false, false},
 	{settingsInterfacePage, locales.Messages.PaneMaterial, false, false},
 	{settingsInterfacePage, locales.Messages.GlassIntensity, false, false},
-	{settingsInterfacePage, locales.Messages.BackgroundBlur, false, false},
-	{settingsInterfacePage, locales.Messages.TabBarPosition, false, false},
-	{settingsInterfacePage, locales.Messages.PaneStyle, false, false},
-	{settingsInterfacePage, locales.Messages.DefaultSplitDirection, false, false},
-	{settingsInterfacePage, locales.Messages.EqualizeOnSplit, false, false},
 	{settingsInterfacePage, locales.Messages.UnfocusedPaneOpacity, false, false},
 	{settingsInterfacePage, locales.Messages.ActivityIndicators, false, false},
 	{settingsInterfacePage, locales.Messages.BackgroundImage, false, false},
 	{settingsInterfacePage, locales.Messages.Image, false, false},
 	{settingsInterfacePage, locales.Messages.BackgroundImageFit, false, false},
 	{settingsInterfacePage, locales.Messages.BackgroundImageOpacity, false, false},
+	{settingsInterfacePage, locales.Messages.BackgroundBlur, false, false},
 	{settingsInterfacePage, locales.Messages.BackgroundImageScope, false, false},
-	{settingsInterfacePage, locales.Messages.SidebarWidth, false, false},
-	{settingsInterfacePage, locales.Messages.Language, false, false},
+	{settingsInterfacePage, locales.Messages.Rendering, false, true},
+	{settingsInterfacePage, locales.Messages.FontSmoothing, false, true},
 
 	{settingsThemesPage, locales.Messages.Themes, true, false},
 	{settingsThemesPage, locales.Messages.Light, false, false},
@@ -75,6 +84,11 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsTerminalPage, locales.Messages.Clipboard, false, false},
 	{settingsTerminalPage, locales.Messages.CopyOnSelect, false, false},
 	{settingsTerminalPage, locales.Messages.RightClick, false, false},
+
+	{settingsIntegrationsPage, locales.Messages.Integrations, true, false},
+	{settingsIntegrationsPage, locales.Messages.SessionNaming, false, false},
+	{settingsIntegrationsPage, locales.Messages.AgentAutoRename, false, false},
+	{settingsIntegrationsPage, locales.Messages.AgentSessionHooks, false, false},
 
 	{settingsUpdatesPage, locales.Messages.Updates, true, false},
 	{settingsUpdatesPage, locales.Messages.InstalledUpdateVersion, false, false},
@@ -184,10 +198,10 @@ func (a *App) settingsSearchMatches(locale string) []settingsSearchResult {
 		result := settingsSearchResult{
 			page:  item.page,
 			label: item.label(messages),
-			icon:  settingsPages[item.page].icon,
+			icon:  settingsPageIcon(item.page),
 		}
 		if !item.pageEntry {
-			result.detail = settingsPages[item.page].label(messages)
+			result.detail = settingsPageTitle(item.page, messages)
 		}
 		results = append(results, result)
 	}

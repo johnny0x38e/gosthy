@@ -25,6 +25,10 @@ const (
 // with them when the title bar has no room for them all. The track is part
 // of the title bar: its edges and the gaps between tabs drag the window.
 func (a *App) tabStrip(c *ui.Context, k *theme.Colors) {
+	if config.Prefs.GroupTabsByFolder {
+		a.groupedTabStrip(c, k)
+		return
+	}
 	widths := make([]float32, len(a.tabs))
 	total := float32(4 + max(len(a.tabs)-1, 0)) // the padding and separators
 	for i, t := range a.tabs {
@@ -259,8 +263,10 @@ func (a *App) tabMenu(m *ui.Menu, t *Tab) {
 		a.selectTab(slices.Index(a.tabs, t))
 		a.startRename()
 	}
-	if t.Name != "" && m.Item(locales.In(a.locale).ResetName()).Chosen() {
+	if (t.Name != "" || (config.Prefs.AgentAutoRename && t.AutoName != "")) &&
+		m.Item(locales.In(a.locale).ResetName()).Chosen() {
 		t.Name = ""
+		t.AutoName = ""
 		a.changed()
 	}
 	m.Separator()

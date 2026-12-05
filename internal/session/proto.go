@@ -20,7 +20,24 @@ import (
 )
 
 // ProtocolVersion changes whenever the wire protocol does.
-const ProtocolVersion = 2
+const ProtocolVersion = 1
+
+// Agent states reported by installed AI agent session hooks.
+const (
+	AgentStateIdle      = ""
+	AgentStateWorking   = "working"
+	AgentStateAttention = "attention"
+	AgentStateDone      = "done"
+)
+
+// AgentEvent reports an AI coding agent's lifecycle state for a session.
+type AgentEvent struct {
+	Agent  string    `json:"agent"`
+	State  string    `json:"state"`
+	Detail string    `json:"detail,omitempty"`
+	Title  string    `json:"title,omitempty"`
+	At     time.Time `json:"at,omitzero"`
+}
 
 const sessionEndedMessage = "no such session"
 
@@ -57,6 +74,7 @@ type Request struct {
 	Rows   int             `json:"rows,omitempty"`
 	Create *CreateOptions  `json:"create,omitempty"`
 	Layout json.RawMessage `json:"layout,omitempty"`
+	Agent  *AgentEvent     `json:"agent,omitempty"`
 }
 
 // Response answers the Request with the same ID.
@@ -93,16 +111,21 @@ type SessionInfo struct {
 	// Dir is the working directory of the program in the foreground.
 	Dir string `json:"dir"`
 	// Title is the last title a program set (OSC 0, OSC 2).
-	Title      string    `json:"title,omitempty"`
-	LastOutput time.Time `json:"lastOutput"`
-	LastInput  time.Time `json:"lastInput"`
-	Output     uint64    `json:"output"`
-	Bells      int       `json:"bells"`
-	Exited     bool      `json:"exited"`
-	ExitCode   int       `json:"exitCode"`
-	Attached   int       `json:"attached"`
-	Cols       int       `json:"cols"`
-	Rows       int       `json:"rows"`
+	Title        string    `json:"title,omitempty"`
+	LastOutput   time.Time `json:"lastOutput"`
+	LastInput    time.Time `json:"lastInput"`
+	Output       uint64    `json:"output"`
+	Bells        int       `json:"bells"`
+	Exited       bool      `json:"exited"`
+	ExitCode     int       `json:"exitCode"`
+	Attached     int       `json:"attached"`
+	Cols         int       `json:"cols"`
+	Rows         int       `json:"rows"`
+	Agent        string    `json:"agent,omitempty"`
+	AgentState   string    `json:"agentState,omitempty"`
+	AgentDetail  string    `json:"agentDetail,omitempty"`
+	AgentTitle   string    `json:"agentTitle,omitempty"`
+	AgentUpdated time.Time `json:"agentUpdated,omitzero"`
 }
 
 // Hello is the server's answer to "hello".
