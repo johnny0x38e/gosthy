@@ -10,6 +10,22 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.15] - 2026-12-05
+
+### English
+
+- Upgrade MyGo to v0.11.0 and migrate auto-updates to MyGo's native updater plugin (`plugins/updater/native`) with Ed25519-signed releases, binary delta updates, and a native update window; adopt `plugins/loading` for active session indicators and add `plugins/automation` behind the `e2e` build tag.
+- Keep fixed semantic green/amber status colors when "Use terminal colors throughout Gosthy" is enabled, preventing Gosthy Server, tab, and sidebar status indicators from taking non-green/amber ANSI palette colors.
+- Add a Clipboard read setting (`Ask` / `Allow` / `Deny`) under Terminal → Clipboard to control program clipboard reads over OSC 52 and OSC 5522.
+- Add the OpenCode brand mark, update Antigravity to its full-color gradient mark on a white tile, and simplify the Integrations labels to `OpenCode` and `Grok Build`.
+
+### 简体中文
+
+- 升级 MyGo 至 v0.11.0，自动更新迁移至官方原生更新插件（`plugins/updater/native`），支持 Ed25519 签名校验、二进制增量更新与原生更新窗口；运行中三点指示器改用 `plugins/loading`，并通过 `e2e` 构建标签接入 `plugins/automation`。
+- 开启「整个 Gosthy 使用终端配色」时保留固定的语义绿/琥珀状态色，避免 Gosthy Server、标签页和侧栏的状态指示点被终端 ANSI 调色板覆盖。
+- 在「终端 → 剪贴板」新增「程序读取剪贴板（询问 / 允许 / 拒绝）」设置，用于控制程序通过 OSC 52 和 OSC 5522 读取剪贴板。
+- 新增 OpenCode 品牌图标，将 Antigravity 图标更新为白底彩色渐变徽标，并将集成页名称简化为 `OpenCode` 与 `Grok Build`。
+
 ## [v0.1.14] - 2026-12-05
 
 ### English
