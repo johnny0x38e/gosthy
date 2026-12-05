@@ -17,7 +17,7 @@
 [![Listed on Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/gosthy)
 
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=flat)](https://go.dev/dl/)
-[![MyGo](https://img.shields.io/badge/MyGo-v0.10.0-2563EB?style=flat)](https://github.com/egoist/mygo)
+[![MyGo](https://img.shields.io/badge/MyGo-v0.11.0-2563EB?style=flat)](https://github.com/egoist/mygo)
 [![libghostty-vt](https://img.shields.io/badge/libghostty--vt-2B2B2B?style=flat)](https://github.com/ghostty-org/ghostty)
 ![No cgo](https://img.shields.io/badge/cgo-none-0F766E?style=flat)
 
