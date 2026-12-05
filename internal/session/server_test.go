@@ -85,12 +85,22 @@ func TestServer(t *testing.T) {
 	if !strings.Contains(out.String(), "hello") {
 		t.Fatalf("output %q", out.String())
 	}
-	time.Sleep(200 * time.Millisecond)
-	list, err := c.List()
-	if err != nil || len(list) != 1 {
-		t.Fatalf("list %+v %v", list, err)
+	var in SessionInfo
+	waitDeadline := time.Now().Add(2 * time.Second)
+	for {
+		list, listErr := c.List()
+		if listErr != nil || len(list) != 1 {
+			t.Fatalf("list %+v %v", list, listErr)
+		}
+		in = list[0]
+		if strings.EqualFold(in.Program, sleeper) && !in.Idle && in.Cols == 100 {
+			break
+		}
+		if time.Now().After(waitDeadline) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
-	in := list[0]
 	t.Logf("info %+v", in)
 	if !strings.EqualFold(in.Program, sleeper) || in.Idle || in.Cols != 100 {
 		t.Errorf("info %+v", in)
