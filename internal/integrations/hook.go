@@ -72,8 +72,30 @@ func ParseHookEvent(agent, eventName string, payload []byte) (session.AgentEvent
 		At:    time.Now(),
 	}
 
+	if ev.Agent == AgentCodex && eventName == "notify" {
+		// Codex passes a JSON object describing the notification type.
+		evType := strings.ToLower(stringField(body, "type"))
+		switch {
+		case strings.Contains(evType, "approval"), strings.Contains(evType, "permission"),
+			strings.Contains(evType, "input"), strings.Contains(evType, "error"):
+			ev.State = session.AgentStateAttention
+			ev.Detail = truncateRunes(stringField(body, "message", "last-assistant-message"), 48)
+		default:
+			ev.State = session.AgentStateDone
+			if inputs, ok := body["input-messages"].([]any); ok && len(inputs) > 0 {
+				if first, ok := inputs[0].(string); ok {
+					ev.Title = ExtractAutoTitle(first)
+				}
+			}
+			if ev.Title == "" {
+				ev.Title = ExtractAutoTitle(stringField(body, "prompt", "title"))
+			}
+		}
+		return ev, true
+	}
+
 	switch ev.Agent {
-	case AgentClaude, AgentAntigravity, AgentGrok:
+	case AgentClaude, AgentAntigravity, AgentGrok, AgentCodex:
 		switch eventName {
 		case "UserPromptSubmit":
 			ev.State = session.AgentStateWorking
@@ -88,29 +110,6 @@ func ParseHookEvent(agent, eventName string, payload []byte) (session.AgentEvent
 			ev.State = session.AgentStateDone
 		case "SessionEnd":
 			ev.State = session.AgentStateIdle
-		default:
-			return session.AgentEvent{}, false
-		}
-		return ev, true
-
-	case AgentCodex:
-		// Codex passes a JSON object describing the notification type.
-		evType := strings.ToLower(stringField(body, "type"))
-		switch {
-		case strings.Contains(evType, "approval"), strings.Contains(evType, "permission"),
-			strings.Contains(evType, "input"), strings.Contains(evType, "error"):
-			ev.State = session.AgentStateAttention
-			ev.Detail = truncateRunes(stringField(body, "message", "last-assistant-message"), 48)
-		case evType == "agent-turn-complete" || eventName == "notify":
-			ev.State = session.AgentStateDone
-			if inputs, ok := body["input-messages"].([]any); ok && len(inputs) > 0 {
-				if first, ok := inputs[0].(string); ok {
-					ev.Title = ExtractAutoTitle(first)
-				}
-			}
-			if ev.Title == "" {
-				ev.Title = ExtractAutoTitle(stringField(body, "prompt", "title"))
-			}
 		default:
 			return session.AgentEvent{}, false
 		}

@@ -10,6 +10,18 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+### English
+
+- Fix Gosthy’s session hook for OpenCode 2.4.5 so it loads and reports session activity again.
+- Install Codex integration through native hooks, so it can report session activity alongside an existing `notify` command. Review and trust the Gosthy hooks in Codex with `/hooks`.
+- Preserve custom commands that share a hook group with Gosthy when updating or uninstalling JSON-based integrations.
+
+### 简体中文
+
+- 修复 Gosthy 钩子在 OpenCode 2.4.5 中无法加载的问题，恢复会话状态上报。
+- Codex 集成改用原生钩子，可与已有的 `notify` 命令共存。安装后请在 Codex 中打开 `/hooks` 并信任 Gosthy 钩子。
+- 更新或卸载使用 JSON 配置的集成时，保留与 Gosthy 钩子同组的自定义命令。
+
 ## [v0.1.15] - 2026-12-05
 
 ### English

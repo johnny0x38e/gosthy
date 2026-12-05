@@ -3,6 +3,8 @@
 package integrations
 
 import (
+	"cmp"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,9 +28,13 @@ const (
 	hookMarker = "gosthy-hook"
 )
 
-// ErrCodexNotifyConflict is returned when ~/.codex/config.toml already defines
-// a custom notify command not managed by Gosthy.
-var ErrCodexNotifyConflict = errors.New("codex config.toml already has a custom notify command")
+var (
+	//go:embed pi-hook.mjs
+	piHookTemplate string
+
+	//go:embed opencode-hook.js
+	openCodeHookTemplate string
+)
 
 // AgentSpec describes a supported AI coding agent.
 type AgentSpec struct {
@@ -54,13 +60,13 @@ type HookStatus struct {
 	Installed   bool
 	NeedsUpdate bool
 	Detected    bool
-	Conflict    bool
 	ConfigPath  string
 }
 
 // Manager installs, removes, and inspects agent session hooks.
 type Manager struct {
 	HomeDir    string
+	CodexHome  string
 	BinDir     string
 	Executable string
 }
@@ -73,6 +79,7 @@ func DefaultManager() *Manager {
 	exe, _ := session.Executable()
 	return &Manager{
 		HomeDir:    home,
+		CodexHome:  os.Getenv("CODEX_HOME"),
 		BinDir:     session.BinDir(),
 		Executable: exe,
 	}
@@ -168,7 +175,7 @@ func (m *Manager) Status(agentID string) HookStatus {
 	case AgentGrok:
 		st.Installed, st.NeedsUpdate = m.jsonHookStatus(st.ConfigPath, claudeEvents, agentID)
 	case AgentCodex:
-		st.Installed, st.NeedsUpdate, st.Conflict = m.codexStatus(st.ConfigPath)
+		st.Installed, st.NeedsUpdate = m.codexStatus(st.ConfigPath)
 	case AgentPi:
 		st.Installed, st.NeedsUpdate = m.piStatus(st.ConfigPath)
 	case AgentOpenCode:
@@ -212,9 +219,9 @@ func (m *Manager) Uninstall(agentID string) error {
 	path := m.configPath(agentID)
 	switch agentID {
 	case AgentClaude:
-		return m.uninstallJSONHooks(path, claudeEvents)
+		return m.uninstallJSONHooks(path, claudeEvents, agentID)
 	case AgentAntigravity:
-		return m.uninstallJSONHooks(path, antigravityEvents)
+		return m.uninstallJSONHooks(path, antigravityEvents, agentID)
 	case AgentGrok:
 		return m.uninstallFile(path)
 	case AgentCodex:
@@ -241,7 +248,7 @@ func (m *Manager) configPath(agentID string) string {
 	case AgentClaude:
 		return filepath.Join(m.HomeDir, ".claude", "settings.json")
 	case AgentCodex:
-		return filepath.Join(m.HomeDir, ".codex", "config.toml")
+		return filepath.Join(cmp.Or(m.CodexHome, filepath.Join(m.HomeDir, ".codex")), "hooks.json")
 	case AgentAntigravity:
 		return filepath.Join(m.HomeDir, ".gemini", "antigravity-cli", "settings.json")
 	case AgentPi:
@@ -314,7 +321,7 @@ func (m *Manager) jsonHookStatus(path string, events []string, agentID string) (
 				continue
 			}
 			for _, cmd := range extractHookCommands(entry) {
-				if strings.Contains(cmd, hookMarker) {
+				if isAgentHookCommand(cmd, agentID, ev) {
 					evHasMarker = true
 					if cmd == wantCmd {
 						evMatchesCurrent = true
@@ -344,18 +351,18 @@ func (m *Manager) installJSONHooks(path string, events []string, agentID string)
 		root = map[string]any{}
 	}
 	hooksMap, ok := root["hooks"].(map[string]any)
-	if !ok || hooksMap == nil {
+	if !ok && root["hooks"] != nil {
+		return fmt.Errorf("reading %s: hooks must be an object", path)
+	}
+	if hooksMap == nil {
 		hooksMap = map[string]any{}
 	}
 	for _, ev := range events {
-		var kept []any
-		if rawList, ok := hooksMap[ev].([]any); ok {
-			for _, item := range rawList {
-				if !isGosthyHookEntry(item) {
-					kept = append(kept, item)
-				}
-			}
+		rawList, ok := hooksMap[ev].([]any)
+		if !ok && hooksMap[ev] != nil {
+			return fmt.Errorf("reading %s: hooks.%s must be an array", path, ev)
 		}
+		kept, _ := withoutAgentJSONHooks(rawList, agentID, ev)
 		kept = append(kept, map[string]any{
 			"hooks": []any{
 				map[string]any{
@@ -370,7 +377,7 @@ func (m *Manager) installJSONHooks(path string, events []string, agentID string)
 	return writeJSONObject(path, root)
 }
 
-func (m *Manager) uninstallJSONHooks(path string, events []string) error {
+func (m *Manager) uninstallJSONHooks(path string, events []string, agentID string) error {
 	root, err := readJSONObject(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -382,22 +389,25 @@ func (m *Manager) uninstallJSONHooks(path string, events []string) error {
 	if !ok {
 		return nil
 	}
+	changed := false
 	for _, ev := range events {
 		rawList, ok := hooksMap[ev].([]any)
 		if !ok {
 			continue
 		}
-		var kept []any
-		for _, item := range rawList {
-			if !isGosthyHookEntry(item) {
-				kept = append(kept, item)
-			}
+		kept, removed := withoutAgentJSONHooks(rawList, agentID, ev)
+		if !removed {
+			continue
 		}
+		changed = true
 		if len(kept) == 0 {
 			delete(hooksMap, ev)
 		} else {
 			hooksMap[ev] = kept
 		}
+	}
+	if !changed {
+		return nil
 	}
 	if len(hooksMap) == 0 {
 		delete(root, "hooks")
@@ -424,181 +434,49 @@ func extractHookCommands(entry map[string]any) []string {
 	return cmds
 }
 
-func isGosthyHookEntry(item any) bool {
-	entry, ok := item.(map[string]any)
-	if !ok {
-		return false
-	}
-	for _, cmd := range extractHookCommands(entry) {
-		if strings.Contains(cmd, hookMarker) {
-			return true
-		}
-	}
-	return false
-}
-
-// --- Codex (~/.codex/config.toml) ---
-
-func (m *Manager) codexNotifyLine() string {
-	escaped := strings.ReplaceAll(m.HookWrapperPath(), `\`, `\\`)
-	escaped = strings.ReplaceAll(escaped, `"`, `\"`)
-	return fmt.Sprintf(`notify = ["%s", "codex", "notify"] # %s`, escaped, hookMarker)
-}
-
-func (m *Manager) codexStatus(path string) (installed, needsUpdate, conflict bool) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return false, false, false
-	}
-	wantLine := m.codexNotifyLine()
-	inTable := false
-	for _, rawLine := range strings.Split(string(data), "\n") {
-		line := strings.TrimSpace(rawLine)
-		if strings.HasPrefix(line, "[") {
-			inTable = true
-			continue
-		}
-		if inTable || !isTopLevelNotify(line) {
-			continue
-		}
-		if strings.Contains(line, hookMarker) {
-			return true, line != wantLine, false
-		}
-		return false, false, true
-	}
-	return false, false, false
-}
-
-func (m *Manager) installCodex(path string) error {
-	var lines []string
-	if data, err := os.ReadFile(path); err == nil {
-		lines = strings.Split(strings.TrimRight(string(data), "\n"), "\n")
-	} else if !os.IsNotExist(err) {
-		return err
-	}
-
-	wantLine := m.codexNotifyLine()
-	inTable := false
-	firstTableIdx := -1
-	replaced := false
-
-	for i, rawLine := range lines {
-		line := strings.TrimSpace(rawLine)
-		if strings.HasPrefix(line, "[") {
-			if firstTableIdx < 0 {
-				firstTableIdx = i
+func withoutAgentJSONHooks(entries []any, agentID, event string) ([]any, bool) {
+	removed := false
+	kept := entries[:0]
+	for _, item := range entries {
+		entry, ok := item.(map[string]any)
+		if ok {
+			if command, _ := entry["command"].(string); isAgentHookCommand(command, agentID, event) {
+				removed = true
+				continue
 			}
-			inTable = true
-			continue
-		}
-		if inTable || !isTopLevelNotify(line) {
-			continue
-		}
-		if !strings.Contains(line, hookMarker) {
-			return ErrCodexNotifyConflict
-		}
-		lines[i] = wantLine
-		replaced = true
-		break
-	}
-
-	if !replaced {
-		if firstTableIdx >= 0 {
-			out := make([]string, 0, len(lines)+1)
-			out = append(out, lines[:firstTableIdx]...)
-			out = append(out, wantLine)
-			out = append(out, lines[firstTableIdx:]...)
-			lines = out
-		} else {
-			if len(lines) == 1 && lines[0] == "" {
-				lines = []string{wantLine}
-			} else {
-				lines = append(lines, wantLine)
+			if handlers, ok := entry["hooks"].([]any); ok && len(handlers) > 0 {
+				remaining := handlers[:0]
+				for _, item := range handlers {
+					handler, _ := item.(map[string]any)
+					command, _ := handler["command"].(string)
+					if isAgentHookCommand(command, agentID, event) {
+						removed = true
+					} else {
+						remaining = append(remaining, item)
+					}
+				}
+				if len(remaining) == 0 {
+					continue
+				}
+				entry["hooks"] = remaining
 			}
 		}
+		kept = append(kept, item)
 	}
-
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	content := strings.Join(lines, "\n") + "\n"
-	return atomicWriteFile(path, []byte(content), 0o600)
+	return kept, removed
 }
 
-func (m *Manager) uninstallCodex(path string) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
-	var kept []string
-	inTable := false
-	changed := false
-	for _, rawLine := range lines {
-		line := strings.TrimSpace(rawLine)
-		if strings.HasPrefix(line, "[") {
-			inTable = true
-		}
-		if !inTable && isTopLevelNotify(line) && strings.Contains(line, hookMarker) {
-			changed = true
-			continue
-		}
-		kept = append(kept, rawLine)
-	}
-	if !changed {
-		return nil
-	}
-	content := ""
-	if len(kept) > 0 {
-		content = strings.Join(kept, "\n") + "\n"
-	}
-	return atomicWriteFile(path, []byte(content), 0o600)
+func isAgentHookCommand(command, agentID, event string) bool {
+	wrapper, ok := strings.CutSuffix(strings.TrimSpace(command), " "+agentID+" "+event)
+	return ok && isHookWrapper(strings.Trim(wrapper, `"'`))
 }
 
-func isTopLevelNotify(trimmed string) bool {
-	if !strings.HasPrefix(trimmed, "notify") {
-		return false
-	}
-	rest := strings.TrimSpace(strings.TrimPrefix(trimmed, "notify"))
-	return strings.HasPrefix(rest, "=")
+func isHookWrapper(path string) bool {
+	name := filepath.Base(filepath.FromSlash(strings.ReplaceAll(path, `\`, "/")))
+	return name == hookMarker || name == hookMarker+".cmd"
 }
 
 // --- Pi Agent (~/.pi/agent/extensions/gosthy-hook.mjs) ---
-
-func (m *Manager) piExtensionScript() string {
-	wrapperJSON, err := json.Marshal(m.HookWrapperPath())
-	ignore(err)
-	return fmt.Sprintf(`// %s: reports Pi Agent session state to Gosthy.
-import { spawn } from "node:child_process";
-
-const HOOK = %s;
-
-function report(event, payload) {
-  if (!process.env.GOSTHY_SESSION) return;
-  try {
-    const child = spawn(HOOK, ["pi", event], {
-      stdio: ["pipe", "ignore", "ignore"],
-      detached: true,
-    });
-    child.on("error", () => {});
-    if (child.stdin) {
-      child.stdin.end(JSON.stringify(payload || {}));
-    }
-    child.unref();
-  } catch {}
-}
-
-export default function gosthyHook(pi) {
-  pi.on("agent_start", (event) => report("agent_start", event));
-  pi.on("tool_call", (event) => report("tool_call", { tool_name: event?.toolName || event?.name || "" }));
-  pi.on("agent_end", (event) => report("agent_end", event));
-  pi.on("session_shutdown", () => report("session_shutdown", {}));
-}
-`, hookMarker, string(wrapperJSON))
-}
 
 func (m *Manager) piStatus(path string) (installed, needsUpdate bool) {
 	data, err := os.ReadFile(path)
@@ -609,14 +487,14 @@ func (m *Manager) piStatus(path string) (installed, needsUpdate bool) {
 	if !strings.Contains(content, hookMarker) {
 		return false, false
 	}
-	return true, content != m.piExtensionScript()
+	return true, content != m.renderHookScript(piHookTemplate)
 }
 
 func (m *Manager) installPi(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return atomicWriteFile(path, []byte(m.piExtensionScript()), 0o600)
+	return atomicWriteFile(path, []byte(m.renderHookScript(piHookTemplate)), 0o600)
 }
 
 func (m *Manager) uninstallFile(path string) error {
@@ -628,54 +506,6 @@ func (m *Manager) uninstallFile(path string) error {
 
 // --- OpenCode v2 (~/.config/opencode/plugins/gosthy-hook.js) ---
 
-func (m *Manager) openCodePluginScript() string {
-	wrapperJSON, err := json.Marshal(m.HookWrapperPath())
-	ignore(err)
-	return fmt.Sprintf(`// %s: reports OpenCode (v2) session state to Gosthy.
-import { spawn } from "node:child_process";
-
-const HOOK = %s;
-
-function report(event, payload) {
-  if (!process.env.GOSTHY_SESSION) return;
-  try {
-    const child = spawn(HOOK, ["opencode", event], {
-      stdio: ["pipe", "ignore", "ignore"],
-      detached: true,
-    });
-    child.on("error", () => {});
-    if (child.stdin) {
-      child.stdin.end(JSON.stringify(payload || {}));
-    }
-    child.unref();
-  } catch {}
-}
-
-export const GosthyHookPlugin = async () => ({
-  event: async ({ event }) => {
-    if (!event || !event.type) return;
-    switch (event.type) {
-      case "session.status":
-      case "session.idle":
-      case "session.error":
-      case "session.updated":
-      case "session.execution.succeeded":
-      case "session.execution.failed":
-      case "permission.asked":
-      case "permission.updated":
-        report(event.type, event.properties || event.data || event);
-        break;
-    }
-  },
-  "tool.execute.before": async (input) => {
-    report("tool.execute.before", { tool_name: input?.tool || input?.name || "" });
-  },
-});
-
-export default GosthyHookPlugin;
-`, hookMarker, string(wrapperJSON))
-}
-
 func (m *Manager) openCodeStatus(path string) (installed, needsUpdate bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -685,14 +515,20 @@ func (m *Manager) openCodeStatus(path string) (installed, needsUpdate bool) {
 	if !strings.Contains(content, hookMarker) {
 		return false, false
 	}
-	return true, content != m.openCodePluginScript()
+	return true, content != m.renderHookScript(openCodeHookTemplate)
 }
 
 func (m *Manager) installOpenCode(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return atomicWriteFile(path, []byte(m.openCodePluginScript()), 0o600)
+	return atomicWriteFile(path, []byte(m.renderHookScript(openCodeHookTemplate)), 0o600)
+}
+
+func (m *Manager) renderHookScript(template string) string {
+	wrapperJSON, err := json.Marshal(m.HookWrapperPath())
+	ignore(err)
+	return strings.Replace(template, `"__GOSTHY_HOOK_PATH__"`, string(wrapperJSON), 1)
 }
 
 // --- File helpers ---

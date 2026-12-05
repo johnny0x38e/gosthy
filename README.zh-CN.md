@@ -22,8 +22,8 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat)
 
-<img src="assets/media/light1.png" alt="浅色模式的 Gosthy，侧栏列出会话，终端分屏显示在背景图片上" width="40%"> <img src="assets/media/dark1.png" alt="深色模式的 Gosthy，侧栏列出会话，终端分屏运行 fastfetch" width="40%">
-<img src="assets/media/dark2.png" alt="深色模式的 Gosthy，顶部为标签栏，终端分屏运行 fastfetch" width="40%"> <img src="assets/media/light2.png" alt="浅色模式的 Gosthy，顶部为标签栏，终端分屏显示在背景图片上" width="40%">
+<img src="assets/media/dark1.png" alt="深色模式的 Gosthy，侧栏列出会话，终端分屏运行 fastfetch" width="40%"> <img src="assets/media/light1.png" alt="浅色模式的 Gosthy，侧栏列出会话，终端分屏显示在背景图片上" width="40%">
+<img src="assets/media/light2.png" alt="浅色模式的 Gosthy，顶部为标签栏，终端分屏显示在背景图片上" width="40%"> <img src="assets/media/dark2.png" alt="深色模式的 Gosthy，顶部为标签栏，终端分屏运行 fastfetch" width="40%">
 
 </div>
 

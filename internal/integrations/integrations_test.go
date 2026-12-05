@@ -2,9 +2,10 @@ package integrations
 
 import (
 	"encoding/json"
-	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -100,58 +101,92 @@ func TestClaudeAndAntigravityInstallUninstallPreservesUserConfig(t *testing.T) {
 	}
 }
 
-func TestCodexInstallConflictAndUninstall(t *testing.T) {
+func TestCodexHooksPreserveCustomNotifyAndHandlers(t *testing.T) {
 	m := testManager(t)
-	cfgPath := m.configPath(AgentCodex)
-	if err := os.MkdirAll(filepath.Dir(cfgPath), 0o700); err != nil {
+	m.CodexHome = filepath.Join(t.TempDir(), "codex-home")
+	path := m.configPath(AgentCodex)
+	if path != filepath.Join(m.CodexHome, "hooks.json") {
+		t.Fatalf("hooks path = %s", path)
+	}
+	legacyPath := legacyCodexConfigPath(path)
+	customNotify := []byte("notify = [\"/usr/local/bin/computer-use\", \"notify\"]\n[hooks.state]\n")
+	original := `{"description":"existing hooks","hooks":{"Stop":[{"matcher":"","hooks":[{"type":"command","command":"custom-stop"}]}]}}`
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	existing := "model = \"o3\"\n\n[tui]\ncolor = true\n"
-	if err := os.WriteFile(cfgPath, []byte(existing), 0o600); err != nil {
+	if err := os.WriteFile(legacyPath, customNotify, 0o600); err != nil {
 		t.Fatal(err)
 	}
-
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := m.Install(AgentCodex); err != nil {
-		t.Fatalf("Install codex: %v", err)
+		t.Fatal(err)
 	}
-	st := m.Status(AgentCodex)
-	if !st.Installed || st.NeedsUpdate || st.Conflict {
-		t.Fatalf("codex status after install: %+v", st)
+	if st := m.Status(AgentCodex); !st.Installed || st.NeedsUpdate {
+		t.Fatalf("installed status = %+v", st)
 	}
-	raw, err := os.ReadFile(cfgPath)
+	root, err := readJSONObject(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), "[tui]") || !strings.Contains(string(raw), "notify = [") {
-		t.Fatalf("unexpected codex config:\n%s", raw)
-	}
-	// notify must sit before [tui] table so it stays top-level in TOML.
-	if strings.Index(string(raw), "notify = [") > strings.Index(string(raw), "[tui]") {
-		t.Fatalf("notify placed inside [tui] table:\n%s", raw)
-	}
-
-	if err := m.Uninstall(AgentCodex); err != nil {
-		t.Fatalf("Uninstall codex: %v", err)
-	}
-	if m.Status(AgentCodex).Installed {
-		t.Fatal("codex still installed after uninstall")
-	}
-
-	// Custom user notify should be detected as conflict and left untouched.
-	custom := "notify = [\"my-notifier\"]\n"
-	if err := os.WriteFile(cfgPath, []byte(custom), 0o600); err != nil {
+	groups := root["hooks"].(map[string]any)["Stop"].([]any)
+	userGroup := groups[0].(map[string]any)
+	gosthyGroup := groups[1].(map[string]any)
+	userGroup["hooks"] = append(userGroup["hooks"].([]any), gosthyGroup["hooks"].([]any)...)
+	root["hooks"].(map[string]any)["Stop"] = groups[:1]
+	if err := writeJSONObject(path, root); err != nil {
 		t.Fatal(err)
 	}
-	st = m.Status(AgentCodex)
-	if st.Installed || !st.Conflict {
-		t.Fatalf("expected conflict, got %+v", st)
+	if err := m.Uninstall(AgentCodex); err != nil {
+		t.Fatal(err)
 	}
-	if err := m.Install(AgentCodex); !errors.Is(err, ErrCodexNotifyConflict) {
-		t.Fatalf("Install with custom notify = %v, want ErrCodexNotifyConflict", err)
+	if st := m.Status(AgentCodex); st.Installed {
+		t.Fatalf("uninstalled status = %+v", st)
 	}
-	raw, _ = os.ReadFile(cfgPath)
-	if string(raw) != custom {
-		t.Fatalf("custom notify overwritten:\n%s", raw)
+	after, err := readJSONObject(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]any
+	if err := json.Unmarshal([]byte(original), &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(after, want) {
+		t.Fatalf("existing hooks changed: %#v", after)
+	}
+	if got, err := os.ReadFile(legacyPath); err != nil || string(got) != string(customNotify) {
+		t.Fatalf("custom config.toml changed: %q, %v", got, err)
+	}
+}
+
+func TestCodexUpgradesLegacyNotify(t *testing.T) {
+	m := testManager(t)
+	hooksPath := m.configPath(AgentCodex)
+	path := legacyCodexConfigPath(hooksPath)
+	original := "model = \"o3\"\r\n[projects]\r\n"
+	wrapper, err := json.Marshal(m.HookWrapperPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	notify := fmt.Sprintf("notify = [%s, \"codex\", \"notify\"] # gosthy-hook\r\n", wrapper)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(notify+original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if st := m.Status(AgentCodex); !st.Installed || !st.NeedsUpdate {
+		t.Fatalf("legacy status = %+v", st)
+	}
+	if err := m.Install(AgentCodex); err != nil {
+		t.Fatal(err)
+	}
+	if st := m.Status(AgentCodex); !st.Installed || st.NeedsUpdate {
+		t.Fatalf("upgraded status = %+v", st)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != original {
+		t.Fatalf("config after migration = %q, %v", data, err)
 	}
 }
 
@@ -171,6 +206,27 @@ func TestPiOpenCodeAndGrokInstallUninstall(t *testing.T) {
 			}
 			if m.Status(agentID).Installed {
 				t.Fatalf("%s still installed after uninstall", agentID)
+			}
+		})
+	}
+}
+
+func TestParseCodexNativeHooks(t *testing.T) {
+	for _, tt := range []struct {
+		event, payload string
+		state          string
+		title, detail  string
+	}{
+		{"UserPromptSubmit", `{"prompt":"Fix the Codex integration"}`, session.AgentStateWorking, "Fix the Codex integration", ""},
+		{"PreToolUse", `{"tool_name":"Bash"}`, session.AgentStateWorking, "", "Bash"},
+		{"PermissionRequest", `{"tool_name":"Bash"}`, session.AgentStateAttention, "", "Bash"},
+		{"Stop", `{}`, session.AgentStateDone, "", ""},
+		{"SessionEnd", `{}`, session.AgentStateIdle, "", ""},
+	} {
+		t.Run(tt.event, func(t *testing.T) {
+			ev, ok := ParseHookEvent(AgentCodex, tt.event, []byte(tt.payload))
+			if !ok || ev.Agent != AgentCodex || ev.State != tt.state || ev.Title != tt.title || ev.Detail != tt.detail {
+				t.Fatalf("event = %+v, ok = %v", ev, ok)
 			}
 		})
 	}

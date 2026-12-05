@@ -2846,24 +2846,14 @@ func (msgs Messages) HookNeedsUpdate() string {
 	return Catalog.Format(msgs.locale, "hookNeedsUpdate", nil)
 }
 
-// HookConflict says "Custom notify set"
+// HookCodexTrust says "In Codex, open /hooks and trust the Gosthy entries."
 // in the language the app shows.
-func HookConflict() string { return In(i18n.Locale()).HookConflict() }
+func HookCodexTrust() string { return In(i18n.Locale()).HookCodexTrust() }
 
-// HookConflict says "Custom notify set"
+// HookCodexTrust says "In Codex, open /hooks and trust the Gosthy entries."
 // in the language of msgs.
-func (msgs Messages) HookConflict() string {
-	return Catalog.Format(msgs.locale, "hookConflict", nil)
-}
-
-// HookCodexConflictDetail says "~/.codex/config.toml already defines a custom notify command. Remove or merge it to install Gosthy's hook."
-// in the language the app shows.
-func HookCodexConflictDetail() string { return In(i18n.Locale()).HookCodexConflictDetail() }
-
-// HookCodexConflictDetail says "~/.codex/config.toml already defines a custom notify command. Remove or merge it to install Gosthy's hook."
-// in the language of msgs.
-func (msgs Messages) HookCodexConflictDetail() string {
-	return Catalog.Format(msgs.locale, "hookCodexConflictDetail", nil)
+func (msgs Messages) HookCodexTrust() string {
+	return Catalog.Format(msgs.locale, "hookCodexTrust", nil)
 }
 
 // HookInstallFailed says "Could not update hook for {agent}"

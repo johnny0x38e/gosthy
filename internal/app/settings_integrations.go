@@ -1,8 +1,6 @@
 package app
 
 import (
-	"errors"
-
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
@@ -26,12 +24,7 @@ func (a *App) refreshHookStatuses() {
 func (a *App) installAgentHook(agent integrations.AgentSpec) {
 	a.hookErr = ""
 	if err := a.integrationsManager().Install(agent.ID); err != nil {
-		messages := locales.In(a.locale)
-		if errors.Is(err, integrations.ErrCodexNotifyConflict) {
-			a.hookErr = messages.HookCodexConflictDetail()
-		} else {
-			a.hookErr = messages.HookInstallFailed(agent.Name) + ": " + err.Error()
-		}
+		a.hookErr = locales.In(a.locale).HookInstallFailed(agent.Name) + ": " + err.Error()
 	}
 	a.refreshHookStatuses()
 	a.redraw()
@@ -108,6 +101,9 @@ func (a *App) integrationHookRow(
 			})
 			ui.Text(c, shortDir(st.ConfigPath)).
 				FontSize(m.noteFont).TextColor(k.TextMuted).MinWidth(0).SingleLine().Ellipsis("…")
+			if st.Agent.ID == integrations.AgentCodex && st.Installed && !st.NeedsUpdate {
+				ui.Text(c, messages.HookCodexTrust()).FontSize(m.noteFont).TextColor(k.TextMuted).MinWidth(0)
+			}
 		})
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
 			switch {
@@ -153,10 +149,6 @@ func (a *App) hookStatusBadge(
 		text = messages.HookInstalled()
 		bg = k.Busy.Alpha(0.16)
 		fg = k.Busy
-	case st.Conflict:
-		text = messages.HookConflict()
-		bg = k.Attention.Alpha(0.16)
-		fg = k.Attention
 	default:
 		text = messages.HookNotInstalled()
 		bg = k.Hover
