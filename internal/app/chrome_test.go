@@ -111,12 +111,12 @@ func TestGlassStrengthChangesWindowBackdrop(t *testing.T) {
 		}{{0, 255}, {50, 128}, {100, 0}} {
 			config.Prefs.GlassIntensity = step.strength
 			tt.Frame()
-			if got := tt.Image().RGBAAt(90, 375).A; got != step.alpha {
+			if got := tt.Image().RGBAAt(90, 560).A; got != step.alpha {
 				t.Errorf("strength %v: got sidebar alpha %d, want %d", step.strength, got, step.alpha)
 			}
 		}
 		tt.SetPreferences(ui.Preferences{ReduceTransparency: true})
-		if got := tt.Image().RGBAAt(90, 375).A; got != 255 {
+		if got := tt.Image().RGBAAt(90, 560).A; got != 255 {
 			t.Errorf("reduce transparency: got sidebar alpha %d", got)
 		}
 	}
