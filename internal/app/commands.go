@@ -33,7 +33,7 @@ type command struct {
 var (
 	cmdCheckUpdates = command{
 		Title: locales.Messages.CheckForUpdatesEllipsis,
-		Run:   func(a *App) { a.checkUpdates(true) },
+		Run:   func(a *App) { a.checkUpdates() },
 	}
 	cmdSettings = command{
 		Title: locales.Messages.SettingsEllipsis,
@@ -542,11 +542,7 @@ func (a *App) run(cmd *command) {
 			mygo.RunOnMain(a.open)
 		}
 		if cmd == &cmdCheckUpdates {
-			mygo.RunOnMain(func() {
-				a.settingsPage = settingsUpdatesPage
-				a.openSettings()
-				a.checkUpdates(true)
-			})
+			mygo.RunOnMain(a.checkUpdates)
 		}
 		return
 	}

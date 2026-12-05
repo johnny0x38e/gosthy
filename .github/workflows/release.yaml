@@ -58,6 +58,9 @@ jobs:
                   xcrun --find actool
 
             - name: Build
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
               run: go tool mygo build -platform "${{ matrix.platform }}" -o dist
 
             - name: Check macOS image
@@ -104,13 +107,28 @@ jobs:
                   find dist -type f -name 'gosthy-setup-*.exe' -exec cp {} upload/ \;
                   find dist -type f -name '*.deb' -exec cp {} upload/ \;
                   find dist -type f -name '*.rpm' -exec cp {} upload/ \;
-                  find dist -type f -name '*-linux-*.tar.gz' -exec cp {} upload/ \;
+                  find dist -type f -name '*.tar.gz' -exec cp {} upload/ \;
+                  find dist -type f -name '*.zip' -exec cp {} upload/ \;
+                  find dist -type f -name '*.delta' -exec cp {} upload/ \;
+                  find dist -type f -name 'update-*.json' -exec cp {} upload/ \;
                   install="$(find dist -type f -name install.sh | head -n1)"
                   test -n "$install"
                   cp "$install" upload/install.sh
                   cd upload
                   sha256sum * > SHA256SUMS
-                  gh release upload "$TAG" ./* --clobber --repo "$GITHUB_REPOSITORY"
+                  shopt -s nullglob
+                  manifests=(update-*.json)
+                  other=()
+                  for f in *; do
+                      case "$f" in
+                          update-*.json) ;;
+                          *) other+=("$f") ;;
+                      esac
+                  done
+                  gh release upload "$TAG" "${other[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+                  if [ "${#manifests[@]}" -gt 0 ]; then
+                      gh release upload "$TAG" "${manifests[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+                  fi
                   gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
                       --jq '.assets[] | [.name, .size] | @tsv'
 

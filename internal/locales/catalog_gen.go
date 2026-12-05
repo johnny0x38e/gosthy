@@ -2334,26 +2334,6 @@ func (msgs Messages) InstalledUpdateVersion() string {
 	return Catalog.Format(msgs.locale, "installedUpdateVersion", nil)
 }
 
-// UpdateChecking says "Checking for updates…"
-// in the language the app shows.
-func UpdateChecking() string { return In(i18n.Locale()).UpdateChecking() }
-
-// UpdateChecking says "Checking for updates…"
-// in the language of msgs.
-func (msgs Messages) UpdateChecking() string {
-	return Catalog.Format(msgs.locale, "updateChecking", nil)
-}
-
-// UpdateCurrent says "Gosthy is up to date"
-// in the language the app shows.
-func UpdateCurrent() string { return In(i18n.Locale()).UpdateCurrent() }
-
-// UpdateCurrent says "Gosthy is up to date"
-// in the language of msgs.
-func (msgs Messages) UpdateCurrent() string {
-	return Catalog.Format(msgs.locale, "updateCurrent", nil)
-}
-
 // UpdateAvailable says "Gosthy {version} is available"
 // in the language the app shows.
 func UpdateAvailable(version string) string { return In(i18n.Locale()).UpdateAvailable(version) }
@@ -2362,56 +2342,6 @@ func UpdateAvailable(version string) string { return In(i18n.Locale()).UpdateAva
 // in the language of msgs.
 func (msgs Messages) UpdateAvailable(version string) string {
 	return Catalog.Format(msgs.locale, "updateAvailable", map[string]any{"version": version})
-}
-
-// UpdateDownloading says "Downloading update"
-// in the language the app shows.
-func UpdateDownloading() string { return In(i18n.Locale()).UpdateDownloading() }
-
-// UpdateDownloading says "Downloading update"
-// in the language of msgs.
-func (msgs Messages) UpdateDownloading() string {
-	return Catalog.Format(msgs.locale, "updateDownloading", nil)
-}
-
-// UpdateDownloaded says "Update downloaded"
-// in the language the app shows.
-func UpdateDownloaded() string { return In(i18n.Locale()).UpdateDownloaded() }
-
-// UpdateDownloaded says "Update downloaded"
-// in the language of msgs.
-func (msgs Messages) UpdateDownloaded() string {
-	return Catalog.Format(msgs.locale, "updateDownloaded", nil)
-}
-
-// UpdateReadyDetail says "Install Gosthy {version} now? Gosthy and its session server will restart, ending running shells."
-// in the language the app shows.
-func UpdateReadyDetail(version string) string { return In(i18n.Locale()).UpdateReadyDetail(version) }
-
-// UpdateReadyDetail says "Install Gosthy {version} now? Gosthy and its session server will restart, ending running shells."
-// in the language of msgs.
-func (msgs Messages) UpdateReadyDetail(version string) string {
-	return Catalog.Format(msgs.locale, "updateReadyDetail", map[string]any{"version": version})
-}
-
-// UpdateInstallNow says "Install Now"
-// in the language the app shows.
-func UpdateInstallNow() string { return In(i18n.Locale()).UpdateInstallNow() }
-
-// UpdateInstallNow says "Install Now"
-// in the language of msgs.
-func (msgs Messages) UpdateInstallNow() string {
-	return Catalog.Format(msgs.locale, "updateInstallNow", nil)
-}
-
-// UpdateLater says "Later"
-// in the language the app shows.
-func UpdateLater() string { return In(i18n.Locale()).UpdateLater() }
-
-// UpdateLater says "Later"
-// in the language of msgs.
-func (msgs Messages) UpdateLater() string {
-	return Catalog.Format(msgs.locale, "updateLater", nil)
 }
 
 // UpdateInstall says "Install"
@@ -2424,96 +2354,6 @@ func (msgs Messages) UpdateInstall() string {
 	return Catalog.Format(msgs.locale, "updateInstall", nil)
 }
 
-// UpdateInstalling says "Installing update…"
-// in the language the app shows.
-func UpdateInstalling() string { return In(i18n.Locale()).UpdateInstalling() }
-
-// UpdateInstalling says "Installing update…"
-// in the language of msgs.
-func (msgs Messages) UpdateInstalling() string {
-	return Catalog.Format(msgs.locale, "updateInstalling", nil)
-}
-
-// UpdateInstallFailed says "Could not install the update"
-// in the language the app shows.
-func UpdateInstallFailed() string { return In(i18n.Locale()).UpdateInstallFailed() }
-
-// UpdateInstallFailed says "Could not install the update"
-// in the language of msgs.
-func (msgs Messages) UpdateInstallFailed() string {
-	return Catalog.Format(msgs.locale, "updateInstallFailed", nil)
-}
-
-// UpdateCheckFailed says "Could not check for updates"
-// in the language the app shows.
-func UpdateCheckFailed() string { return In(i18n.Locale()).UpdateCheckFailed() }
-
-// UpdateCheckFailed says "Could not check for updates"
-// in the language of msgs.
-func (msgs Messages) UpdateCheckFailed() string {
-	return Catalog.Format(msgs.locale, "updateCheckFailed", nil)
-}
-
-// UpdateDownloadFailed says "Could not download the update"
-// in the language the app shows.
-func UpdateDownloadFailed() string { return In(i18n.Locale()).UpdateDownloadFailed() }
-
-// UpdateDownloadFailed says "Could not download the update"
-// in the language of msgs.
-func (msgs Messages) UpdateDownloadFailed() string {
-	return Catalog.Format(msgs.locale, "updateDownloadFailed", nil)
-}
-
-// UpdateUnavailable says "This build has no update version"
-// in the language the app shows.
-func UpdateUnavailable() string { return In(i18n.Locale()).UpdateUnavailable() }
-
-// UpdateUnavailable says "This build has no update version"
-// in the language of msgs.
-func (msgs Messages) UpdateUnavailable() string {
-	return Catalog.Format(msgs.locale, "updateUnavailable", nil)
-}
-
-// UpdateDownload says "Download"
-// in the language the app shows.
-func UpdateDownload() string { return In(i18n.Locale()).UpdateDownload() }
-
-// UpdateDownload says "Download"
-// in the language of msgs.
-func (msgs Messages) UpdateDownload() string {
-	return Catalog.Format(msgs.locale, "updateDownload", nil)
-}
-
-// UpdateReveal says "Show in Folder"
-// in the language the app shows.
-func UpdateReveal() string { return In(i18n.Locale()).UpdateReveal() }
-
-// UpdateReveal says "Show in Folder"
-// in the language of msgs.
-func (msgs Messages) UpdateReveal() string {
-	return Catalog.Format(msgs.locale, "updateReveal", nil)
-}
-
-// UpdateRetry says "Retry"
-// in the language the app shows.
-func UpdateRetry() string { return In(i18n.Locale()).UpdateRetry() }
-
-// UpdateRetry says "Retry"
-// in the language of msgs.
-func (msgs Messages) UpdateRetry() string {
-	return Catalog.Format(msgs.locale, "updateRetry", nil)
-}
-
-// UpdateProgress says "{value, number, percent}"
-// in the language the app shows.
-func UpdateProgress(value float64) string { return In(i18n.Locale()).UpdateProgress(value) }
-
-// UpdateProgress says "{value, number, percent}"
-// in the language of msgs.
-func (msgs Messages) UpdateProgress(value float64) string {
-	return Catalog.Format(msgs.locale, "updateProgress", map[string]any{"value": value})
-}
-
 // AutomaticUpdates says "Automatic Updates"
 // in the language the app shows.
 func AutomaticUpdates() string { return In(i18n.Locale()).AutomaticUpdates() }
@@ -2522,16 +2362,6 @@ func AutomaticUpdates() string { return In(i18n.Locale()).AutomaticUpdates() }
 // in the language of msgs.
 func (msgs Messages) AutomaticUpdates() string {
 	return Catalog.Format(msgs.locale, "automaticUpdates", nil)
-}
-
-// UpdateAccessRequired says "GitHub release access required"
-// in the language the app shows.
-func UpdateAccessRequired() string { return In(i18n.Locale()).UpdateAccessRequired() }
-
-// UpdateAccessRequired says "GitHub release access required"
-// in the language of msgs.
-func (msgs Messages) UpdateAccessRequired() string {
-	return Catalog.Format(msgs.locale, "updateAccessRequired", nil)
 }
 
 // SearchSettings says "Search Settings"

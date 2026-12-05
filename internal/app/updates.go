@@ -1,345 +1,68 @@
 package app
 
 import (
-	"context"
-	"errors"
-	"log"
-	"os"
-	"path/filepath"
-	"runtime"
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
+	"github.com/egoist/mygo/plugins/updater/native"
+	"github.com/egoist/mygo/ui"
 
-	"github.com/johnny0x38e/gosthy/internal/config"
 	"github.com/johnny0x38e/gosthy/internal/locales"
-	"github.com/johnny0x38e/gosthy/internal/session"
-	"github.com/johnny0x38e/gosthy/internal/update"
-)
-
-type updatePhase uint8
-
-const (
-	updateIdle updatePhase = iota
-	updateChecking
-	updateCurrent
-	updateAvailable
-	updateDownloading
-	updateDownloaded
-	updateInstalling
-	updateInstallFailed
-	updateCheckFailed
-	updateAccessRequired
-	updateDownloadFailed
-	updateUnavailable
+	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
 type updateState struct {
-	client     update.Client
-	ctx        context.Context
-	version    string
-	phase      updatePhase
-	pkg        *update.Package
-	path       string
-	percent    int
-	show       bool
-	manual     bool
-	dismissed  string
-	timer      *time.Timer
-	toastTimer *time.Timer
-	toastToken uint64
-	cancel     context.CancelFunc
-	stopped    bool
+	version            string
+	automaticChecks    bool
+	automaticDownloads bool
+	availableVersion   string
+	check              func()
+	setChecks          func(bool)
+	setDownloads       func(bool)
 }
 
-const (
-	backgroundUpdateCheckInterval = 12 * time.Hour
-	updateCurrentToastDuration    = 2 * time.Second
-)
-
-func (s updateState) busy() bool {
-	return s.phase == updateChecking || s.phase == updateDownloading || s.phase == updateInstalling
-}
-
-func (a *App) scheduleUpdateCheck() {
-	s := &a.updates
-	if s.timer != nil {
-		s.timer.Stop()
-		s.timer = nil
-	}
-	if s.stopped || s.busy() || !config.Prefs.AutomaticUpdateChecks || !update.HasVersion(s.version) {
-		return
-	}
-	var timer *time.Timer
-	timer = time.AfterFunc(backgroundUpdateCheckInterval, func() {
-		mygo.RunOnMain(func() {
-			if s.timer == timer {
-				a.checkUpdates(false)
-			}
-		})
+func (a *App) initUpdater() {
+	mygo.Use(native.New(updater.Options{
+		Interval: 12 * time.Hour,
+	}))
+	a.updates.check = updater.CheckForUpdates
+	a.updates.setChecks = updater.SetAutomaticChecks
+	a.updates.setDownloads = updater.SetAutomaticDownloads
+	a.syncUpdaterState()
+	updater.OnChange(func() {
+		a.syncUpdaterState()
+		a.refreshUpdateViews()
 	})
-	s.timer = timer
-}
-
-// checkUpdatesOnOpen runs a silent check when the main window opens, so new
-// releases are surfaced right away instead of waiting for a daily timer.
-func (a *App) checkUpdatesOnOpen() {
-	s := &a.updates
-	if s.stopped || s.busy() || !config.Prefs.AutomaticUpdateChecks || !update.HasVersion(s.version) {
-		return
-	}
-	a.checkUpdates(false)
-}
-
-func (a *App) stopUpdates() {
-	s := &a.updates
-	s.stopped = true
-	a.scheduleUpdateCheck()
-	a.cancelUpdateToastTimer()
-	if s.cancel != nil {
-		s.cancel()
-	}
-}
-
-func (a *App) cancelUpdateToastTimer() {
-	s := &a.updates
-	if s.toastTimer != nil {
-		s.toastTimer.Stop()
-		s.toastTimer = nil
-	}
-	s.toastToken++
-}
-
-func (a *App) scheduleUpdateToastDismiss(delay time.Duration) {
-	a.cancelUpdateToastTimer()
-	s := &a.updates
-	token := s.toastToken
-	s.toastTimer = time.AfterFunc(delay, func() {
-		mygo.RunOnMain(func() {
-			if s.stopped || s.toastToken != token || s.phase != updateCurrent {
-				return
-			}
-			s.toastTimer = nil
-			s.show = false
-			a.refreshUpdateViews()
-		})
+	updater.OnInstalled(func() {
+		a.saveNow()
 	})
 }
 
-func (a *App) checkUpdates(manual bool) {
-	s := &a.updates
-	if s.stopped {
-		return
-	}
-	if s.busy() {
-		if manual {
-			s.manual, s.show = true, true
-			a.refreshUpdateViews()
-		}
-		return
-	}
-	if !update.HasVersion(s.version) {
-		if manual {
-			s.phase, s.show = updateUnavailable, true
-			a.refreshUpdateViews()
-		}
-		return
-	}
-	a.cancelUpdateToastTimer()
-	s.phase, s.manual, s.show = updateChecking, manual, manual
-	a.refreshUpdateViews()
-	a.scheduleUpdateCheck()
-	client, ctx, version := s.client, s.ctx, s.version
-	go func() {
-		pkg, err := client.Check(ctx, version)
-		mygo.RunOnMain(func() { a.finishUpdateCheck(ctx, pkg, err) })
-	}()
+func (a *App) syncUpdaterState() {
+	a.updates.automaticChecks = updater.AutomaticChecks()
+	a.updates.automaticDownloads = updater.AutomaticDownloads()
+	a.updates.availableVersion = updater.AvailableVersion()
 }
 
-func (a *App) finishUpdateCheck(ctx context.Context, pkg *update.Package, err error) {
-	s := &a.updates
-	if s.stopped {
-		return
-	}
-	s.pkg = pkg
-	s.path = ""
-	if pkg != nil && pkg.Downloaded(session.TmpDir()) {
-		s.path = pkg.Path(session.TmpDir())
-	}
-	a.cancelUpdateToastTimer()
-	switch {
-	case err != nil:
-		log.Printf("checking for Gosthy updates: %v", err)
-		s.phase, s.show = updateCheckFailed, s.manual
-		if errors.Is(err, update.ErrReleaseAccess) {
-			s.phase = updateAccessRequired
-		}
-	case pkg == nil:
-		s.phase, s.show = updateCurrent, s.manual
-		if s.show {
-			a.scheduleUpdateToastDismiss(updateCurrentToastDuration)
-		}
-	case s.path != "":
-		s.phase, s.show = updateDownloaded, s.manual || s.dismissed != pkg.Version
-	default:
-		s.phase, s.show = updateAvailable, s.manual || s.dismissed != pkg.Version
-		if config.Prefs.AutomaticUpdateDownloads {
-			a.downloadUpdate(ctx)
-		}
-	}
-	a.refreshUpdateViews()
-	a.scheduleUpdateCheck()
-}
-
-func (a *App) downloadUpdate(ctx context.Context) {
-	s := &a.updates
-	if s.stopped || s.pkg == nil || (s.phase != updateAvailable && s.phase != updateDownloadFailed) {
-		return
-	}
-	a.cancelUpdateToastTimer()
-	s.phase, s.percent, s.show = updateDownloading, 0, true
-	a.refreshUpdateViews()
-	a.scheduleUpdateCheck()
-	client, pkg := s.client, s.pkg
-	go func() {
-		path, err := client.Download(ctx, pkg, session.TmpDir(), func(percent int) {
-			mygo.RunOnMain(func() {
-				if !s.stopped && s.phase == updateDownloading {
-					s.percent = percent
-					a.refreshUpdateViews()
-				}
-			})
-		})
-		mygo.RunOnMain(func() {
-			if s.stopped {
-				return
-			}
-			if err != nil {
-				log.Printf("downloading Gosthy %s: %v", pkg.Version, err)
-				s.phase = updateDownloadFailed
-			} else {
-				s.phase, s.path = updateDownloaded, path
-			}
-			a.refreshUpdateViews()
-			a.scheduleUpdateCheck()
-			if err == nil {
-				a.promptInstallUpdate()
-			}
-		})
-	}()
-}
-
-// promptInstallUpdate asks whether to install a freshly downloaded update.
-// Installing restarts the session server, so it is a destructive choice.
-func (a *App) promptInstallUpdate() {
-	s := &a.updates
-	if s.stopped || s.phase != updateDownloaded || s.pkg == nil || a.win == nil {
-		return
-	}
-	messages := locales.In(a.locale)
-	result, err := mygo.Dialog.Message(mygo.MessageOptions{
-		Parent:             a.win,
-		Type:               mygo.MessageInfo,
-		Title:              messages.Updates(),
-		Message:            messages.UpdateDownloaded(),
-		Detail:             messages.UpdateReadyDetail(s.pkg.Version),
-		Buttons:            []string{messages.UpdateLater(), messages.UpdateInstallNow()},
-		DefaultButton:      1,
-		CancelButton:       0,
-		DestructiveButtons: []int{1},
-	})
-	if err == nil && result.Button == 1 {
-		a.installUpdate()
+func (a *App) checkUpdates() {
+	if a.updates.check != nil {
+		a.updates.check()
 	}
 }
 
-// installUpdate hands the package to the platform installer, stopping the
-// session server right before the binary is replaced. The new app is started
-// there; this process then quits.
-func (a *App) installUpdate() {
-	s := &a.updates
-	if s.stopped || s.pkg == nil || s.path == "" ||
-		(s.phase != updateDownloaded && s.phase != updateInstallFailed) {
-		return
-	}
-	a.cancelUpdateToastTimer()
-	a.err = ""
-	s.phase = updateInstalling
-	a.refreshUpdateViews()
-	a.saveNow()
-	path := s.path
-	beforeReplace := func() {
-		done := make(chan struct{})
-		var client *session.Client
-		var pid int
-		mygo.RunOnMain(func() {
-			client = a.client
-			pid = a.hello.PID
-			a.client = nil
-			close(done)
-		})
-		<-done
-		stopServerForUpdate(client, pid)
-	}
-	go func() {
-		err := installUpdatePackage(path, beforeReplace)
-		mygo.RunOnMain(func() {
-			if s.stopped {
-				return
-			}
-			if err != nil {
-				log.Printf("installing Gosthy %s: %v", s.pkg.Version, err)
-				s.phase = updateInstallFailed
-				a.refreshUpdateViews()
-				mygo.Dialog.Error(locales.In(a.locale).UpdateInstallFailed(), err.Error())
-				return
-			}
-			if runtime.GOOS != "windows" {
-				if err := os.RemoveAll(filepath.Dir(path)); err != nil {
-					log.Printf("removing the downloaded update: %v", err)
-				}
-			}
-			mygo.App.Quit()
-		})
-	}()
-}
-
-// stopServerForUpdate ends the detached session server before its binary is
-// replaced. It asks it to shut down, then kills the process when that hangs.
-func stopServerForUpdate(client *session.Client, pid int) {
-	if client == nil {
-		return
-	}
-	done := make(chan struct{})
-	go func() {
-		if err := client.Shutdown(); err != nil {
-			log.Printf("shutting down the session server: %v", err)
-		}
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-		if pid > 0 {
-			if process, err := os.FindProcess(pid); err == nil {
-				if err := process.Kill(); err != nil {
-					log.Printf("killing the session server: %v", err)
-				}
-			}
-		}
-	}
-	if err := client.Close(); err != nil {
-		log.Printf("closing the session server connection: %v", err)
+func (a *App) setAutomaticUpdateChecks(on bool) {
+	a.updates.automaticChecks = on
+	if a.updates.setChecks != nil {
+		a.updates.setChecks(on)
 	}
 }
 
-func (a *App) dismissUpdate() {
-	a.cancelUpdateToastTimer()
-	if a.updates.pkg != nil {
-		a.updates.dismissed = a.updates.pkg.Version
+func (a *App) setAutomaticUpdateDownloads(on bool) {
+	a.updates.automaticDownloads = on
+	if a.updates.setDownloads != nil {
+		a.updates.setDownloads(on)
 	}
-	a.updates.show = false
-	a.refreshUpdateViews()
 }
 
 func (a *App) refreshUpdateViews() {
@@ -347,5 +70,58 @@ func (a *App) refreshUpdateViews() {
 		if win != nil {
 			win.Invalidate()
 		}
+	}
+}
+
+func (a *App) updateSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
+	messages := locales.In(c.Locale())
+	hasAvailable := a.updates.availableVersion != ""
+	settingsSection(c, k, m, "", "updates", func() {
+		settingsRow(c, k, m, "check-updates", messages.InstalledUpdateVersion(), !hasAvailable, func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, versionLabel(a.appVersion())).FontSize(m.controlFont).TextColor(k.TextMuted).SingleLine()
+				updateButton(c.Key("check-for-updates"), k, messages.CheckForUpdates(), a.checkUpdates)
+			})
+		})
+		if hasAvailable {
+			settingsRow(
+				c,
+				k,
+				m,
+				"update-status",
+				messages.UpdateAvailable(a.updates.availableVersion),
+				true,
+				func() {
+					updateButton(c.Key("update-action"), k, messages.UpdateInstall(), a.checkUpdates)
+				},
+			)
+		}
+	})
+	settingsSection(c, k, m, messages.AutomaticUpdates(), "automatic-updates", func() {
+		checks := &a.updates.automaticChecks
+		settingsRow(c, k, m, "automatic-checks", messages.AutomaticUpdateChecks(), false, func() {
+			ui.Switch(c.Key("enabled"), checks).Label(messages.AutomaticUpdateChecks()).
+				OnChange(func() { a.setAutomaticUpdateChecks(*checks) })
+		}, func() {
+			a.setAutomaticUpdateChecks(!*checks)
+		})
+		downloads := &a.updates.automaticDownloads
+		settingsRow(c, k, m, "automatic-downloads", messages.AutomaticUpdateDownloads(), true, func() {
+			ui.Switch(c.Key("enabled"), downloads).Label(messages.AutomaticUpdateDownloads()).
+				OnChange(func() { a.setAutomaticUpdateDownloads(*downloads) })
+		}, func() {
+			a.setAutomaticUpdateDownloads(!*downloads)
+		})
+	})
+}
+
+func updateButton(c *ui.Context, k *theme.Colors, label string, run func()) {
+	button := ui.Button(c, label).
+		Height(26).Padding(0, 11).Radius(13).
+		FontSize(12).FontWeight(500).
+		Background(k.Hover).TextColor(k.Text).BorderWidth(0).
+		OnClick(run)
+	if button.Hovered() || button.Pressed() {
+		button.Background(k.Pressed)
 	}
 }

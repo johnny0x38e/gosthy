@@ -127,9 +127,6 @@ type Settings struct {
 	AgentAutoRename bool `json:"agentAutoRename"`
 	// WindowStates are MyGo's saved window bounds, by StateKey.
 	WindowStates map[string]mygo.WindowState `json:"windowStates,omitempty"`
-
-	AutomaticUpdateChecks    bool `json:"automaticUpdateChecks,omitzero"`
-	AutomaticUpdateDownloads bool `json:"automaticUpdateDownloads,omitzero"`
 }
 
 const (

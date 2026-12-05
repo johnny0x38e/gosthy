@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/loading"
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/ui"
 
@@ -114,7 +115,6 @@ func (a *App) view(c *ui.Context) {
 		a.copiedToast = ""
 		c.AddToast(ui.Toast{ID: "copied", Title: msg, Timeout: copiedToastTime})
 	}
-	a.updateToast(c, k)
 	a.shortcuts(c)
 	a.palette(c, k)
 	if a.saveDue {
@@ -1293,42 +1293,12 @@ func activityIndicator(c *ui.Context, k *theme.Colors, st status, pct int, pulse
 	}
 }
 
-// activityDots draws three subtle neutral dots with a calm staggered opacity
-// wave so active sessions stay quiet and unobtrusive.
+// activityDots shows three subtle dots lighting up in turn for active sessions.
 func activityDots(c *ui.Context, col ui.Color, tip string) {
-	const (
-		boxW    = float32(18)
-		boxH    = float32(12)
-		dotRad  = float32(1.5)
-		spacing = float32(5.2)
-	)
-	e := ui.Box(c).Size(boxW, boxH).Margin(0, 2, 0, 2).Shrink(0).Tooltip(tip)
-	e.Draw(func(p *ui.Painter, r ui.Rect) {
-		cx, cy := r.X+r.W/2, r.Y+r.H/2
-		reduce := p.Preferences().ReduceMotion
-		var sec float64
-		if !reduce {
-			p.AnimationFrameRate(20)
-			sec = float64(p.Now().UnixNano()) / 1e9
-		}
-		for i := range 3 {
-			alpha := float32(0.45 + 0.25*float64(i))
-			if !reduce {
-				phase := math.Mod(sec/1.2-float64(i)*0.18, 1)
-				if phase < 0 {
-					phase++
-				}
-				wave := float32(0.5 - 0.5*math.Cos(2*math.Pi*phase))
-				alpha = 0.28 + 0.67*wave
-			}
-			x := cx + float32(i-1)*spacing
-			p.Fill(
-				ui.Rect{X: x - dotRad, Y: cy - dotRad, W: 2 * dotRad, H: 2 * dotRad},
-				col.Alpha(alpha),
-				dotRad,
-			)
-		}
-	})
+	loading.LinearDots(c, loading.Options{
+		Size:  12,
+		Color: col,
+	}).Size(18, 12).Margin(0, 2, 0, 2).Shrink(0).Label(tip).Tooltip(tip)
 }
 
 func activityProgressRing(c *ui.Context, col ui.Color, pct int, tip string) {

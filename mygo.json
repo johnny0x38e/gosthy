@@ -8,6 +8,10 @@
   "icon": "resources/icon-light.png",
   "resourcesExclude": ["AppIcon.icon", "AppIcon.icon/**"],
   "i18n": { "dir": "internal/locales", "source": "en" },
+  "updates": {
+    "publicKey": "OzjWP0bXb+HZ+bwz/iDuoQAtT+14o/XWLP6xnW14WRU=",
+    "github": "johnny0x38e/gosthy"
+  },
   "macos": {
     "minimumSystemVersion": "13.0",
     "icon": "resources/AppIcon.icon",

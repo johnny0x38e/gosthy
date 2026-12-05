@@ -2,7 +2,6 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -18,7 +17,6 @@ import (
 	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/session"
 	"github.com/johnny0x38e/gosthy/internal/theme"
-	"github.com/johnny0x38e/gosthy/internal/update"
 )
 
 // Run starts the Gosthy window. The session server is started separately
@@ -46,10 +44,8 @@ func Run() error {
 	theme.TermFont.Weight = config.Prefs.TermFontWeight
 	theme.TermFont.Features = theme.ParseFontFeatures(config.Prefs.TermFontFeatures)
 	theme.TermFont.LineHeight = config.Prefs.LineHeight
-	updateClient := update.NewClient(os.Getenv(update.TokenEnv))
-	ignore(os.Unsetenv(update.TokenEnv))
-	updateCtx, cancelUpdates := context.WithCancel(context.Background())
-	a := &App{updates: updateState{client: updateClient, ctx: updateCtx, cancel: cancelUpdates}}
+	a := &App{}
+	a.initUpdater()
 	a.menuBar = a.menu()
 	mygo.App.SetMenu(a.menuBar)
 	mygo.App.OnLocaleChanged(func(locale string) { a.updateLocale(locale) })
@@ -58,7 +54,6 @@ func Run() error {
 		a.updateLocale(mygo.App.Locale())
 		a.updates.version = mygo.App.Version()
 		log.Printf("Gosthy %s started (locale %s)", a.updates.version, a.chosenLocale)
-		update.CleanDownloads(session.TmpDir(), a.updates.version)
 		a.open()
 	})
 	mygo.App.OnActivate(func(hasVisibleWindows bool) {
@@ -72,10 +67,8 @@ func Run() error {
 		}
 	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
-		a.stopUpdates()
 		a.saveNow()
 	})
-	defer a.stopUpdates()
 	return mygo.App.Run()
 }
 
@@ -129,7 +122,6 @@ func (a *App) open() {
 	}
 	a.changed()
 	a.refreshBackgroundImage()
-	a.checkUpdatesOnOpen()
 	go a.poll(win, client)
 	a.debugHook()
 	win.OnClosed(func() {

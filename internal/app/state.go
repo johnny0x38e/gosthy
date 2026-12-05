@@ -446,7 +446,7 @@ func (a *App) attach(p *Pane, cols, rows int) {
 		OnExit: func(int) {
 			err := stream.Err()
 			update(func() {
-				if p.closed || a.quitting || a.updates.phase == updateInstalling {
+				if p.closed || a.quitting {
 					return
 				}
 				if errors.Is(err, session.ErrSessionEnded) {
@@ -1054,7 +1054,7 @@ func (a *App) poll(win *mygo.Window, client *session.Client) {
 		select {
 		case <-client.Closed():
 			win.Update(func() {
-				if !a.quitting && a.updates.phase != updateInstalling {
+				if !a.quitting {
 					a.err = "Lost the connection to the session server."
 				}
 			})
