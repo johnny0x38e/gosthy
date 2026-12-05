@@ -10,6 +10,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.1.16] - 2026-12-05
+
 ### English
 
 - Add Settings → Keyboard Shortcuts to record, clear, or restore shortcuts for Gosthy commands. Changes apply immediately to the menus and command palette.
