@@ -108,20 +108,47 @@ func (a *App) integrationHookRow(
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
 			switch {
 			case st.Installed && st.NeedsUpdate:
-				a.hookActionButton(c, k, m, "update-"+st.Agent.ID, messages.HookUpdate(), true, func() {
+				a.hookActionButton(c, k, m, "update-"+st.Agent.ID, messages.HookUpdate(), true, false, "", func() {
 					a.installAgentHook(st.Agent)
 				})
-				a.hookActionButton(c, k, m, "uninstall-"+st.Agent.ID, messages.HookUninstall(), false, func() {
-					a.uninstallAgentHook(st.Agent)
-				})
+				a.hookActionButton(
+					c,
+					k,
+					m,
+					"uninstall-"+st.Agent.ID,
+					messages.HookUninstall(),
+					false,
+					false,
+					"",
+					func() {
+						a.uninstallAgentHook(st.Agent)
+					},
+				)
 			case st.Installed:
-				a.hookActionButton(c, k, m, "uninstall-"+st.Agent.ID, messages.HookUninstall(), false, func() {
-					a.uninstallAgentHook(st.Agent)
-				})
+				a.hookActionButton(
+					c,
+					k,
+					m,
+					"uninstall-"+st.Agent.ID,
+					messages.HookUninstall(),
+					false,
+					false,
+					"",
+					func() {
+						a.uninstallAgentHook(st.Agent)
+					},
+				)
 			default:
-				a.hookActionButton(c, k, m, "install-"+st.Agent.ID, messages.HookInstall(), true, func() {
-					a.installAgentHook(st.Agent)
-				})
+				tip := ""
+				if !st.Detected {
+					tip = messages.HookNotFoundDetail(st.Agent.Name)
+				}
+				a.hookActionButton(
+					c, k, m, "install-"+st.Agent.ID, messages.HookInstall(),
+					true, !st.Detected, tip, func() {
+						a.installAgentHook(st.Agent)
+					},
+				)
 			}
 		})
 	})
@@ -149,6 +176,10 @@ func (a *App) hookStatusBadge(
 		text = messages.HookInstalled()
 		bg = k.Busy.Alpha(0.16)
 		fg = k.Busy
+	case !st.Detected:
+		text = messages.HookNotFound()
+		bg = k.Hover
+		fg = k.TextFaint
 	default:
 		text = messages.HookNotInstalled()
 		bg = k.Hover
@@ -164,20 +195,32 @@ func (a *App) hookActionButton(
 	k *theme.Colors,
 	m settingsMetrics,
 	key, label string,
-	primary bool,
+	primary, disabled bool,
+	tooltip string,
 	onClick func(),
 ) {
+	cursor := ui.CursorPointer
+	if disabled {
+		cursor = ui.CursorNotAllowed
+	}
 	btn := ui.ButtonBase(c.Key(key)).
 		Height(m.controlH).Padding(0, 12).Radius(m.controlRadius).
-		Center().Cursor(ui.CursorPointer).
-		Label(label).OnClick(onClick)
+		Center().Cursor(cursor).
+		Label(label).Disabled(disabled).OnClick(onClick)
+	if tooltip != "" {
+		btn.Tooltip(tooltip)
+	}
 	fg := k.Text
-	if primary {
+	switch {
+	case disabled:
+		btn.Background(k.Hover)
+		fg = k.TextMuted.Alpha(0.45)
+	case primary:
 		btn.Background(k.TabActive).Border(0.5, k.TabBorder)
 		if btn.Hovered() {
 			btn.Background(k.Hover)
 		}
-	} else {
+	default:
 		btn.Background(k.Hover)
 		fg = k.TextMuted
 		if btn.Hovered() {

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -88,6 +89,7 @@ func TestAgentAutoRenameAndPreciseStates(t *testing.T) {
 func TestIntegrationsSettingsPageUI(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("GOSTHY_DIR", dir)
+	t.Setenv("PATH", t.TempDir())
 	old := config.Prefs
 	t.Cleanup(func() { config.Prefs = old })
 	config.Prefs = config.Settings{
@@ -118,13 +120,48 @@ func TestIntegrationsSettingsPageUI(t *testing.T) {
 		"Pi Agent",
 		"OpenCode",
 		"Grok Build",
+		"Not found",
 	} {
 		if !tt.HasText(want) {
 			t.Errorf("Integrations page missing %q; texts=%q", want, tt.Texts())
 		}
 	}
+	if tt.HasText("Not installed") {
+		t.Errorf("missing agents should show Not found, not Not installed; texts=%q", tt.Texts())
+	}
 
-	// Install the first agent hook (Claude Code) via the first Install button.
+	installs := hookInstallButtons(tt)
+	if len(installs) != len(integrations.SupportedAgents) {
+		t.Fatalf(
+			"Install buttons = %d, want %d; access=%v",
+			len(installs),
+			len(integrations.SupportedAgents),
+			tt.AccessAll(),
+		)
+	}
+	for _, btn := range installs {
+		if !btn.Disabled {
+			t.Fatalf("Install should be disabled while the agent is missing: %+v", btn)
+		}
+		if btn.Description == "" {
+			t.Fatalf("disabled Install missing tooltip: %+v", btn)
+		}
+	}
+	_ = tt.Click("Install")
+	tt.Frame()
+	if mgr.Status(integrations.AgentClaude).Installed {
+		t.Fatal("hook installed while Claude Code was not found")
+	}
+
+	if err := os.MkdirAll(filepath.Join(mgr.HomeDir, ".claude"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	a.refreshHookStatuses()
+	tt.Frame()
+	if !tt.HasText("Not installed") {
+		t.Errorf("detected Claude Code should show Not installed; texts=%q", tt.Texts())
+	}
+
 	if err := tt.Click("Install"); err != nil {
 		t.Fatalf("click Install: %v", err)
 	}
@@ -136,7 +173,6 @@ func TestIntegrationsSettingsPageUI(t *testing.T) {
 		t.Errorf("expected Installed badge and Uninstall button; texts=%q", tt.Texts())
 	}
 
-	// Toggle auto-rename switch off.
 	if err := tt.Click("Allow agents to name sessions"); err != nil {
 		t.Fatalf("toggle auto-rename: %v", err)
 	}
@@ -144,4 +180,14 @@ func TestIntegrationsSettingsPageUI(t *testing.T) {
 	if config.Prefs.AgentAutoRename {
 		t.Fatal("expected AgentAutoRename toggled off")
 	}
+}
+
+func hookInstallButtons(tt *ui.Tester) []ui.AccessInfo {
+	var out []ui.AccessInfo
+	for _, acc := range tt.AccessAll() {
+		if acc.Role == ui.RoleButton && acc.Name == "Install" {
+			out = append(out, acc)
+		}
+	}
+	return out
 }

@@ -362,6 +362,7 @@ func (a *App) openSettings() {
 		a.win.Invalidate()
 	}
 	if a.settingsWin != nil {
+		a.refreshHookStatuses()
 		a.settingsWin.Show()
 		a.settingsWin.Focus()
 		return
@@ -555,6 +556,9 @@ func (a *App) selectSettingsPage(page int) {
 	a.cancelShortcutRecording()
 	a.settingsPage = page
 	a.settingsQuery = ""
+	if page == settingsIntegrationsPage {
+		a.refreshHookStatuses()
+	}
 }
 
 func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics) {

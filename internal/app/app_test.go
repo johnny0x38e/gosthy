@@ -273,6 +273,35 @@ func TestLabels(t *testing.T) {
 	}
 }
 
+func TestCtrlTabCyclesTabs(t *testing.T) {
+	a, tt := newTestApp(t)
+	first := a.tabs[0]
+	waitFor(t, tt, "the shell", func() bool {
+		return first.Focus != nil && first.Focus.term != nil &&
+			strings.Contains(first.Focus.term.Text(), testShell.prompt)
+	})
+	a.newTab(os.TempDir())
+	tt.Frame()
+	if a.active != 1 || len(a.tabs) != 2 {
+		t.Fatalf("tabs = %d active = %d", len(a.tabs), a.active)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleMain, "Terminal"); !ok {
+		t.Fatal("terminal not focused")
+	}
+	next := cmdNextTab.tabCycleShortcut()
+	prev := cmdPrevTab.tabCycleShortcut()
+	tt.Key(next.Mods, next.Key)
+	tt.Frame()
+	if a.active != 0 {
+		t.Fatalf("next tab extra: active = %d, want 0", a.active)
+	}
+	tt.Key(prev.Mods, prev.Key)
+	tt.Frame()
+	if a.active != 1 {
+		t.Fatalf("previous tab extra: active = %d, want 1", a.active)
+	}
+}
+
 // TestCloseButtons presses and releases the close buttons that show while
 // the pointer is over a tab or a pane, with a frame between: pressing one
 // must not hide it.

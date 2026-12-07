@@ -10,6 +10,16 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+### English
+
+- Disable Install for an agent session hook until Gosthy finds that agent on this computer, and show Not found instead of Not installed.
+- Bind Next Tab and Previous Tab to Ctrl+Tab and Ctrl+Shift+Tab in the macOS menu so they work while a terminal is focused; Shift+Cmd+] and Shift+Cmd+[ remain extra shortcuts.
+
+### 简体中文
+
+- 本机未找到对应助手时，助手会话钩子的「安装」按钮不可用，徽章显示「未找到」而不是「未安装」。
+- 在 macOS 上将「下一个 / 上一个标签页」的菜单快捷键改为 Ctrl+Tab / Ctrl+Shift+Tab，使终端聚焦时也能切换标签；Shift+Cmd+] / [ 仍作为额外快捷键。
+
 ## [v0.1.17] - 2026-12-05
 
 ### English

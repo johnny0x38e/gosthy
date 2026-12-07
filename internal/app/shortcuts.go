@@ -165,8 +165,17 @@ func (cmd *command) tabCycleShortcut() shortcut {
 func (cmd *command) defaultTabCycleShortcut() shortcut {
 	switch cmd {
 	case &cmdNextTab:
+		if runtime.GOOS == "darwin" {
+			// Ctrl+Tab is the native menu accelerator: the focused terminal
+			// consumes Control keys, so c.Shortcut never sees them. Super is
+			// yielded, so Shift+Cmd+] stays as the extra binding.
+			return shortcut{ui.Cmd | ui.Shift, ui.KeyBracketRight}
+		}
 		return shortcut{ui.Ctrl, ui.KeyTab}
 	case &cmdPrevTab:
+		if runtime.GOOS == "darwin" {
+			return shortcut{ui.Cmd | ui.Shift, ui.KeyBracketLeft}
+		}
 		return shortcut{ui.Ctrl | ui.Shift, ui.KeyTab}
 	}
 	return shortcut{}
