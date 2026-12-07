@@ -4,9 +4,10 @@ package app
 
 import "github.com/ebitengine/purego/objc"
 
-// applyFontSmoothing sets macOS font smoothing for this process before MyGo
-// starts its text engine. MyGo reads AppleFontSmoothing from the app's
-// NSUserDefaults; without that key, AppKit's default is on.
+// applyFontSmoothing sets this process's AppleFontSmoothing before MyGo
+// starts its text engine. On removes the key so chrome follows the system
+// (AppKit's default is on). Off writes 0. Terminal thickening is
+// TermFont.Thicken, not this key.
 func applyFontSmoothing(on bool) {
 	defaults := objc.ID(objc.GetClass("NSUserDefaults")).Send(objc.RegisterName("standardUserDefaults"))
 	if defaults == 0 {
@@ -16,9 +17,9 @@ func applyFontSmoothing(on bool) {
 	if key == 0 {
 		return
 	}
-	value := 0
 	if on {
-		value = 1
+		defaults.Send(objc.RegisterName("removeObjectForKey:"), key)
+		return
 	}
-	defaults.Send(objc.RegisterName("setInteger:forKey:"), value, key)
+	defaults.Send(objc.RegisterName("setInteger:forKey:"), 0, key)
 }

@@ -115,7 +115,7 @@ func (a *App) updateSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 		}
 	})
 	if !updatable {
-		ui.Text(c, messages.UpdateUnavailableDescription()).FontSize(m.noteFont).TextColor(k.TextFaint)
+		settingsNote(c, k, m, messages.UpdateUnavailableDescription())
 		return
 	}
 	settingsSection(c, k, m, messages.AutomaticUpdates(), "automatic-updates", func() {

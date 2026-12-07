@@ -343,6 +343,25 @@ func (a *App) setFontFeature(tag string, on bool) {
 	a.setFontFeatures(theme.SetFontFeature(config.Prefs.TermFontFeatures, tag, on))
 }
 
+func (a *App) setFontSmoothing(on bool) {
+	if config.Prefs.FontSmoothing == on {
+		return
+	}
+	config.Prefs.FontSmoothing = on
+	a.savePreferences()
+}
+
+// setTermFontThicken thickens terminal glyphs with Core Text's strongest
+// font smoothing. Chrome keeps FontSmoothing / AppleFontSmoothing.
+func (a *App) setTermFontThicken(on bool) {
+	if config.Prefs.TermFontThicken == on && theme.TermFont.Thicken == on {
+		return
+	}
+	config.Prefs.TermFontThicken = on
+	theme.TermFont.Thicken = on
+	a.applyTerminalFont()
+}
+
 func (a *App) applyTerminalFont() {
 	for _, t := range a.tabs {
 		for _, p := range t.panes() {
@@ -864,13 +883,10 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 					Tooltip(messages.FontSmoothingDetail()).
 					OnChange(a.savePreferences)
 			}, func() {
-				config.Prefs.FontSmoothing = !config.Prefs.FontSmoothing
-				a.savePreferences()
+				a.setFontSmoothing(!config.Prefs.FontSmoothing)
 			})
 		})
-		ui.Text(c, messages.FontSmoothingDetail()).
-			FontSize(m.noteFont).
-			TextColor(k.TextFaint)
+		settingsNote(c, k, m, messages.FontSmoothingDetail())
 	}
 }
 
@@ -907,7 +923,7 @@ func (a *App) backgroundImageSettings(c *ui.Context, k *theme.Colors, m settings
 			)
 		})
 	})
-	ui.Text(c, messages.BackgroundImageDetail()).FontSize(m.noteFont).TextColor(k.TextFaint)
+	settingsNote(c, k, m, messages.BackgroundImageDetail())
 }
 
 // backgroundImageControl chooses or removes the picture and names it.
@@ -1015,6 +1031,16 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 					a.setLineHeight(next)
 				})
 		})
+		if runtime.GOOS == "darwin" {
+			settingsRow(c, k, m, "term-font-thicken", messages.TermFontThicken(), false, func() {
+				ui.Switch(c.Key("term-font-thicken"), &config.Prefs.TermFontThicken).
+					Label(messages.TermFontThicken()).
+					Tooltip(messages.TermFontThickenDetail()).
+					OnChange(func() { a.setTermFontThicken(config.Prefs.TermFontThicken) })
+			}, func() {
+				a.setTermFontThicken(!config.Prefs.TermFontThicken)
+			})
+		}
 		settingsRow(c, k, m, "cursor", messages.Cursor(), false, func() {
 			settingsChoice(
 				c,
@@ -1083,9 +1109,7 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 			a.setFontFeature("dlig", !a.settingsDlig)
 		})
 	})
-	ui.Text(c, messages.FontFeaturesDescription()).
-		FontSize(m.noteFont).
-		TextColor(k.TextFaint)
+	settingsNote(c, k, m, messages.FontFeaturesDescription())
 	a.terminalPreview(c, k, m)
 	settingsSection(c, k, m, messages.Session(), "session", func() {
 		settingsRow(c, k, m, "shell", messages.Shell(), false, func() {
@@ -1103,9 +1127,7 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 			}
 		})
 	})
-	ui.Text(c, messages.TerminalSessionDescription()).
-		FontSize(m.noteFont).
-		TextColor(k.TextFaint)
+	settingsNote(c, k, m, messages.TerminalSessionDescription())
 	settingsSection(c, k, m, messages.Clipboard(), "clipboard", func() {
 		settingsRow(c, k, m, "copy-on-select", messages.CopyOnSelect(), false, func() {
 			ui.Switch(c.Key("copy-on-select"), &config.Prefs.CopyOnSelect).
@@ -1127,9 +1149,7 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 				settingOption{messages.ClipboardReadDeny(), config.ClipboardReadDeny})
 		})
 	})
-	ui.Text(c, messages.CopyOnSelectDescription()).
-		FontSize(m.noteFont).
-		TextColor(k.TextFaint)
+	settingsNote(c, k, m, messages.CopyOnSelectDescription())
 }
 
 func (a *App) terminalPreview(c *ui.Context, k *theme.Colors, m settingsMetrics) {
@@ -1167,6 +1187,17 @@ func settingsSection(c *ui.Context, k *theme.Colors, m settingsMetrics, title, k
 		}
 		ui.Column(c).FillWidth().Clip().Radius(m.groupRadius).Background(k.Hover.Alpha(0.72)).Children(rows)
 	})
+}
+
+// settingsNote sits under a settings group. The parent column uses
+// contentGap between children, which leaves the same space above and
+// below; the negative top margin pulls the caption toward the group it
+// describes and leaves contentGap before the next group.
+func settingsNote(c *ui.Context, k *theme.Colors, m settingsMetrics, text string) ui.Element {
+	return ui.Text(c, text).
+		FontSize(m.noteFont).
+		TextColor(k.TextFaint).
+		Margin(-m.contentGap+m.sectionGap, 0, 0, 0)
 }
 
 // settingsRow draws a setting's label and control. A clickLabel turns the

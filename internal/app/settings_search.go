@@ -75,6 +75,7 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsTerminalPage, locales.Messages.DiscretionaryLigatures, false, false},
 	{settingsTerminalPage, locales.Messages.FontSize, false, false},
 	{settingsTerminalPage, locales.Messages.LineHeight, false, false},
+	{settingsTerminalPage, locales.Messages.TermFontThicken, false, true},
 	{settingsTerminalPage, locales.Messages.Cursor, false, false},
 	{settingsTerminalPage, locales.Messages.CursorBlinking, false, false},
 	{settingsTerminalPage, locales.Messages.ScrollbarVisibility, false, false},

@@ -152,9 +152,9 @@ func RegisterFonts() {
 	})
 }
 
-// TermFont is the terminals' typeface. Load applies the user's size and
-// line height to it. Size 13 and LineHeight 1 match mygo's terminal.Font
-// defaults (those fields are 13 and 1 when zero).
+// TermFont is the terminals' typeface. Run applies the user's size, line
+// height, and TermFontThicken to it. Size 13 and LineHeight 1 match
+// mygo's terminal.Font defaults (those fields are 13 and 1 when zero).
 var TermFont = terminal.Font{
 	Family:     "LythMonoTerm Nerd Font, SF Mono, Menlo, monospace",
 	Size:       13,

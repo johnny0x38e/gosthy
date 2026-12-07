@@ -19,9 +19,13 @@ type Settings struct {
 	// Appearance is "light", "dark", or "" to follow the system.
 	Appearance string  `json:"appearance,omitempty"`
 	FontSize   float32 `json:"fontSize,omitempty"`
-	// FontSmoothing draws text with macOS font smoothing. New settings
-	// smooth; the change applies after a restart.
+	// FontSmoothing draws chrome with macOS font smoothing. On follows the
+	// system (AppKit's default is on); off writes AppleFontSmoothing 0.
+	// New settings smooth. The change applies after a restart.
 	FontSmoothing bool `json:"fontSmoothing"`
+	// TermFontThicken thickens terminal text (MyGo's terminal.Font.Thicken).
+	// New settings leave it off. It does not change AppleFontSmoothing.
+	TermFontThicken bool `json:"termFontThicken"`
 	// LineHeight is the terminal row height as a multiple of the font's
 	// own line height, as mygo/plugins/terminal.Font.LineHeight: 1 is
 	// flush, matching Size when both are left at their defaults.
