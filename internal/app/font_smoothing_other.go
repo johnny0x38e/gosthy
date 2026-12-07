@@ -2,6 +2,6 @@
 
 package app
 
-// applyFontSmoothing does nothing where MyGo does not use macOS font
-// smoothing.
+// applyFontSmoothing does nothing where MyGo does not read
+// AppleFontSmoothing.
 func applyFontSmoothing(bool) {}

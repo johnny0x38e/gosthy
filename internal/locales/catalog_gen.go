@@ -574,14 +574,34 @@ func (msgs Messages) FontSmoothing() string {
 	return Catalog.Format(msgs.locale, "fontSmoothing", nil)
 }
 
-// FontSmoothingDetail says "Draw all text with macOS font smoothing. Takes effect after Gosthy restarts."
+// FontSmoothingDetail says "Draw text with macOS font smoothing. Takes effect after Gosthy restarts."
 // in the language the app shows.
 func FontSmoothingDetail() string { return In(i18n.Locale()).FontSmoothingDetail() }
 
-// FontSmoothingDetail says "Draw all text with macOS font smoothing. Takes effect after Gosthy restarts."
+// FontSmoothingDetail says "Draw text with macOS font smoothing. Takes effect after Gosthy restarts."
 // in the language of msgs.
 func (msgs Messages) FontSmoothingDetail() string {
 	return Catalog.Format(msgs.locale, "fontSmoothingDetail", nil)
+}
+
+// TermFontThicken says "Thicken text"
+// in the language the app shows.
+func TermFontThicken() string { return In(i18n.Locale()).TermFontThicken() }
+
+// TermFontThicken says "Thicken text"
+// in the language of msgs.
+func (msgs Messages) TermFontThicken() string {
+	return Catalog.Format(msgs.locale, "termFontThicken", nil)
+}
+
+// TermFontThickenDetail says "Draw terminal text with Core Text's strongest font smoothing. Applies immediately."
+// in the language the app shows.
+func TermFontThickenDetail() string { return In(i18n.Locale()).TermFontThickenDetail() }
+
+// TermFontThickenDetail says "Draw terminal text with Core Text's strongest font smoothing. Applies immediately."
+// in the language of msgs.
+func (msgs Messages) TermFontThickenDetail() string {
+	return Catalog.Format(msgs.locale, "termFontThickenDetail", nil)
 }
 
 // Light says "Light"
@@ -1314,11 +1334,11 @@ func (msgs Messages) Scrollback() string {
 	return Catalog.Format(msgs.locale, "scrollback", nil)
 }
 
-// ScrollbarVisibility says "Terminal scrollbars"
+// ScrollbarVisibility says "Scrollbars"
 // in the language the app shows.
 func ScrollbarVisibility() string { return In(i18n.Locale()).ScrollbarVisibility() }
 
-// ScrollbarVisibility says "Terminal scrollbars"
+// ScrollbarVisibility says "Scrollbars"
 // in the language of msgs.
 func (msgs Messages) ScrollbarVisibility() string {
 	return Catalog.Format(msgs.locale, "scrollbarVisibility", nil)

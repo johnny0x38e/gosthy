@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/session"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
@@ -382,6 +383,22 @@ func TestTerminalSetters(t *testing.T) {
 	if config.Prefs.TermScrollbackMB != config.MaxTermScrollback {
 		t.Fatalf("scrollback %d MB, want %d", config.Prefs.TermScrollbackMB, config.MaxTermScrollback)
 	}
+	a.setTermFontThicken(true)
+	if !config.Prefs.TermFontThicken || !theme.TermFont.Thicken {
+		t.Fatal("terminal thicken did not turn on")
+	}
+	a.setTermFontThicken(false)
+	if config.Prefs.TermFontThicken || theme.TermFont.Thicken {
+		t.Fatalf("terminal thicken on: prefs=%v thicken=%v", config.Prefs.TermFontThicken, theme.TermFont.Thicken)
+	}
+	a.setFontSmoothing(false)
+	if config.Prefs.FontSmoothing {
+		t.Fatal("font smoothing did not turn off")
+	}
+	a.setFontSmoothing(true)
+	if !config.Prefs.FontSmoothing {
+		t.Fatal("font smoothing did not turn on")
+	}
 }
 
 func TestCursorChangesOpenTerminal(t *testing.T) {
@@ -572,10 +589,12 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	config.Prefs = config.Settings{
 		FontSize: 13, LineHeight: 1, GlassIntensity: config.DefaultGlassIntensity,
 		UnfocusedPaneOpacity: config.DefaultUnfocusedPaneOpacity,
-		TermCursorBlink:      true, TermFontWeight: config.DefaultTermFontWeight, FontSmoothing: true,
+		TermCursorBlink:      true, TermFontWeight: config.DefaultTermFontWeight,
+		FontSmoothing: true, TermFontThicken: false,
 	}
 	theme.TermFont.Size, theme.TermFont.LineHeight = 13, 1
 	theme.TermFont.Weight = config.DefaultTermFontWeight
+	theme.TermFont.Thicken = false
 	a := &App{}
 	a.menuBar = a.menu()
 	settings := ui.NewTester(a.settingsView, 720, 1200)
@@ -598,6 +617,9 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 		click("Font smoothing")
 		if config.Prefs.FontSmoothing {
 			t.Fatal("font smoothing did not turn off")
+		}
+		if config.Prefs.TermFontThicken || theme.TermFont.Thicken {
+			t.Fatal("font smoothing must not change terminal thicken")
 		}
 		click("Font smoothing")
 		if !config.Prefs.FontSmoothing {
@@ -653,8 +675,21 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	settings.Frame()
 	click("Increase sidebar width")
 	click("Terminal")
-	if !settings.HasText("Terminal scrollbars") || !settings.HasText("While scrolling") {
+	if !settings.HasText("Scrollbars") || !settings.HasText("While scrolling") {
 		t.Fatalf("terminal scrollbar setting is missing: %v", settings.Texts())
+	}
+	if runtime.GOOS == "darwin" {
+		click("Thicken text")
+		if !config.Prefs.TermFontThicken || !theme.TermFont.Thicken {
+			t.Fatal("terminal thicken did not turn on")
+		}
+		if !config.Prefs.FontSmoothing {
+			t.Fatal("terminal thicken must not change font smoothing")
+		}
+		click("Thicken text")
+		if config.Prefs.TermFontThicken || theme.TermFont.Thicken {
+			t.Fatal("terminal thicken did not turn off")
+		}
 	}
 	click("Light")
 	if config.Prefs.TermFontWeight != theme.TermWeightLight || theme.TermFont.Weight != theme.TermWeightLight {
@@ -1095,5 +1130,42 @@ func TestClipboardReadSetting(t *testing.T) {
 		if got := clipboardReadAccess(); got != tc.access {
 			t.Errorf("after %q: clipboardReadAccess = %v, want %v", tc.button, got, tc.access)
 		}
+	}
+}
+
+func TestSettingsNotesSitWithTheirGroup(t *testing.T) {
+	a := &App{settingsPage: settingsInterfacePage}
+	tt := ui.NewTester(a.settingsView, 720, 1200)
+	tt.Frame()
+	find := func(name string) ui.Rect {
+		t.Helper()
+		for _, access := range tt.AccessAll() {
+			if access.Name == name && access.Bounds.H > 0 {
+				return access.Bounds
+			}
+		}
+		t.Fatalf("missing %q: %v", name, tt.Texts())
+		return ui.Rect{}
+	}
+	m := settingsStyle()
+	scope := find("Applies to")
+	panes := find("Terminal panes")
+	note := find(locales.In("en").BackgroundImageDetail())
+	groupBottom := max(scope.Y+scope.H, panes.Y+panes.H)
+	gapAbove := note.Y - groupBottom
+	if gapAbove >= m.contentGap {
+		t.Fatalf("background note sits %.1f below its group, want less than content gap %.0f", gapAbove, m.contentGap)
+	}
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	rendering := find("Rendering")
+	gapBelow := rendering.Y - (note.Y + note.H)
+	if gapAbove >= gapBelow {
+		t.Fatalf(
+			"background note is not closer to its group than to Rendering: above=%.1f below=%.1f",
+			gapAbove,
+			gapBelow,
+		)
 	}
 }

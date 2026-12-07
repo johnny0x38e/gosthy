@@ -127,6 +127,9 @@ func TestSettingsDefaults(t *testing.T) {
 	if !settings.FontSmoothing {
 		t.Error("new settings should smooth text")
 	}
+	if settings.TermFontThicken {
+		t.Error("new settings should not thicken terminal text")
+	}
 }
 
 func TestFontSmoothingPersists(t *testing.T) {
@@ -145,6 +148,22 @@ func TestFontSmoothingPersists(t *testing.T) {
 	}
 }
 
+func TestTermFontThickenPersists(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+	Prefs = Settings{TermFontThicken: false}
+	Save()
+	if loaded := loadSettings(); loaded.TermFontThicken {
+		t.Fatal("terminal thicken off was not saved")
+	}
+	Prefs = Settings{TermFontThicken: true}
+	Save()
+	if loaded := loadSettings(); !loaded.TermFontThicken {
+		t.Fatal("terminal thicken on was not saved")
+	}
+}
+
 func TestCursorBlinkPersists(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	old := Prefs
@@ -152,17 +171,25 @@ func TestCursorBlinkPersists(t *testing.T) {
 	if err := os.WriteFile(Path(), []byte(`{"fontSize":14}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if loaded := loadSettings(); !loaded.TermCursorBlink {
+	loaded := loadSettings()
+	if !loaded.TermCursorBlink {
 		t.Fatal("settings written before the preference existed should blink")
+	}
+	if loaded.TermFontThicken {
+		t.Fatal("settings written before terminal thicken existed should leave it off")
+	}
+	if !loaded.FontSmoothing {
+		t.Fatal("settings written without fontSmoothing should smooth text")
 	}
 	Prefs = Settings{TermCursorBlink: false}
 	Save()
-	if loaded := loadSettings(); loaded.TermCursorBlink {
+	loaded = loadSettings()
+	if loaded.TermCursorBlink {
 		t.Fatal("blinking off was not saved")
 	}
 	Prefs = Settings{TermCursorBlink: true, TermGhosttyLight: "Nord", TermGhosttyDark: "Dracula"}
 	Save()
-	loaded := loadSettings()
+	loaded = loadSettings()
 	if !loaded.TermCursorBlink {
 		t.Fatal("blinking on was not saved")
 	}

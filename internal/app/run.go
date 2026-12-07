@@ -45,6 +45,7 @@ func Run() error {
 	theme.TermFont.Weight = config.Prefs.TermFontWeight
 	theme.TermFont.Features = theme.ParseFontFeatures(config.Prefs.TermFontFeatures)
 	theme.TermFont.LineHeight = config.Prefs.LineHeight
+	theme.TermFont.Thicken = config.Prefs.TermFontThicken
 	a := &App{}
 	a.initUpdater()
 	a.rebuildMenu()
