@@ -1,8 +1,8 @@
 name: CI
 
+# Branch protection requires these checks on the pull request. A push to
+# main after merge would run the same jobs again on a new commit SHA.
 on:
-    push:
-        branches: [main]
     pull_request:
 
 concurrency:
