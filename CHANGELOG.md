@@ -12,6 +12,12 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### English
 
+### 简体中文
+
+## [v0.2.0] - 2026-12-07
+
+### English
+
 - Add a Notifications settings page: system notifications, an app-icon badge of sessions that need attention, Needs attention and Done events, and OSC 9 / OSC 777 terminal notifications. Clicking a notification focuses that pane.
 - Flatten comfortable pane cards when the window is inactive: drop their shadows so they sit flush, as compact panes already do. The last focused split also takes the unfocused veil, so every pane looks the same.
 - Merge General into Interface (Appearance, Layout, Background Image, Language, Rendering). Group Terminal with Integrations, and Shortcuts with Notifications.
