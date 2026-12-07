@@ -412,11 +412,11 @@ func (msgs Messages) Terminal() string {
 	return Catalog.Format(msgs.locale, "terminal", nil)
 }
 
-// KeyboardShortcuts says "Keyboard Shortcuts"
+// KeyboardShortcuts says "Shortcuts"
 // in the language the app shows.
 func KeyboardShortcuts() string { return In(i18n.Locale()).KeyboardShortcuts() }
 
-// KeyboardShortcuts says "Keyboard Shortcuts"
+// KeyboardShortcuts says "Shortcuts"
 // in the language of msgs.
 func (msgs Messages) KeyboardShortcuts() string {
 	return Catalog.Format(msgs.locale, "keyboardShortcuts", nil)
@@ -2886,6 +2886,138 @@ func ActivityFinishedProgram(program string) string {
 // in the language of msgs.
 func (msgs Messages) ActivityFinishedProgram(program string) string {
 	return Catalog.Format(msgs.locale, "activityFinishedProgram", map[string]any{"program": program})
+}
+
+// Notifications says "Notifications"
+// in the language the app shows.
+func Notifications() string { return In(i18n.Locale()).Notifications() }
+
+// Notifications says "Notifications"
+// in the language of msgs.
+func (msgs Messages) Notifications() string {
+	return Catalog.Format(msgs.locale, "notifications", nil)
+}
+
+// SystemNotifications says "Show system notifications"
+// in the language the app shows.
+func SystemNotifications() string { return In(i18n.Locale()).SystemNotifications() }
+
+// SystemNotifications says "Show system notifications"
+// in the language of msgs.
+func (msgs Messages) SystemNotifications() string {
+	return Catalog.Format(msgs.locale, "systemNotifications", nil)
+}
+
+// SystemNotificationsDetail says "Post desktop notifications when a session needs attention or finishes out of sight."
+// in the language the app shows.
+func SystemNotificationsDetail() string { return In(i18n.Locale()).SystemNotificationsDetail() }
+
+// SystemNotificationsDetail says "Post desktop notifications when a session needs attention or finishes out of sight."
+// in the language of msgs.
+func (msgs Messages) SystemNotificationsDetail() string {
+	return Catalog.Format(msgs.locale, "systemNotificationsDetail", nil)
+}
+
+// BadgeAppIcon says "Badge app icon"
+// in the language the app shows.
+func BadgeAppIcon() string { return In(i18n.Locale()).BadgeAppIcon() }
+
+// BadgeAppIcon says "Badge app icon"
+// in the language of msgs.
+func (msgs Messages) BadgeAppIcon() string {
+	return Catalog.Format(msgs.locale, "badgeAppIcon", nil)
+}
+
+// BadgeAppIconDetail says "Show how many sessions need attention on the Dock or taskbar."
+// in the language the app shows.
+func BadgeAppIconDetail() string { return In(i18n.Locale()).BadgeAppIconDetail() }
+
+// BadgeAppIconDetail says "Show how many sessions need attention on the Dock or taskbar."
+// in the language of msgs.
+func (msgs Messages) BadgeAppIconDetail() string {
+	return Catalog.Format(msgs.locale, "badgeAppIconDetail", nil)
+}
+
+// NotifyEvents says "Events"
+// in the language the app shows.
+func NotifyEvents() string { return In(i18n.Locale()).NotifyEvents() }
+
+// NotifyEvents says "Events"
+// in the language of msgs.
+func (msgs Messages) NotifyEvents() string {
+	return Catalog.Format(msgs.locale, "notifyEvents", nil)
+}
+
+// NotifyAttention says "Needs attention"
+// in the language the app shows.
+func NotifyAttention() string { return In(i18n.Locale()).NotifyAttention() }
+
+// NotifyAttention says "Needs attention"
+// in the language of msgs.
+func (msgs Messages) NotifyAttention() string {
+	return Catalog.Format(msgs.locale, "notifyAttention", nil)
+}
+
+// NotifyAttentionDetail says "Permission prompts, bells, and other waits for input."
+// in the language the app shows.
+func NotifyAttentionDetail() string { return In(i18n.Locale()).NotifyAttentionDetail() }
+
+// NotifyAttentionDetail says "Permission prompts, bells, and other waits for input."
+// in the language of msgs.
+func (msgs Messages) NotifyAttentionDetail() string {
+	return Catalog.Format(msgs.locale, "notifyAttentionDetail", nil)
+}
+
+// NotifyDone says "Done"
+// in the language the app shows.
+func NotifyDone() string { return In(i18n.Locale()).NotifyDone() }
+
+// NotifyDone says "Done"
+// in the language of msgs.
+func (msgs Messages) NotifyDone() string {
+	return Catalog.Format(msgs.locale, "notifyDone", nil)
+}
+
+// NotifyDoneDetail says "An agent turn or a program that ran in the background has finished."
+// in the language the app shows.
+func NotifyDoneDetail() string { return In(i18n.Locale()).NotifyDoneDetail() }
+
+// NotifyDoneDetail says "An agent turn or a program that ran in the background has finished."
+// in the language of msgs.
+func (msgs Messages) NotifyDoneDetail() string {
+	return Catalog.Format(msgs.locale, "notifyDoneDetail", nil)
+}
+
+// TerminalNotifications says "Terminal notifications"
+// in the language the app shows.
+func TerminalNotifications() string { return In(i18n.Locale()).TerminalNotifications() }
+
+// TerminalNotifications says "Terminal notifications"
+// in the language of msgs.
+func (msgs Messages) TerminalNotifications() string {
+	return Catalog.Format(msgs.locale, "terminalNotifications", nil)
+}
+
+// TerminalNotificationsDetail says "Programs can send notifications with OSC 9 or OSC 777."
+// in the language the app shows.
+func TerminalNotificationsDetail() string { return In(i18n.Locale()).TerminalNotificationsDetail() }
+
+// TerminalNotificationsDetail says "Programs can send notifications with OSC 9 or OSC 777."
+// in the language of msgs.
+func (msgs Messages) TerminalNotificationsDetail() string {
+	return Catalog.Format(msgs.locale, "terminalNotificationsDetail", nil)
+}
+
+// NotificationInDirectory says "in {dir}"
+// in the language the app shows.
+func NotificationInDirectory(dir string) string {
+	return In(i18n.Locale()).NotificationInDirectory(dir)
+}
+
+// NotificationInDirectory says "in {dir}"
+// in the language of msgs.
+func (msgs Messages) NotificationInDirectory(dir string) string {
+	return Catalog.Format(msgs.locale, "notificationInDirectory", map[string]any{"dir": dir})
 }
 
 // Integrations says "Integrations"

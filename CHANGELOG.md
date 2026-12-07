@@ -12,6 +12,9 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### English
 
+- Add a Notifications settings page: system notifications, an app-icon badge of sessions that need attention, Needs attention and Done events, and OSC 9 / OSC 777 terminal notifications. Clicking a notification focuses that pane.
+- Flatten comfortable pane cards when the window is inactive: drop their shadows so they sit flush, as compact panes already do. The last focused split also takes the unfocused veil, so every pane looks the same.
+- Merge General into Interface (Appearance, Layout, Background Image, Language, Rendering). Group Terminal with Integrations, and Shortcuts with Notifications.
 - Disable Install for an agent session hook until Gosthy finds that agent on this computer, and show Not found instead of Not installed.
 - Bind Next Tab and Previous Tab to Ctrl+Tab and Ctrl+Shift+Tab in the macOS menu so they work while a terminal is focused; Shift+Cmd+] and Shift+Cmd+[ remain extra shortcuts.
 - Font smoothing again follows the system when on, and applies after a restart. Thicken text is a separate setting, off by default, applied immediately.
@@ -19,6 +22,9 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### 简体中文
 
+- 新增「通知」设置页：系统通知、需要关注的会话在应用图标上的角标、「需要关注」和「已完成」事件，以及 OSC 9 / OSC 777 终端通知。点击通知会跳到对应窗格。
+- 舒适模式在窗口失焦时去掉窗格卡片阴影，卡片贴平，和紧凑模式一样。原先聚焦的分屏也盖上失焦遮罩，各窗格观感一致。
+- 将「通用」并入「界面」（外观、布局、背景图片、语言、渲染）。「终端」与「集成」一组，「快捷键」与「通知」一组。
 - 本机未找到对应助手时，助手会话钩子的「安装」按钮不可用，徽章显示「未找到」而不是「未安装」。
 - 在 macOS 上将「下一个 / 上一个标签页」的菜单快捷键改为 Ctrl+Tab / Ctrl+Shift+Tab，使终端聚焦时也能切换标签；Shift+Cmd+] / [ 仍作为额外快捷键。
 - 「字体平滑」开启时跟随系统，重启后生效；「加粗文字」为单独设置，默认关闭，立即生效。

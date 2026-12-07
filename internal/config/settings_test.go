@@ -479,6 +479,30 @@ func TestAgentAutoRenameDefaultAndPersist(t *testing.T) {
 	}
 }
 
+func TestNotificationPreferencesDefaultAndPersist(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+
+	loaded := loadSettings()
+	if !loaded.SystemNotifications || !loaded.DockBadge || !loaded.NotifyAttention ||
+		!loaded.NotifyDone || !loaded.TerminalNotifications {
+		t.Fatalf("notification prefs should default on: %+v", loaded)
+	}
+	Prefs = loaded
+	Prefs.SystemNotifications = false
+	Prefs.DockBadge = false
+	Prefs.NotifyAttention = false
+	Prefs.NotifyDone = false
+	Prefs.TerminalNotifications = false
+	Save()
+	saved := loadSettings()
+	if saved.SystemNotifications || saved.DockBadge || saved.NotifyAttention ||
+		saved.NotifyDone || saved.TerminalNotifications {
+		t.Fatalf("false notification prefs were not persisted: %+v", saved)
+	}
+}
+
 func TestGroupTabsByFolderPersists(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	old := Prefs

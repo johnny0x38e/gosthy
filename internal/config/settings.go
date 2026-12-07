@@ -129,6 +129,21 @@ type Settings struct {
 	// AgentAutoRename lets installed AI agent hooks name sessions that the
 	// user has not manually renamed.
 	AgentAutoRename bool `json:"agentAutoRename"`
+	// SystemNotifications shows desktop notifications for session events
+	// the user opted into. Terminal OSC notifications have their own switch.
+	SystemNotifications bool `json:"systemNotifications"`
+	// DockBadge shows how many sessions need attention on the application
+	// icon (Dock or taskbar).
+	DockBadge bool `json:"dockBadge"`
+	// NotifyAttention posts a notification when a session needs attention
+	// and is not in view.
+	NotifyAttention bool `json:"notifyAttention"`
+	// NotifyDone posts a notification when a program or agent finishes
+	// out of sight.
+	NotifyDone bool `json:"notifyDone"`
+	// TerminalNotifications lets programs post desktop notifications with
+	// OSC 9 or OSC 777.
+	TerminalNotifications bool `json:"terminalNotifications"`
 	// Shortcuts stores overrides by command ID. An absent ID uses the platform default.
 	Shortcuts map[string]string `json:"shortcuts,omitempty"`
 	// WindowStates are MyGo's saved window bounds, by StateKey.
@@ -201,7 +216,9 @@ func Load() {
 func loadSettings() Settings {
 	defaults := Settings{
 		GlassIntensity: DefaultGlassIntensity, UnfocusedPaneOpacity: DefaultUnfocusedPaneOpacity,
-		ActivityIndicators: true, AgentAutoRename: true, TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
+		ActivityIndicators: true, AgentAutoRename: true, SystemNotifications: true, DockBadge: true,
+		NotifyAttention: true, NotifyDone: true, TerminalNotifications: true,
+		TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
 		FontSmoothing: true, BackgroundImageOpacity: DefaultBackgroundImageOpacity,
 	}
 	settings := defaults

@@ -24,15 +24,15 @@ import (
 func TestSettingsLanguageRendering(t *testing.T) {
 	a := &App{}
 	view := ui.NewTester(a.settingsView, 720, 900)
-	if !view.HasText("General") || !view.HasText("Layout") || !view.HasText("Language") {
+	if !view.HasText("Interface") || !view.HasText("Layout") || !view.HasText("Language") {
 		t.Fatalf("English settings missing labels: %v", view.Texts())
 	}
 	view.SetLocale("zh-Hans")
-	if !view.HasText("通用") || !view.HasText("布局") || !view.HasText("语言") || !view.HasText("简体中文") {
+	if !view.HasText("界面") || !view.HasText("布局") || !view.HasText("语言") || !view.HasText("简体中文") {
 		t.Fatalf("Chinese settings missing labels: %v", view.Texts())
 	}
 	view.SetLocale("en")
-	if !view.HasText("General") || !view.HasText("Layout") || !view.HasText("Language") {
+	if !view.HasText("Interface") || !view.HasText("Layout") || !view.HasText("Language") {
 		t.Fatalf("settings did not return to English: %v", view.Texts())
 	}
 }
@@ -482,6 +482,45 @@ func TestSettingsCursorBlinkSwitchApplies(t *testing.T) {
 	}
 }
 
+func TestSettingsNotificationsPage(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Settings{
+		SystemNotifications:   true,
+		DockBadge:             true,
+		NotifyAttention:       true,
+		NotifyDone:            true,
+		TerminalNotifications: true,
+	}
+	a := &App{settingsPage: settingsNotificationsPage}
+	tt := ui.NewTester(a.settingsView, 720, 800)
+	for _, want := range []string{
+		"Notifications",
+		"Show system notifications",
+		"Badge app icon",
+		"Needs attention",
+		"Done",
+		"Terminal notifications",
+	} {
+		if !tt.HasText(want) {
+			t.Errorf("notifications page missing %q; texts=%q", want, tt.Texts())
+		}
+	}
+	sw, ok := tt.AccessByRole(ui.RoleSwitch, "Show system notifications")
+	if !ok {
+		t.Fatal("missing Show system notifications switch")
+	}
+	tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, midY(sw.Bounds))
+	if config.Prefs.SystemNotifications {
+		t.Fatal("switch did not disable system notifications")
+	}
+	tt.SetLocale("zh-Hans")
+	if !tt.HasText("通知") || !tt.HasText("显示系统通知") || !tt.HasText("应用图标角标") {
+		t.Fatalf("missing Chinese notification labels: %v", tt.Texts())
+	}
+}
+
 func TestSettingsActivityIndicatorsSwitch(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	previous := config.Prefs
@@ -667,7 +706,6 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 			t.Errorf("View menu selection %q was not updated", id)
 		}
 	}
-	click("General")
 	if settings.HasText("Sidebar width") {
 		t.Error("sidebar controls are visible for horizontal tabs")
 	}
@@ -961,8 +999,20 @@ func TestSettingsSegmentsShorterThanNavigation(t *testing.T) {
 	}
 	themes, themesOK := tt.AccessByRole(ui.RoleButton, "Themes")
 	terminal, terminalOK := tt.AccessByRole(ui.RoleButton, "Terminal")
+	integrations, integrationsOK := tt.AccessByRole(ui.RoleButton, "Integrations")
+	shortcuts, shortcutsOK := tt.AccessByRole(ui.RoleButton, "Shortcuts")
+	notifications, notificationsOK := tt.AccessByRole(ui.RoleButton, "Notifications")
 	if !themesOK || !terminalOK || nav.Bounds.Y >= themes.Bounds.Y || themes.Bounds.Y >= terminal.Bounds.Y {
 		t.Errorf("settings nav order: Interface=%v, Themes=%v, Terminal=%v", nav.Bounds, themes.Bounds, terminal.Bounds)
+	}
+	if !integrationsOK || !shortcutsOK || !notificationsOK ||
+		terminal.Bounds.Y >= integrations.Bounds.Y ||
+		integrations.Bounds.Y >= shortcuts.Bounds.Y ||
+		shortcuts.Bounds.Y >= notifications.Bounds.Y {
+		t.Errorf(
+			"settings nav groups: Terminal=%v Integrations=%v Shortcuts=%v Notifications=%v",
+			terminal.Bounds, integrations.Bounds, shortcuts.Bounds, notifications.Bounds,
+		)
 	}
 }
 
@@ -985,9 +1035,9 @@ func TestSettingsServerPageUI(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing Gosthy Server item in settings sidebar; access=%v", tt.AccessAll())
 	}
-	genNav, ok := tt.AccessByRole(ui.RoleButton, "General")
-	if !ok || srvNav.Bounds.Y >= genNav.Bounds.Y {
-		t.Fatalf("Server card should sit above General: server=%+v general=%+v", srvNav.Bounds, genNav.Bounds)
+	ifaceNav, ok := tt.AccessByRole(ui.RoleButton, "Interface")
+	if !ok || srvNav.Bounds.Y >= ifaceNav.Bounds.Y {
+		t.Fatalf("Server card should sit above Interface: server=%+v interface=%+v", srvNav.Bounds, ifaceNav.Bounds)
 	}
 
 	tt.ClickAt(srvNav.Bounds.X+srvNav.Bounds.W/2, midY(srvNav.Bounds))

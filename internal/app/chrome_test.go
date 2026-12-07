@@ -91,7 +91,7 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	settings := ui.NewTester(a.settingsView, 640, 480)
 	settings.SetTitleBar(bar)
 	settings.Frame()
-	sheet, ok := settings.AccessByRole(ui.RoleMain, "General")
+	sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
 	if !ok || abs(sheet.Bounds.Y-bar.Bottom) > 0.5 {
 		t.Errorf("settings sheet %+v should start below the caption", sheet.Bounds)
 	}
@@ -274,6 +274,33 @@ func TestGlassTabKeepsItsOwnSelection(t *testing.T) {
 	}
 }
 
+func TestComfortablePaneFlattensWhenWindowInactive(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.Material = config.MaterialClassic
+	config.Prefs.FollowTerminalTheme = false
+	config.Prefs.PaneStyle = config.PaneComfortable
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	tt.SetDark(false)
+	tt.Frame()
+	tt.Frame()
+	pane := a.tab().Focus.bounds
+	if pane.W <= 0 || pane.H <= 0 {
+		t.Fatal("comfortable pane has no bounds")
+	}
+	x, y := int(pane.X+pane.W/2), int(pane.Y+pane.H)+2
+	bg := theme.ColorsFor(false).Bg
+	want := color.RGBA{R: bg.R, G: bg.G, B: bg.B, A: 255}
+	if got := tt.Image().RGBAAt(x, y); nearColor(got, want, 2) {
+		t.Fatalf("active comfortable pane has no shadow at (%d,%d): %v", x, y, got)
+	}
+	tt.SetWindowActive(false)
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+	if got := tt.Image().RGBAAt(x, y); !nearColor(got, want, 2) {
+		t.Fatalf("inactive comfortable pane still has shadow at (%d,%d): %v, want %v", x, y, got, want)
+	}
+}
+
 func TestClassicPaneSharesBackground(t *testing.T) {
 	a, tt := newTestApp(t)
 	config.Prefs.Material = config.MaterialGlass
@@ -321,7 +348,7 @@ func TestSettingsSheetIgnoresPaneStyle(t *testing.T) {
 	for i, style := range []string{config.PaneComfortable, config.PaneCompact} {
 		config.Prefs.PaneStyle = style
 		settings.Frame()
-		sheet, ok := settings.AccessByRole(ui.RoleMain, "General")
+		sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
 		if !ok {
 			t.Fatal("settings sheet is missing")
 		}

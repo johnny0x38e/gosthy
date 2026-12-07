@@ -49,6 +49,7 @@ func Run() error {
 	a := &App{}
 	a.initUpdater()
 	a.rebuildMenu()
+	mygo.App.OnNotificationClick(a.handleNotificationClick)
 	mygo.App.OnLocaleChanged(func(locale string) { a.updateLocale(locale) })
 	mygo.App.WhenReady(func() {
 		a.chosenLocale = mygo.App.ChosenLocale()

@@ -427,6 +427,7 @@ func (a *App) openSettings() {
 
 func (a *App) savePreferences() {
 	config.Save()
+	a.syncDockBadge()
 	a.redraw()
 }
 
@@ -450,16 +451,16 @@ func (a *App) checkPreferenceMenu(id string) {
 }
 
 const (
-	settingsGeneralPage      = 0
-	settingsInterfacePage    = 1
-	settingsThemesPage       = 2
-	settingsTerminalPage     = 3
-	settingsShortcutsPage    = 4
-	settingsIntegrationsPage = 5
-	settingsUpdatesPage      = 6
-	settingsLogsPage         = 7
-	settingsAboutPage        = 8
-	settingsServerPage       = 9
+	settingsInterfacePage     = 0
+	settingsThemesPage        = 1
+	settingsTerminalPage      = 2
+	settingsIntegrationsPage  = 3
+	settingsShortcutsPage     = 4
+	settingsNotificationsPage = 5
+	settingsUpdatesPage       = 6
+	settingsLogsPage          = 7
+	settingsAboutPage         = 8
+	settingsServerPage        = 9
 )
 
 func settingsPageTitle(page int, messages locales.Messages) string {
@@ -469,7 +470,7 @@ func settingsPageTitle(page int, messages locales.Messages) string {
 	if page >= 0 && page < len(settingsPages) {
 		return settingsPages[page].label(messages)
 	}
-	return messages.General()
+	return messages.Interface()
 }
 
 func settingsPageIcon(page int) string {
@@ -489,15 +490,15 @@ var settingsPages = [...]struct {
 	icon  string
 	group int
 }{
-	{locales.Messages.General, "settings-2", 0},
 	{locales.Messages.Interface, "layout-grid", 0},
 	{locales.Messages.Themes, "sparkles", 0},
 	{locales.Messages.Terminal, "terminal", 1},
-	{locales.Messages.KeyboardShortcuts, "keyboard", 1},
 	{locales.Messages.Integrations, "bot", 1},
-	{locales.Messages.Updates, "rotate-ccw", 2},
-	{locales.Messages.Logs, "file-code", 2},
-	{locales.Messages.About, "circle-dot", 3},
+	{locales.Messages.KeyboardShortcuts, "keyboard", 2},
+	{locales.Messages.Notifications, "bell", 2},
+	{locales.Messages.Updates, "rotate-ccw", 3},
+	{locales.Messages.Logs, "file-code", 3},
+	{locales.Messages.About, "circle-dot", 4},
 }
 
 // terminalScrollbackSizes are the scrollback lengths Settings offers, in
@@ -640,13 +641,15 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	}
 	sheet := ui.Column(c.Key("settings-sheet")).Fill().Clip().Radius(m.sheetRadius).
 		Role(ui.RoleMain).Label(label)
+	active := c.WindowActive()
 	stylePaneCard(
 		sheet,
 		k,
 		k.Panel,
 		m.sheetRadius,
 		glassStrength(c, config.Prefs.Glass()),
-		c.WindowActive(),
+		active,
+		active,
 		nil,
 		ui.Color{},
 	)
@@ -669,8 +672,6 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 					switch a.settingsPage {
 					case settingsServerPage:
 						a.serverSettings(c, k, m)
-					case settingsGeneralPage:
-						a.generalSettings(c, k, m)
 					case settingsInterfacePage:
 						a.interfaceSettings(c, k, m)
 					case settingsThemesPage:
@@ -681,6 +682,8 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 						a.shortcutSettings(c, k, m)
 					case settingsIntegrationsPage:
 						a.integrationsSettings(c, k, m)
+					case settingsNotificationsPage:
+						a.notificationsSettings(c, k, m)
 					case settingsUpdatesPage:
 						a.updateSettings(c, k, m)
 					case settingsLogsPage:
@@ -716,89 +719,6 @@ func (a *App) settingsHeader(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 			Role(ui.RoleHeading).
 			Level(1)
 	})
-}
-
-func (a *App) generalSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
-	messages := locales.In(c.Locale())
-	settingsSection(c, k, m, messages.Language(), "language", func() {
-		settingsRow(c, k, m, "language", messages.Language(), true, func() {
-			settingsChoice(
-				c, k, m, messages.Language(), a.chosenLocale, func(locale string) {
-					a.chosenLocale = locale
-					mygo.App.SetLocale(locale)
-				},
-				settingOption{messages.System(), ""},
-				settingOption{messages.English(), "en"},
-				settingOption{messages.SimplifiedChinese(), "zh-Hans"},
-			)
-		})
-	})
-	settingsSection(c, k, m, messages.Layout(), "layout", func() {
-		settingsRow(c, k, m, "tab-bar-position", messages.TabBarPosition(), false, func() {
-			settingsChoice(
-				c,
-				k,
-				m,
-				messages.TabBarPosition(),
-				config.Prefs.TabBar(),
-				a.setTabBar,
-				settingOption{messages.Top(), config.TabBarTop},
-				settingOption{messages.Left(), config.TabBarLeft},
-				settingOption{
-					messages.Right(),
-					config.TabBarRight,
-				},
-				settingOption{messages.Bottom(), config.TabBarBottom},
-			)
-		})
-		settingsRow(c, k, m, "group-tabs-by-folder", messages.GroupTabsByFolder(), false, func() {
-			ui.Switch(c.Key("group-tabs-by-folder"), &config.Prefs.GroupTabsByFolder).
-				Label(messages.GroupTabsByFolder()).
-				Tooltip(messages.GroupTabsByFolderDetail()).
-				OnChange(a.savePreferences)
-		}, func() {
-			config.Prefs.GroupTabsByFolder = !config.Prefs.GroupTabsByFolder
-			a.savePreferences()
-		})
-		settingsRow(c, k, m, "pane-style", messages.PaneStyle(), false, func() {
-			settingsChoice(
-				c,
-				k,
-				m,
-				messages.PaneStyle(),
-				config.Prefs.Density(),
-				a.setPaneStyle,
-				settingOption{
-					messages.Comfortable(),
-					config.PaneComfortable,
-				},
-				settingOption{messages.Compact(), config.PaneCompact},
-			)
-		})
-		settingsRow(c, k, m, "default-split-direction", messages.DefaultSplitDirection(), false, func() {
-			settingsChoice(c, k, m, messages.DefaultSplitDirection(), config.Prefs.SplitDir(), a.setSplitDirection,
-				settingOption{messages.Right(), config.SplitRight}, settingOption{messages.Down(), config.SplitDown})
-		})
-		settingsRow(c, k, m, "equalize-on-split", messages.EqualizeOnSplit(), true, func() {
-			ui.Switch(c.Key("equalize-split"), &config.Prefs.SplitEqualize).
-				Label(messages.EqualizeOnSplit()).OnChange(a.savePreferences)
-		}, func() {
-			config.Prefs.SplitEqualize = !config.Prefs.SplitEqualize
-			a.savePreferences()
-		})
-	})
-	if config.Prefs.VerticalTabs() {
-		settingsSection(c, k, m, messages.Window(), "window", func() {
-			width := sidebarWidth()
-			settingsRow(c, k, m, "sidebar-width", messages.SidebarWidth(), true, func() {
-				settingsNumber(c, k, m, messages.SidebarWidthName(), fmt.Sprintf("%.0f px", width),
-					width > config.SidebarMinW, width < config.SidebarMaxW, func(delta float32) {
-						a.setSidebarWidth(width + 8*delta)
-						a.savePreferences()
-					})
-			})
-		})
-	}
 }
 
 func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
@@ -874,7 +794,85 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			a.savePreferences()
 		})
 	})
+	settingsSection(c, k, m, messages.Layout(), "layout", func() {
+		settingsRow(c, k, m, "tab-bar-position", messages.TabBarPosition(), false, func() {
+			settingsChoice(
+				c,
+				k,
+				m,
+				messages.TabBarPosition(),
+				config.Prefs.TabBar(),
+				a.setTabBar,
+				settingOption{messages.Top(), config.TabBarTop},
+				settingOption{messages.Left(), config.TabBarLeft},
+				settingOption{
+					messages.Right(),
+					config.TabBarRight,
+				},
+				settingOption{messages.Bottom(), config.TabBarBottom},
+			)
+		})
+		settingsRow(c, k, m, "group-tabs-by-folder", messages.GroupTabsByFolder(), false, func() {
+			ui.Switch(c.Key("group-tabs-by-folder"), &config.Prefs.GroupTabsByFolder).
+				Label(messages.GroupTabsByFolder()).
+				Tooltip(messages.GroupTabsByFolderDetail()).
+				OnChange(a.savePreferences)
+		}, func() {
+			config.Prefs.GroupTabsByFolder = !config.Prefs.GroupTabsByFolder
+			a.savePreferences()
+		})
+		settingsRow(c, k, m, "pane-style", messages.PaneStyle(), false, func() {
+			settingsChoice(
+				c,
+				k,
+				m,
+				messages.PaneStyle(),
+				config.Prefs.Density(),
+				a.setPaneStyle,
+				settingOption{
+					messages.Comfortable(),
+					config.PaneComfortable,
+				},
+				settingOption{messages.Compact(), config.PaneCompact},
+			)
+		})
+		settingsRow(c, k, m, "default-split-direction", messages.DefaultSplitDirection(), false, func() {
+			settingsChoice(c, k, m, messages.DefaultSplitDirection(), config.Prefs.SplitDir(), a.setSplitDirection,
+				settingOption{messages.Right(), config.SplitRight}, settingOption{messages.Down(), config.SplitDown})
+		})
+		sidebarLast := config.Prefs.VerticalTabs()
+		settingsRow(c, k, m, "equalize-on-split", messages.EqualizeOnSplit(), !sidebarLast, func() {
+			ui.Switch(c.Key("equalize-split"), &config.Prefs.SplitEqualize).
+				Label(messages.EqualizeOnSplit()).OnChange(a.savePreferences)
+		}, func() {
+			config.Prefs.SplitEqualize = !config.Prefs.SplitEqualize
+			a.savePreferences()
+		})
+		if sidebarLast {
+			width := sidebarWidth()
+			settingsRow(c, k, m, "sidebar-width", messages.SidebarWidth(), true, func() {
+				settingsNumber(c, k, m, messages.SidebarWidthName(), fmt.Sprintf("%.0f px", width),
+					width > config.SidebarMinW, width < config.SidebarMaxW, func(delta float32) {
+						a.setSidebarWidth(width + 8*delta)
+						a.savePreferences()
+					})
+			})
+		}
+	})
 	a.backgroundImageSettings(c, k, m)
+	settingsSection(c, k, m, messages.Language(), "language", func() {
+		settingsRow(c, k, m, "language", messages.Language(), true, func() {
+			settingsChoice(
+				c, k, m, messages.Language(), a.chosenLocale, func(locale string) {
+					a.chosenLocale = locale
+					mygo.App.SetLocale(locale)
+				},
+				settingOption{messages.System(), ""},
+				settingOption{messages.English(), "en"},
+				settingOption{messages.SimplifiedChinese(), "zh-Hans"},
+			)
+		})
+	})
 	if runtime.GOOS == "darwin" {
 		settingsSection(c, k, m, messages.Rendering(), "rendering", func() {
 			settingsRow(c, k, m, "font-smoothing", messages.FontSmoothing(), true, func() {
