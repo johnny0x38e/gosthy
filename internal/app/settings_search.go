@@ -93,6 +93,7 @@ var settingsSearchItems = []settingsSearchItem{
 
 	{settingsNotificationsPage, locales.Messages.Notifications, true, false},
 	{settingsNotificationsPage, locales.Messages.SystemNotifications, false, false},
+	{settingsNotificationsPage, locales.Messages.NotifyOnlyWhenUnfocused, false, false},
 	{settingsNotificationsPage, locales.Messages.BadgeAppIcon, false, false},
 	{settingsNotificationsPage, locales.Messages.NotifyAttention, false, false},
 	{settingsNotificationsPage, locales.Messages.NotifyDone, false, false},

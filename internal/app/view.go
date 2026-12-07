@@ -100,7 +100,7 @@ func (a *App) view(c *ui.Context) {
 	a.viewRect = ui.Rect{W: w, H: h}
 	a.runPosted()
 	k := a.windowColors(c)
-	a.focusedWin = a.win == nil || a.win.IsFocused()
+	a.focusedWin = c.WindowActive() && (a.win == nil || a.win.IsFocused())
 	a.paneHoles = a.paneHoles[:0]
 	// Pane-only glass needs a translucent root; the classic chrome paints over it.
 	styleWindowBackground(c, a.win, k.Bg, config.Prefs.Glass() || paneOnlyGlass(c), a.windowBackgroundPicture(),
@@ -781,11 +781,11 @@ func (a *App) paneTerminal(
 			tv.Focus()
 			a.focusReq = nil
 		}
-		if tv.Focused() && t.Focus != p {
-			t.setFocus(p)
-			a.changed()
-		}
-		if tv.Focused() {
+		if a.focusedWin && tv.Focused() {
+			if t.Focus != p {
+				t.setFocus(p)
+				a.changed()
+			}
 			p.clearAttention()
 		}
 	})

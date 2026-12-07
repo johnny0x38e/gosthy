@@ -2908,14 +2908,24 @@ func (msgs Messages) SystemNotifications() string {
 	return Catalog.Format(msgs.locale, "systemNotifications", nil)
 }
 
-// SystemNotificationsDetail says "Post desktop notifications when a session needs attention or finishes out of sight."
+// SystemNotificationsDetail says "Send desktop notifications for the events enabled below."
 // in the language the app shows.
 func SystemNotificationsDetail() string { return In(i18n.Locale()).SystemNotificationsDetail() }
 
-// SystemNotificationsDetail says "Post desktop notifications when a session needs attention or finishes out of sight."
+// SystemNotificationsDetail says "Send desktop notifications for the events enabled below."
 // in the language of msgs.
 func (msgs Messages) SystemNotificationsDetail() string {
 	return Catalog.Format(msgs.locale, "systemNotificationsDetail", nil)
+}
+
+// NotifyOnlyWhenUnfocused says "Only notify when the window is unfocused"
+// in the language the app shows.
+func NotifyOnlyWhenUnfocused() string { return In(i18n.Locale()).NotifyOnlyWhenUnfocused() }
+
+// NotifyOnlyWhenUnfocused says "Only notify when the window is unfocused"
+// in the language of msgs.
+func (msgs Messages) NotifyOnlyWhenUnfocused() string {
+	return Catalog.Format(msgs.locale, "notifyOnlyWhenUnfocused", nil)
 }
 
 // BadgeAppIcon says "Badge app icon"
