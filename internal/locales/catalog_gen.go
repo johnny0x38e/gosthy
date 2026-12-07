@@ -2978,6 +2978,26 @@ func (msgs Messages) HookNotInstalled() string {
 	return Catalog.Format(msgs.locale, "hookNotInstalled", nil)
 }
 
+// HookNotFound says "Not found"
+// in the language the app shows.
+func HookNotFound() string { return In(i18n.Locale()).HookNotFound() }
+
+// HookNotFound says "Not found"
+// in the language of msgs.
+func (msgs Messages) HookNotFound() string {
+	return Catalog.Format(msgs.locale, "hookNotFound", nil)
+}
+
+// HookNotFoundDetail says "{agent} was not found on this computer."
+// in the language the app shows.
+func HookNotFoundDetail(agent string) string { return In(i18n.Locale()).HookNotFoundDetail(agent) }
+
+// HookNotFoundDetail says "{agent} was not found on this computer."
+// in the language of msgs.
+func (msgs Messages) HookNotFoundDetail(agent string) string {
+	return Catalog.Format(msgs.locale, "hookNotFoundDetail", map[string]any{"agent": agent})
+}
+
 // HookNeedsUpdate says "Update available"
 // in the language the app shows.
 func HookNeedsUpdate() string { return In(i18n.Locale()).HookNeedsUpdate() }

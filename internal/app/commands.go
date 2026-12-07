@@ -106,16 +106,16 @@ var (
 	cmdNextTab = command{
 		ID:    "nextTab",
 		Title: locales.Messages.NextTab,
-		Accel: "CmdOrCtrl+Shift+]",
-		Keys:  "⇧⌘]",
+		Accel: "Ctrl+Tab",
+		Keys:  "⌃Tab",
 		Other: shortcut{ui.Ctrl, ui.KeyPageDown},
 		Run:   func(a *App) { a.cycleTab(1) },
 	}
 	cmdPrevTab = command{
 		ID:    "previousTab",
 		Title: locales.Messages.PreviousTab,
-		Accel: "CmdOrCtrl+Shift+[",
-		Keys:  "⇧⌘[",
+		Accel: "Ctrl+Shift+Tab",
+		Keys:  "⇧⌃Tab",
 		Other: shortcut{ui.Ctrl, ui.KeyPageUp},
 		Run:   func(a *App) { a.cycleTab(-1) },
 	}
@@ -652,7 +652,7 @@ func (a *App) shortcuts(c *ui.Context) {
 	}
 	for _, cmd := range commands {
 		if k := cmd.tabCycleShortcut(); k.Key != ui.KeyUnknown && c.Shortcut(k.Mods, k.Key) {
-			cmd.Run(a)
+			a.later(c, func() { cmd.Run(a) })
 		}
 		if runtime.GOOS != "windows" && cmd != &cmdToggleSidebar && config.Prefs.Shortcuts[cmd.ID] == "" {
 			continue

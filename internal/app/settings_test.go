@@ -207,6 +207,65 @@ func TestSettingsKeyboardShortcuts(t *testing.T) {
 	}
 }
 
+func TestTabCycleShortcutsDispatch(t *testing.T) {
+	old := config.Prefs
+	t.Cleanup(func() { config.Prefs = old })
+	config.Prefs.Shortcuts = nil
+
+	p1 := &Pane{ID: 1}
+	p2 := &Pane{ID: 2}
+	a := &App{
+		tabs: []*Tab{
+			{ID: 1, Name: "one", Root: &Node{Pane: p1}, Focus: p1},
+			{ID: 2, Name: "two", Root: &Node{Pane: p2}, Focus: p2},
+		},
+		active: 0,
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.runPosted()
+		a.shortcuts(c)
+	}, 400, 250)
+	next := cmdNextTab.tabCycleShortcut()
+	prev := cmdPrevTab.tabCycleShortcut()
+	if next.Key == ui.KeyUnknown || prev.Key == ui.KeyUnknown {
+		t.Fatal("tab cycle extras are missing")
+	}
+	tt.Key(next.Mods, next.Key)
+	tt.Frame()
+	if a.active != 1 {
+		t.Fatalf("next tab extra: active = %d, want 1", a.active)
+	}
+	tt.Key(prev.Mods, prev.Key)
+	tt.Frame()
+	if a.active != 0 {
+		t.Fatalf("previous tab extra: active = %d, want 0", a.active)
+	}
+}
+
+func TestNextTabMenuUsesCtrlTabOnDarwin(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Ctrl+Tab is a native menu accelerator only on macOS")
+	}
+	old := config.Prefs.Shortcuts
+	t.Cleanup(func() { config.Prefs.Shortcuts = old })
+	config.Prefs.Shortcuts = nil
+	a := &App{}
+	next := a.menu().ItemByID(cmdNextTab.ID)
+	prev := a.menu().ItemByID(cmdPrevTab.ID)
+	if next == nil || next.Accelerator != "Ctrl+Tab" {
+		t.Fatalf("next tab menu = %+v, want Ctrl+Tab", next)
+	}
+	if prev == nil || prev.Accelerator != "Ctrl+Shift+Tab" {
+		t.Fatalf("previous tab menu = %+v, want Ctrl+Shift+Tab", prev)
+	}
+	if got, want := cmdNextTab.tabCycleShortcut(), (shortcut{ui.Cmd | ui.Shift, ui.KeyBracketRight}); got != want {
+		t.Fatalf("next tab extra = %v, want %v", got, want)
+	}
+	if got, want := cmdPrevTab.tabCycleShortcut(), (shortcut{ui.Cmd | ui.Shift, ui.KeyBracketLeft}); got != want {
+		t.Fatalf("previous tab extra = %v, want %v", got, want)
+	}
+}
+
 func TestNormalizeShortcutOverrides(t *testing.T) {
 	old := config.Prefs.Shortcuts
 	t.Cleanup(func() { config.Prefs.Shortcuts = old })

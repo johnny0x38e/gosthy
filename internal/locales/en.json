@@ -292,6 +292,8 @@
   "hookUpdate": "Update",
   "hookInstalled": "Installed",
   "hookNotInstalled": "Not installed",
+  "hookNotFound": "Not found",
+  "hookNotFoundDetail": "{agent} was not found on this computer.",
   "hookNeedsUpdate": "Update available",
   "hookCodexTrust": "In Codex, open /hooks and trust the Gosthy entries.",
   "hookInstallFailed": "Could not update hook for {agent}",

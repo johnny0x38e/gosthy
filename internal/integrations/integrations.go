@@ -165,7 +165,7 @@ func (m *Manager) Status(agentID string) HookStatus {
 		Agent:      spec,
 		ConfigPath: m.configPath(agentID),
 	}
-	st.Detected = m.detectAgent(spec, st.ConfigPath)
+	st.Detected = m.detectAgent(spec)
 
 	switch agentID {
 	case AgentClaude:
@@ -244,36 +244,59 @@ func findSpec(id string) (AgentSpec, bool) {
 }
 
 func (m *Manager) configPath(agentID string) string {
+	home := m.agentHome(agentID)
+	if home == "" {
+		return ""
+	}
 	switch agentID {
-	case AgentClaude:
-		return filepath.Join(m.HomeDir, ".claude", "settings.json")
+	case AgentClaude, AgentAntigravity:
+		return filepath.Join(home, "settings.json")
 	case AgentCodex:
-		return filepath.Join(cmp.Or(m.CodexHome, filepath.Join(m.HomeDir, ".codex")), "hooks.json")
-	case AgentAntigravity:
-		return filepath.Join(m.HomeDir, ".gemini", "antigravity-cli", "settings.json")
+		return filepath.Join(home, "hooks.json")
 	case AgentPi:
-		return filepath.Join(m.HomeDir, ".pi", "agent", "extensions", hookMarker+".mjs")
+		return filepath.Join(home, "agent", "extensions", hookMarker+".mjs")
 	case AgentOpenCode:
-		return filepath.Join(m.HomeDir, ".config", "opencode", "plugins", hookMarker+".js")
+		return filepath.Join(home, "plugins", hookMarker+".js")
 	case AgentGrok:
-		return filepath.Join(m.HomeDir, ".grok", "hooks", hookMarker+".json")
+		return filepath.Join(home, "hooks", hookMarker+".json")
 	default:
 		return ""
 	}
 }
 
-func (m *Manager) detectAgent(spec AgentSpec, configPath string) bool {
-	if configPath != "" {
-		if _, err := os.Stat(filepath.Dir(configPath)); err == nil {
+// agentHome is the agent's own config directory, not the hook file's parent.
+// Nested plugin folders such as ~/.pi/agent/extensions only exist after a hook
+// is written, so they cannot tell whether the agent is installed.
+func (m *Manager) agentHome(agentID string) string {
+	switch agentID {
+	case AgentClaude:
+		return filepath.Join(m.HomeDir, ".claude")
+	case AgentCodex:
+		return cmp.Or(m.CodexHome, filepath.Join(m.HomeDir, ".codex"))
+	case AgentAntigravity:
+		return filepath.Join(m.HomeDir, ".gemini", "antigravity-cli")
+	case AgentPi:
+		return filepath.Join(m.HomeDir, ".pi")
+	case AgentOpenCode:
+		return filepath.Join(m.HomeDir, ".config", "opencode")
+	case AgentGrok:
+		return filepath.Join(m.HomeDir, ".grok")
+	default:
+		return ""
+	}
+}
+
+func (m *Manager) detectAgent(spec AgentSpec) bool {
+	if home := m.agentHome(spec.ID); home != "" {
+		if _, err := os.Stat(home); err == nil {
 			return true
 		}
 	}
-	if spec.Bin != "" {
-		if _, err := exec.LookPath(spec.Bin); err == nil {
-			return true
-		}
+	if spec.Bin == "" {
+		return false
 	}
-	return false
+	_, err := exec.LookPath(spec.Bin)
+	return err == nil
 }
 
 // --- JSON hooks (Claude Code & Antigravity CLI) ---

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -295,5 +296,96 @@ func TestParseHookEventAndAutoTitle(t *testing.T) {
 	long := "Implement a comprehensive integration settings panel for AI coding agents"
 	if got := ExtractAutoTitle(long); !strings.HasSuffix(got, "…") || len([]rune(got)) > maxAutoTitleRunes+1 {
 		t.Errorf("truncated title = %q", got)
+	}
+}
+
+func TestDetectAgentHomeAndPath(t *testing.T) {
+	t.Run("none", func(t *testing.T) {
+		m := testManager(t)
+		t.Setenv("PATH", t.TempDir())
+		for _, spec := range SupportedAgents {
+			if m.Status(spec.ID).Detected {
+				t.Errorf("%s detected with no home directory and no binary", spec.ID)
+			}
+		}
+	})
+
+	t.Run("parent dirs are not enough", func(t *testing.T) {
+		m := testManager(t)
+		t.Setenv("PATH", t.TempDir())
+		for _, dir := range []string{
+			filepath.Join(m.HomeDir, ".gemini"),
+			filepath.Join(m.HomeDir, ".config"),
+		} {
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if m.Status(AgentAntigravity).Detected {
+			t.Fatal("~/.gemini should not count as Antigravity CLI")
+		}
+		if m.Status(AgentOpenCode).Detected {
+			t.Fatal("~/.config should not count as OpenCode")
+		}
+	})
+
+	t.Run("agent homes", func(t *testing.T) {
+		m := testManager(t)
+		t.Setenv("PATH", t.TempDir())
+		homes := map[string]string{
+			AgentClaude:      filepath.Join(m.HomeDir, ".claude"),
+			AgentCodex:       filepath.Join(m.HomeDir, ".codex"),
+			AgentAntigravity: filepath.Join(m.HomeDir, ".gemini", "antigravity-cli"),
+			AgentPi:          filepath.Join(m.HomeDir, ".pi"),
+			AgentOpenCode:    filepath.Join(m.HomeDir, ".config", "opencode"),
+			AgentGrok:        filepath.Join(m.HomeDir, ".grok"),
+		}
+		for id, home := range homes {
+			if err := os.MkdirAll(home, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			st := m.Status(id)
+			if !st.Detected {
+				t.Errorf("%s not detected after creating %s", id, home)
+			}
+		}
+	})
+
+	t.Run("binary on PATH", func(t *testing.T) {
+		m := testManager(t)
+		bin := t.TempDir()
+		writeLookPathBin(t, bin, "claude")
+		t.Setenv("PATH", bin)
+		if !m.Status(AgentClaude).Detected {
+			t.Fatal("claude on PATH should be detected")
+		}
+		if m.Status(AgentCodex).Detected {
+			t.Fatal("codex should not be detected from a claude binary")
+		}
+	})
+
+	t.Run("CodexHome", func(t *testing.T) {
+		m := testManager(t)
+		t.Setenv("PATH", t.TempDir())
+		m.CodexHome = filepath.Join(t.TempDir(), "codex-home")
+		if m.Status(AgentCodex).Detected {
+			t.Fatal("missing CodexHome should not detect Codex")
+		}
+		if err := os.MkdirAll(m.CodexHome, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if !m.Status(AgentCodex).Detected {
+			t.Fatal("CodexHome should detect Codex")
+		}
+	})
+}
+
+func writeLookPathBin(t *testing.T, dir, name string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
 	}
 }

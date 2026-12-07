@@ -292,6 +292,8 @@
   "hookUpdate": "更新",
   "hookInstalled": "已安装",
   "hookNotInstalled": "未安装",
+  "hookNotFound": "未找到",
+  "hookNotFoundDetail": "本机未找到 {agent}。",
   "hookNeedsUpdate": "可更新",
   "hookCodexTrust": "在 Codex 中打开 /hooks，并信任 Gosthy 的钩子。",
   "hookInstallFailed": "无法更新 {agent} 的钩子",
