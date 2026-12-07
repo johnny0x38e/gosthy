@@ -173,6 +173,11 @@ type App struct {
 	focusedWin     bool
 	lastSnapshot   string
 	title          string
+	// notifyFn, when set, receives desktop notifications instead of
+	// showing them. Tests use it so Show is not called without a running app.
+	notifyFn   func(mygo.NotificationOptions)
+	badgeCount int
+	badgeSet   bool
 
 	// bgImage is the decoded background picture and bgPath the file it
 	// came from; bgPicking tells that the picture picker is open. viewRect
@@ -440,10 +445,7 @@ func (a *App) attach(p *Pane, cols, rows int) {
 			update(func() { a.ring(p) })
 		},
 		OnNotify: func(title, body string) {
-			if title == "" {
-				title = "Gosthy"
-			}
-			ignore(mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body}).Show())
+			update(func() { a.notifyTerminal(p, title, body) })
 		},
 		OnScroll: func(int) bool {
 			update(func() { p.scrollAt = time.Now() })
@@ -485,6 +487,7 @@ func (nopConn) Close() error                { return nil }
 func (a *App) ring(p *Pane) {
 	if t := a.tab(); t == nil || t.Focus != p || p.Tab != t || !a.focusedWin {
 		p.markAttention()
+		a.notifyAttentionEvent(p)
 	}
 }
 
@@ -1149,6 +1152,7 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 				case session.AgentStateAttention:
 					if !seen {
 						p.markAttention()
+						a.notifyAttentionEvent(p)
 					}
 				case session.AgentStateDone:
 					p.runningSince = time.Time{}
@@ -1160,6 +1164,7 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 					p.doneAt = firstNonZeroTime(in.AgentUpdated, time.Now())
 					if !seen {
 						p.markAttention()
+						a.notifyDoneEvent(p, progName, in.Dir)
 					}
 				}
 			}
@@ -1173,14 +1178,9 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 				// asks for attention.
 				if !seen {
 					p.markAttention()
-				}
-				if !a.focusedWin && time.Since(was.LastInput) > 8*time.Second {
-					prog := programs.Of(was.Program)
-					n := mygo.NewNotification(mygo.NotificationOptions{
-						Title: prog.Name + " finished",
-						Body:  "in " + shortDir(in.Dir),
-					})
-					ignore(n.Show())
+					if time.Since(was.LastInput) > 8*time.Second {
+						a.notifyDoneEvent(p, was.Program, in.Dir)
+					}
 				}
 			} else if !nowIdle {
 				if in.AgentState != session.AgentStateDone {

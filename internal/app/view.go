@@ -136,6 +136,7 @@ func (a *App) view(c *ui.Context) {
 			syncMainTrafficLights(a.win)
 		}
 	}
+	a.syncDockBadge()
 }
 
 // copiedToastTime is how long a copy-on-select's toast shows.
@@ -651,7 +652,10 @@ func hideScrollbar(t *ui.Theme) {
 // paneCard draws a pane: a card with a header over its terminal. The
 // header overlays the view so TUI colors fill the chrome band.
 func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, lead, rightmost bool) ui.Element {
-	focused := t.Focus == p
+	// A split without the keyboard, and every pane while the window is
+	// inactive, share the unfocused look: the last focused pane must not
+	// stay raised against its neighbors after the window loses focus.
+	focused := t.Focus == p && c.WindowActive()
 	compact := compactPanes()
 	palette := a.paletteFor(c.Theme().Dark)
 	if !config.Prefs.FollowTerminalTheme && palette.Dark() != c.Theme().Dark {
@@ -671,7 +675,7 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 	if compact {
 		styleFlatPaneCard(card, palette.Theme.Background, strength, background, veil)
 	} else {
-		stylePaneCard(card, k, palette.Theme.Background, radius, strength, focused, background, veil)
+		stylePaneCard(card, k, palette.Theme.Background, radius, strength, focused, c.WindowActive(), background, veil)
 	}
 	hovered := card.Hovered()
 	// The header sits on the terminal: the view fills the card, the grid
@@ -941,7 +945,7 @@ func paintPaneSurface(
 }
 
 func stylePaneCard(
-	card ui.Element, k *theme.Colors, tint ui.Color, radius, strength float32, focused bool,
+	card ui.Element, k *theme.Colors, tint ui.Color, radius, strength float32, focused, windowActive bool,
 	bg *backgroundPaint, veil ui.Color,
 ) {
 	paintPaneSurface(card, tint, radius, strength, bg)
@@ -959,14 +963,16 @@ func stylePaneCard(
 			}
 		})
 	}
-	if radius > 0 {
+	// Comfortable cards sit raised while the window is active. An inactive
+	// window drops the shadow so they sit flush, as compact panes already do.
+	if radius > 0 && windowActive {
 		if strength > 0 {
 			card.Shadow(0, 0.5+0.5*strength, 7+3*strength, 0, shadow.Alpha(0.5-0.1*strength))
 		} else {
 			card.Shadow(0, 1, 4, 0, shadow)
 		}
 	}
-	card.Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond})
+	card.Transition(ui.ElementTransition{Colors: true, Shadows: true, Duration: 160 * time.Millisecond})
 }
 
 func glassToneOpacity(strength float32) float32 {

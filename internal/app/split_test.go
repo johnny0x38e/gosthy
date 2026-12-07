@@ -181,7 +181,8 @@ func TestUnfocusedVeil(t *testing.T) {
 
 // TestUnfocusedPaneDims checks that the content of a pane without the focus
 // fades toward the pane's background, as Ghostty's unfocused-split-opacity
-// does, and that the focused pane keeps its contrast.
+// does, that the focused pane keeps its contrast, and that an inactive
+// window veils every pane the same way.
 func TestUnfocusedPaneDims(t *testing.T) {
 	a, tt := newTestApp(t)
 	config.Prefs.Material, config.Prefs.PaneMaterial = config.MaterialClassic, ""
@@ -222,5 +223,18 @@ func TestUnfocusedPaneDims(t *testing.T) {
 	}
 	if got, full := contrast(unfocused), contrast(focused); got*2 >= full {
 		t.Fatalf("unfocused pane contrast %d, focused %d: the unfocused pane does not fade", got, full)
+	}
+
+	activeFocused := contrast(focused)
+	tt.SetWindowActive(false)
+	frame = tt.Image()
+	inactiveFocused, inactiveUnfocused := contrast(focused), contrast(unfocused)
+	if inactiveFocused*2 >= activeFocused {
+		t.Fatalf("focused pane contrast %d while the window is inactive, was %d: it should fade with the other pane",
+			inactiveFocused, activeFocused)
+	}
+	if inactiveFocused*2 < inactiveUnfocused || inactiveUnfocused*2 < inactiveFocused {
+		t.Fatalf("inactive window: focused pane contrast %d, unfocused %d, want both veiled alike",
+			inactiveFocused, inactiveUnfocused)
 	}
 }

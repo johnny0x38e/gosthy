@@ -72,13 +72,16 @@ func tabLabel(name, detail string, nameColor, detailColor ui.Color) []ui.Span {
 
 func tabSelection(c *ui.Context, e ui.Element, k *theme.Colors, radius float32) {
 	strength := glassStrength(c, config.Prefs.Glass())
+	raised := c.WindowActive()
 	if strength == 0 {
-		shadow := k.Shadow.Alpha(0.65)
-		if !c.Theme().Dark {
-			shadow = k.ShadowFocused
-			e.Shadow(0, 0, 2, 0, shadow.Alpha(0.55))
+		if raised {
+			shadow := k.Shadow.Alpha(0.65)
+			if !c.Theme().Dark {
+				shadow = k.ShadowFocused
+				e.Shadow(0, 0, 2, 0, shadow.Alpha(0.55))
+			}
+			e.Shadow(0, 2, 8, 0, shadow)
 		}
-		e.Shadow(0, 2, 8, 0, shadow)
 		e.Background(k.TabActive).
 			DrawOver(func(p *ui.Painter, r ui.Rect) { p.Stroke(r, k.TabBorder, radius, 0.5) })
 		return
@@ -89,9 +92,13 @@ func tabSelection(c *ui.Context, e ui.Element, k *theme.Colors, radius float32) 
 		// more opaque fill, a visible shadow, and a defined edge.
 		shadow = k.ShadowFocused
 		opacity = max(opacity, 0.78)
-		e.Shadow(0, 0, 2, 0, shadow.Alpha(0.55))
+		if raised {
+			e.Shadow(0, 0, 2, 0, shadow.Alpha(0.55))
+		}
 	}
-	e.Shadow(0, 0.5+0.5*strength, 7+2*strength, 0, shadow)
+	if raised {
+		e.Shadow(0, 0.5+0.5*strength, 7+2*strength, 0, shadow)
+	}
 	tint := k.TabActive.Over(k.Bg)
 	// Native glass forces synchronous presents; restore it when MyGo fixes input latency.
 	e.Draw(func(p *ui.Painter, r ui.Rect) {
