@@ -14,6 +14,18 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### 简体中文
 
+## [v0.2.1] - 2026-12-07
+
+### English
+
+- Add **Only notify when the window is unfocused** in Settings → Notifications. It is on by default. Turn it off to allow system notifications while the terminal window has focus.
+- Keep the Dock badge visible when a background session needs attention. Check the current window focus before sending a system notification, and record delivery errors in the app log.
+
+### 简体中文
+
+- 在「设置 → 通知」中新增「仅窗口不聚焦时触发」，默认开启。关闭后，终端窗口聚焦时也可以收到系统通知。
+- 修复窗口切到后台后 Dock 角标被提前清掉的问题。发送系统通知时检查窗口的当前焦点状态，并将发送错误写入应用日志。
+
 ## [v0.2.0] - 2026-12-07
 
 ### English
