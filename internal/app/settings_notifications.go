@@ -21,6 +21,14 @@ func (a *App) notificationsSettings(c *ui.Context, k *theme.Colors, m settingsMe
 			config.Prefs.SystemNotifications = !config.Prefs.SystemNotifications
 			a.savePreferences()
 		})
+		settingsRow(c, k, m, "notify-only-when-unfocused", messages.NotifyOnlyWhenUnfocused(), false, func() {
+			ui.Switch(c.Key("notify-only-when-unfocused"), &config.Prefs.NotifyOnlyWhenUnfocused).
+				Label(messages.NotifyOnlyWhenUnfocused()).
+				OnChange(a.savePreferences)
+		}, func() {
+			config.Prefs.NotifyOnlyWhenUnfocused = !config.Prefs.NotifyOnlyWhenUnfocused
+			a.savePreferences()
+		})
 		settingsRow(c, k, m, "badge-app-icon", messages.BadgeAppIcon(), true, func() {
 			ui.Switch(c.Key("badge-app-icon"), &config.Prefs.DockBadge).
 				Label(messages.BadgeAppIcon()).

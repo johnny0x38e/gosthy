@@ -485,10 +485,11 @@ func (nopConn) Write(p []byte) (int, error) { return len(p), nil }
 func (nopConn) Close() error                { return nil }
 
 func (a *App) ring(p *Pane) {
-	if t := a.tab(); t == nil || t.Focus != p || p.Tab != t || !a.focusedWin {
+	if !a.paneInView(p) {
 		p.markAttention()
-		a.notifyAttentionEvent(p)
+		a.syncDockBadge()
 	}
+	a.notifyAttentionEvent(p)
 }
 
 func (p *Pane) markAttention() {
@@ -1124,7 +1125,7 @@ func sessionInfosEqual(a, b map[string]session.SessionInfo) bool {
 
 // apply takes what the server said of the sessions.
 func (a *App) apply(byID map[string]session.SessionInfo) {
-	for ti, t := range a.tabs {
+	for _, t := range a.tabs {
 		for _, p := range t.panes() {
 			in, ok := byID[p.SID]
 			if !ok {
@@ -1135,7 +1136,7 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 			if !was.Idle && in.Idle {
 				p.progress.Store(0)
 			}
-			seen := ti == a.active && t.Focus == p && a.focusedWin
+			seen := a.paneInView(p)
 			if config.Prefs.AgentAutoRename && in.AgentTitle != "" && t.Name == "" {
 				t.AutoName = in.AgentTitle
 			}
@@ -1152,8 +1153,8 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 				case session.AgentStateAttention:
 					if !seen {
 						p.markAttention()
-						a.notifyAttentionEvent(p)
 					}
+					a.notifyAttentionEvent(p)
 				case session.AgentStateDone:
 					p.runningSince = time.Time{}
 					progName := in.Agent
@@ -1164,8 +1165,8 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 					p.doneAt = firstNonZeroTime(in.AgentUpdated, time.Now())
 					if !seen {
 						p.markAttention()
-						a.notifyDoneEvent(p, progName, in.Dir)
 					}
+					a.notifyDoneEvent(p, progName, in.Dir)
 				}
 			}
 			wasIdle := isIdleShell(was)
@@ -1174,13 +1175,11 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 				p.runningSince = time.Time{}
 				p.doneProgram = was.Program
 				p.doneAt = time.Now()
-				// A program that ran a while and finished out of sight
-				// asks for attention.
 				if !seen {
 					p.markAttention()
-					if time.Since(was.LastInput) > 8*time.Second {
-						a.notifyDoneEvent(p, was.Program, in.Dir)
-					}
+				}
+				if time.Since(was.LastInput) > 8*time.Second {
+					a.notifyDoneEvent(p, was.Program, in.Dir)
 				}
 			} else if !nowIdle {
 				if in.AgentState != session.AgentStateDone {
@@ -1196,6 +1195,7 @@ func (a *App) apply(byID map[string]session.SessionInfo) {
 			}
 		}
 	}
+	a.syncDockBadge()
 	if a.saveDue && time.Since(a.lastSave) > time.Second {
 		a.save()
 	}

@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -39,8 +40,8 @@ func parseNotificationID(id string) (int, bool) {
 	return n, true
 }
 
-func shouldNotify(prefs config.Settings, inView bool, kind notifyKind) bool {
-	if inView || !prefs.SystemNotifications {
+func shouldNotify(prefs config.Settings, windowFocused bool, kind notifyKind) bool {
+	if !prefs.SystemNotifications || (prefs.NotifyOnlyWhenUnfocused && windowFocused) {
 		return false
 	}
 	switch kind {
@@ -55,11 +56,15 @@ func shouldNotify(prefs config.Settings, inView bool, kind notifyKind) bool {
 }
 
 func (a *App) paneInView(p *Pane) bool {
-	if p == nil || !a.focusedWin {
-		return false
-	}
 	t := a.tab()
-	return t != nil && t.Focus == p && p.Tab == t
+	return p != nil && t != nil && t.Focus == p && p.Tab == t && a.windowFocused()
+}
+
+func (a *App) windowFocused() bool {
+	if a.win != nil {
+		return a.win.IsFocused()
+	}
+	return a.focusedWin
 }
 
 func (a *App) paneNotifyTitle(p *Pane) string {
@@ -79,7 +84,7 @@ func (a *App) paneNotifyTitle(p *Pane) string {
 }
 
 func (a *App) notifyPane(p *Pane, kind notifyKind, title, body string) {
-	if p == nil || !shouldNotify(config.Prefs, a.paneInView(p), kind) {
+	if p == nil || !shouldNotify(config.Prefs, a.windowFocused(), kind) {
 		return
 	}
 	if title == "" {
@@ -95,7 +100,9 @@ func (a *App) notifyPane(p *Pane, kind notifyKind, title, body string) {
 		a.notifyFn(opts)
 		return
 	}
-	ignore(mygo.NewNotification(opts).Show())
+	if err := mygo.NewNotification(opts).Show(); err != nil {
+		log.Printf("showing notification %s: %v", opts.ID, err)
+	}
 }
 
 func (a *App) notifyAttentionEvent(p *Pane) {

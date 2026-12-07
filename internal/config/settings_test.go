@@ -485,19 +485,26 @@ func TestNotificationPreferencesDefaultAndPersist(t *testing.T) {
 	t.Cleanup(func() { Prefs = old })
 
 	loaded := loadSettings()
-	if !loaded.SystemNotifications || !loaded.DockBadge || !loaded.NotifyAttention ||
+	if !loaded.SystemNotifications || !loaded.NotifyOnlyWhenUnfocused || !loaded.DockBadge || !loaded.NotifyAttention ||
 		!loaded.NotifyDone || !loaded.TerminalNotifications {
 		t.Fatalf("notification prefs should default on: %+v", loaded)
 	}
+	if err := os.WriteFile(Path(), []byte(`{"systemNotifications":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if legacy := loadSettings(); legacy.SystemNotifications || !legacy.NotifyOnlyWhenUnfocused {
+		t.Fatalf("existing settings should keep system notifications off and default the focus filter on: %+v", legacy)
+	}
 	Prefs = loaded
 	Prefs.SystemNotifications = false
+	Prefs.NotifyOnlyWhenUnfocused = false
 	Prefs.DockBadge = false
 	Prefs.NotifyAttention = false
 	Prefs.NotifyDone = false
 	Prefs.TerminalNotifications = false
 	Save()
 	saved := loadSettings()
-	if saved.SystemNotifications || saved.DockBadge || saved.NotifyAttention ||
+	if saved.SystemNotifications || saved.NotifyOnlyWhenUnfocused || saved.DockBadge || saved.NotifyAttention ||
 		saved.NotifyDone || saved.TerminalNotifications {
 		t.Fatalf("false notification prefs were not persisted: %+v", saved)
 	}

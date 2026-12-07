@@ -487,17 +487,19 @@ func TestSettingsNotificationsPage(t *testing.T) {
 	previous := config.Prefs
 	t.Cleanup(func() { config.Prefs = previous })
 	config.Prefs = config.Settings{
-		SystemNotifications:   true,
-		DockBadge:             true,
-		NotifyAttention:       true,
-		NotifyDone:            true,
-		TerminalNotifications: true,
+		SystemNotifications:     true,
+		NotifyOnlyWhenUnfocused: true,
+		DockBadge:               true,
+		NotifyAttention:         true,
+		NotifyDone:              true,
+		TerminalNotifications:   true,
 	}
 	a := &App{settingsPage: settingsNotificationsPage}
 	tt := ui.NewTester(a.settingsView, 720, 800)
 	for _, want := range []string{
 		"Notifications",
 		"Show system notifications",
+		"Only notify when the window is unfocused",
 		"Badge app icon",
 		"Needs attention",
 		"Done",
@@ -506,6 +508,14 @@ func TestSettingsNotificationsPage(t *testing.T) {
 		if !tt.HasText(want) {
 			t.Errorf("notifications page missing %q; texts=%q", want, tt.Texts())
 		}
+	}
+	focusSwitch, ok := tt.AccessByRole(ui.RoleSwitch, "Only notify when the window is unfocused")
+	if !ok {
+		t.Fatal("missing notification focus switch")
+	}
+	tt.ClickAt(focusSwitch.Bounds.X+focusSwitch.Bounds.W/2, midY(focusSwitch.Bounds))
+	if config.Prefs.NotifyOnlyWhenUnfocused {
+		t.Fatal("switch did not disable the notification focus filter")
 	}
 	sw, ok := tt.AccessByRole(ui.RoleSwitch, "Show system notifications")
 	if !ok {
@@ -516,7 +526,8 @@ func TestSettingsNotificationsPage(t *testing.T) {
 		t.Fatal("switch did not disable system notifications")
 	}
 	tt.SetLocale("zh-Hans")
-	if !tt.HasText("通知") || !tt.HasText("显示系统通知") || !tt.HasText("应用图标角标") {
+	if !tt.HasText("通知") || !tt.HasText("显示系统通知") || !tt.HasText("仅窗口不聚焦时触发") ||
+		!tt.HasText("应用图标角标") {
 		t.Fatalf("missing Chinese notification labels: %v", tt.Texts())
 	}
 }

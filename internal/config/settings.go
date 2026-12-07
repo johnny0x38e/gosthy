@@ -129,17 +129,15 @@ type Settings struct {
 	// AgentAutoRename lets installed AI agent hooks name sessions that the
 	// user has not manually renamed.
 	AgentAutoRename bool `json:"agentAutoRename"`
-	// SystemNotifications shows desktop notifications for session events
-	// the user opted into. Terminal OSC notifications have their own switch.
-	SystemNotifications bool `json:"systemNotifications"`
+	// SystemNotifications controls desktop notification delivery.
+	SystemNotifications     bool `json:"systemNotifications"`
+	NotifyOnlyWhenUnfocused bool `json:"notifyOnlyWhenUnfocused"`
 	// DockBadge shows how many sessions need attention on the application
 	// icon (Dock or taskbar).
 	DockBadge bool `json:"dockBadge"`
-	// NotifyAttention posts a notification when a session needs attention
-	// and is not in view.
+	// NotifyAttention posts a notification when a session needs attention.
 	NotifyAttention bool `json:"notifyAttention"`
-	// NotifyDone posts a notification when a program or agent finishes
-	// out of sight.
+	// NotifyDone posts a notification when a program or agent finishes.
 	NotifyDone bool `json:"notifyDone"`
 	// TerminalNotifications lets programs post desktop notifications with
 	// OSC 9 or OSC 777.
@@ -217,7 +215,7 @@ func loadSettings() Settings {
 	defaults := Settings{
 		GlassIntensity: DefaultGlassIntensity, UnfocusedPaneOpacity: DefaultUnfocusedPaneOpacity,
 		ActivityIndicators: true, AgentAutoRename: true, SystemNotifications: true, DockBadge: true,
-		NotifyAttention: true, NotifyDone: true, TerminalNotifications: true,
+		NotifyOnlyWhenUnfocused: true, NotifyAttention: true, NotifyDone: true, TerminalNotifications: true,
 		TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
 		FontSmoothing: true, BackgroundImageOpacity: DefaultBackgroundImageOpacity,
 	}
