@@ -120,7 +120,11 @@ func (a *App) serverSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 			}
 			ui.Image(c, picture).Size(44, 44).Shrink(0)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(c, session.ProcessName).FontSize(14.5).FontWeight(600).TextColor(k.Text).SingleLine()
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, session.ProcessName).FontSize(14.5).FontWeight(600).TextColor(k.Text).
+						SingleLine().Ellipsis("…").MinWidth(0)
+					versionBadge(c, k, m, runningServerVersionLabel(a.hello.BuildVersion))
+				})
 				ui.Text(c, a.serverUptimeText(messages, now)).
 					FontSize(m.noteFont).TextColor(k.TextMuted).SingleLine().Ellipsis("…")
 			})
@@ -128,7 +132,7 @@ func (a *App) serverSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 		})
 	})
 	if a.serverStale && a.serverIsRunning() {
-		ui.Text(c, messages.ServerRestartPending()).FontSize(m.noteFont).TextColor(k.TextFaint)
+		settingsNote(c, k, m, messages.ServerRestartPending())
 	}
 
 	// Session & socket details card.

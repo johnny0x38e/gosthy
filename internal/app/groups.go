@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	folderHeaderH = 24
-	folderChipH   = 22
+	folderHeaderH    = 24
+	folderChipH      = 22
+	folderChipMargin = 2
 )
 
 type groupedTab struct {
@@ -224,13 +225,13 @@ func (a *App) groupedTabStrip(c *ui.Context, k *theme.Colors) {
 
 	chipWidths := make([]float32, len(groups))
 	tabWidths := make([][]float32, len(groups))
-	total := float32(4) // track padding
+	total := float32(5) // padding 2+2 and the 0.5 border on each side
 	for gi, g := range groups {
 		if gi > 0 {
 			total += 5 // inter-group separator + gap
 		}
 		chipWidths[gi] = folderChipWidth(c, g)
-		total += chipWidths[gi] + 2
+		total += chipWidths[gi] + folderChipMargin*2
 		if !g.Collapsed {
 			tabWidths[gi] = make([]float32, len(g.Tabs))
 			for ti, item := range g.Tabs {
@@ -272,7 +273,7 @@ func (a *App) groupedTabStrip(c *ui.Context, k *theme.Colors) {
 func (a *App) folderTabChip(c *ui.Context, k *theme.Colors, g folderGroup, width float32) {
 	chip := ui.Row(c.Key("tab-folder-"+g.Key)).
 		Height(folderChipH).Basis(width).Shrink(0).
-		Padding(0, 7, 0, 7).Margin(0, 2, 0, 2).Gap(4).
+		Padding(0, 7, 0, 7).Margin(0, folderChipMargin, 0, folderChipMargin).Gap(4).
 		AlignItems(ui.Center).Radius(folderChipH / 2).
 		Cursor(ui.CursorPointer).
 		Role(ui.RoleButton).Label(g.Label).Tooltip(g.Tooltip)

@@ -131,6 +131,7 @@ func (a *App) hostPanel(c *ui.Context, k *theme.Colors, name, glyph string) {
 	}
 	ui.Column(c).Gap(7).Children(func() {
 		row(messages.Server(), messages.ServerUptime(a.hello.PID, roundDur(time.Since(a.hello.Started))))
+		row(messages.Version(), runningServerVersionLabel(a.hello.BuildVersion))
 		row(messages.Sessions(), messages.HostSessionCounts(sessions, running))
 	})
 }

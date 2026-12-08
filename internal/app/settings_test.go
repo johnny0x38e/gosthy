@@ -1031,9 +1031,10 @@ func TestSettingsServerPageUI(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	a := &App{
 		hello: session.Hello{
-			PID:     4242,
-			Started: time.Now().Add(-5 * time.Minute),
-			Exe:     "/Applications/Gosthy.app/Contents/MacOS/Gosthy",
+			PID:          4242,
+			Started:      time.Now().Add(-5 * time.Minute),
+			BuildVersion: "0.1.17",
+			Exe:          "/Applications/Gosthy.app/Contents/MacOS/Gosthy",
 		},
 		tabs: []*Tab{
 			tabOf(10, "work", paneWith(1, "claude", "/tmp/proj", false)),
@@ -1062,6 +1063,7 @@ func TestSettingsServerPageUI(t *testing.T) {
 		"Restart Server…",
 		"Socket",
 		"Server Version",
+		"v0.1.17",
 		"Bundled with Gosthy.",
 	} {
 		if !tt.HasText(want) {
@@ -1071,6 +1073,18 @@ func TestSettingsServerPageUI(t *testing.T) {
 	if tt.HasText("another Gosthy version") {
 		t.Fatalf("unexpected restart note: %q", tt.Texts())
 	}
+	version, versionOK := tt.Find("v0.1.17")
+	restart, restartOK := tt.Find("Restart Server…")
+	if !versionOK || !restartOK || version.X+version.W > restart.X ||
+		version.Y > restart.Y+restart.H || version.Y+version.H < restart.Y {
+		t.Errorf("running version badge %+v should sit by the title, left of Restart %+v", version, restart)
+	}
+	a.hello.BuildVersion = ""
+	tt.Frame()
+	if tt.HasText("v0.1.17") {
+		t.Errorf("hero should omit version when the server does not report one; texts=%q", tt.Texts())
+	}
+
 	a.serverStale = true
 	tt.Frame()
 	if !tt.HasText("another Gosthy version") {
@@ -1089,6 +1103,57 @@ func TestSettingsServerPageUI(t *testing.T) {
 		if !tt.HasText(want) {
 			t.Errorf("Chinese Server page missing %q; texts=%q", want, tt.Texts())
 		}
+	}
+}
+
+func TestSettingsServerRestartNoteSpacing(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	a := &App{
+		hello: session.Hello{
+			PID:     4242,
+			Started: time.Now().Add(-5 * time.Minute),
+		},
+		serverStale:  true,
+		settingsPage: settingsServerPage,
+	}
+	m := settingsStyle()
+	find := func(tt *ui.Tester, name string) ui.Rect {
+		t.Helper()
+		for _, access := range tt.AccessAll() {
+			if access.Name == name && access.Bounds.H > 0 {
+				return access.Bounds
+			}
+		}
+		t.Fatalf("missing %q: %v", name, tt.Texts())
+		return ui.Rect{}
+	}
+
+	for _, locale := range []string{"en", "zh-Hans"} {
+		t.Run(locale, func(t *testing.T) {
+			tt := ui.NewTester(a.settingsView, 720, 680)
+			tt.SetLocale(locale)
+			tt.Frame()
+			messages := locales.In(locale)
+			note := find(tt, messages.ServerRestartPending())
+			restart := find(tt, messages.RestartServerEllipsis())
+			socket := find(tt, messages.ServerSocket())
+			gapAbove := note.Y - (restart.Y + restart.H)
+			gapBelow := socket.Y - (note.Y + note.H)
+			if gapAbove >= m.contentGap+14 {
+				t.Errorf("restart note sits %.1f below Restart, want it pulled toward the server card", gapAbove)
+			}
+			if gapAbove >= gapBelow {
+				t.Errorf("restart note is not closer to the server card than to Socket: above=%.1f below=%.1f note=%+v",
+					gapAbove, gapBelow, note)
+			}
+		})
+	}
+
+	narrow := ui.NewTester(a.settingsView, 520, 680)
+	narrow.Frame()
+	note := find(narrow, locales.In("en").ServerRestartPending())
+	if note.H <= 18 {
+		t.Errorf("restart note should wrap at a narrow settings width: %+v", note)
 	}
 }
 

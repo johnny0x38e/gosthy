@@ -1024,11 +1024,11 @@ func (msgs Messages) BackgroundImagePanes() string {
 	return Catalog.Format(msgs.locale, "backgroundImagePanes", nil)
 }
 
-// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; lower its opacity when the text becomes hard to read."
+// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. Lower its opacity when the text becomes hard to read."
 // in the language the app shows.
 func BackgroundImageDetail() string { return In(i18n.Locale()).BackgroundImageDetail() }
 
-// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. The picture draws behind the text; lower its opacity when the text becomes hard to read."
+// BackgroundImageDetail says "PNG, JPEG, GIF, WebP, or BMP. Lower its opacity when the text becomes hard to read."
 // in the language of msgs.
 func (msgs Messages) BackgroundImageDetail() string {
 	return Catalog.Format(msgs.locale, "backgroundImageDetail", nil)
@@ -1262,16 +1262,6 @@ func DiscretionaryLigaturesDetail() string { return In(i18n.Locale()).Discretion
 // in the language of msgs.
 func (msgs Messages) DiscretionaryLigaturesDetail() string {
 	return Catalog.Format(msgs.locale, "discretionaryLigaturesDetail", nil)
-}
-
-// FontFeaturesDescription says "Contextual alternates and standard ligatures start on, and discretionary ligatures start off. Turn a switch off to di…"
-// in the language the app shows.
-func FontFeaturesDescription() string { return In(i18n.Locale()).FontFeaturesDescription() }
-
-// FontFeaturesDescription says "Contextual alternates and standard ligatures start on, and discretionary ligatures start off. Turn a switch off to di…"
-// in the language of msgs.
-func (msgs Messages) FontFeaturesDescription() string {
-	return Catalog.Format(msgs.locale, "fontFeaturesDescription", nil)
 }
 
 // Cursor says "Cursor"
@@ -2606,16 +2596,6 @@ func (msgs Messages) CopyOnSelect() string {
 	return Catalog.Format(msgs.locale, "copyOnSelect", nil)
 }
 
-// CopyOnSelectDescription says "Copies a terminal selection to the clipboard as the selection ends, with a toast that goes after a moment."
-// in the language the app shows.
-func CopyOnSelectDescription() string { return In(i18n.Locale()).CopyOnSelectDescription() }
-
-// CopyOnSelectDescription says "Copies a terminal selection to the clipboard as the selection ends, with a toast that goes after a moment."
-// in the language of msgs.
-func (msgs Messages) CopyOnSelectDescription() string {
-	return Catalog.Format(msgs.locale, "copyOnSelectDescription", nil)
-}
-
 // CopiedToClipboard says "Copied to clipboard"
 // in the language the app shows.
 func CopiedToClipboard() string { return In(i18n.Locale()).CopiedToClipboard() }
@@ -2988,11 +2968,11 @@ func (msgs Messages) NotifyDone() string {
 	return Catalog.Format(msgs.locale, "notifyDone", nil)
 }
 
-// NotifyDoneDetail says "An agent turn or a program that ran in the background has finished."
+// NotifyDoneDetail says "An Agent turn or a program that ran in the background has finished."
 // in the language the app shows.
 func NotifyDoneDetail() string { return In(i18n.Locale()).NotifyDoneDetail() }
 
-// NotifyDoneDetail says "An agent turn or a program that ran in the background has finished."
+// NotifyDoneDetail says "An Agent turn or a program that ran in the background has finished."
 // in the language of msgs.
 func (msgs Messages) NotifyDoneDetail() string {
 	return Catalog.Format(msgs.locale, "notifyDoneDetail", nil)
@@ -3050,11 +3030,11 @@ func (msgs Messages) AgentSessionHooks() string {
 	return Catalog.Format(msgs.locale, "agentSessionHooks", nil)
 }
 
-// AgentSessionHooksDescription says "Install hooks so AI coding agents report their exact running, attention, and completion states to Gosthy."
+// AgentSessionHooksDescription says "Install hooks so Agents report running, attention, and completion states to Gosthy."
 // in the language the app shows.
 func AgentSessionHooksDescription() string { return In(i18n.Locale()).AgentSessionHooksDescription() }
 
-// AgentSessionHooksDescription says "Install hooks so AI coding agents report their exact running, attention, and completion states to Gosthy."
+// AgentSessionHooksDescription says "Install hooks so Agents report running, attention, and completion states to Gosthy."
 // in the language of msgs.
 func (msgs Messages) AgentSessionHooksDescription() string {
 	return Catalog.Format(msgs.locale, "agentSessionHooksDescription", nil)
@@ -3070,21 +3050,21 @@ func (msgs Messages) SessionNaming() string {
 	return Catalog.Format(msgs.locale, "sessionNaming", nil)
 }
 
-// AgentAutoRename says "Allow agents to name sessions"
+// AgentAutoRename says "Allow Agents to name sessions"
 // in the language the app shows.
 func AgentAutoRename() string { return In(i18n.Locale()).AgentAutoRename() }
 
-// AgentAutoRename says "Allow agents to name sessions"
+// AgentAutoRename says "Allow Agents to name sessions"
 // in the language of msgs.
 func (msgs Messages) AgentAutoRename() string {
 	return Catalog.Format(msgs.locale, "agentAutoRename", nil)
 }
 
-// AgentAutoRenameDetail says "Automatically name tabs from the task sent to an AI agent unless you renamed the tab yourself."
+// AgentAutoRenameDetail says "Automatically name tabs from the task sent to an Agent unless you renamed the tab yourself."
 // in the language the app shows.
 func AgentAutoRenameDetail() string { return In(i18n.Locale()).AgentAutoRenameDetail() }
 
-// AgentAutoRenameDetail says "Automatically name tabs from the task sent to an AI agent unless you renamed the tab yourself."
+// AgentAutoRenameDetail says "Automatically name tabs from the task sent to an Agent unless you renamed the tab yourself."
 // in the language of msgs.
 func (msgs Messages) AgentAutoRenameDetail() string {
 	return Catalog.Format(msgs.locale, "agentAutoRenameDetail", nil)
@@ -3358,6 +3338,16 @@ func ServerBundledWithGosthy() string { return In(i18n.Locale()).ServerBundledWi
 // in the language of msgs.
 func (msgs Messages) ServerBundledWithGosthy() string {
 	return Catalog.Format(msgs.locale, "serverBundledWithGosthy", nil)
+}
+
+// Version says "Version"
+// in the language the app shows.
+func Version() string { return In(i18n.Locale()).Version() }
+
+// Version says "Version"
+// in the language of msgs.
+func (msgs Messages) Version() string {
+	return Catalog.Format(msgs.locale, "version", nil)
 }
 
 // ServerExecutable says "Executable"

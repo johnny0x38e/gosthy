@@ -300,13 +300,14 @@ func (s *Server) do(req Request) (any, error) {
 		case <-time.After(3 * time.Second):
 		}
 		return Hello{
-			Version:   ProtocolVersion,
-			PID:       os.Getpid(),
-			Started:   s.started,
-			Host:      host,
-			Exe:       s.exe,
-			ExeTime:   s.exeTime,
-			ExeDigest: s.exeDigest,
+			Version:      ProtocolVersion,
+			BuildVersion: sessionVersion(),
+			PID:          os.Getpid(),
+			Started:      s.started,
+			Host:         host,
+			Exe:          s.exe,
+			ExeTime:      s.exeTime,
+			ExeDigest:    s.exeDigest,
 		}, nil
 	case "list":
 		s.mu.Lock()

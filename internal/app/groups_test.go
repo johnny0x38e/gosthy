@@ -102,21 +102,49 @@ func TestHorizontalTabBarFolderGroupsUI(t *testing.T) {
 
 			t1 := tabOf(10, "api-1", paneWith(1, "zsh", "/tmp/proj-api", true))
 			t2 := tabOf(20, "web-1", paneWith(2, "node", "/tmp/proj-web", false))
-			a := &App{tabs: []*Tab{t1, t2}, active: 0}
+			t3 := tabOf(30, "cli-1", paneWith(3, "go", "/tmp/proj-cli", false))
+			a := &App{tabs: []*Tab{t1, t2, t3}, active: 0}
 
-			tt := ui.NewTester(a.view, 900, 640)
+			tt := ui.NewTester(a.view, 1000, 640)
 			tt.Frame()
 
-			if !tt.HasText("proj-api") || !tt.HasText("proj-web") {
+			if !tt.HasText("proj-api") || !tt.HasText("proj-web") || !tt.HasText("proj-cli") {
 				t.Fatalf("horizontal grouped tabs missing folder chips; texts=%q", tt.Texts())
 			}
 
-			if err := tt.Click("proj-web"); err != nil {
-				t.Fatalf("click proj-web chip: %v", err)
+			for _, name := range []string{"proj-api", "proj-web", "proj-cli"} {
+				if err := tt.Click(name); err != nil {
+					t.Fatalf("click %s chip: %v", name, err)
+				}
+				tt.Frame()
 			}
-			tt.Frame()
-			if !a.folderFolded[folderGroupKey("/tmp/proj-web")] {
-				t.Fatal("expected proj-web folder collapsed")
+			for _, dir := range []string{"/tmp/proj-api", "/tmp/proj-web", "/tmp/proj-cli"} {
+				if !a.folderFolded[folderGroupKey(dir)] {
+					t.Fatalf("expected %s folder collapsed", dir)
+				}
+			}
+
+			track, ok := tt.AccessByRole(ui.RoleTabList, "Tabs")
+			if !ok {
+				t.Fatal("missing tab track")
+			}
+			first, ok := tt.AccessByRole(ui.RoleButton, "proj-api")
+			if !ok {
+				t.Fatal("missing first folder chip")
+			}
+			last, ok := tt.AccessByRole(ui.RoleButton, "proj-cli")
+			if !ok {
+				t.Fatal("missing last folder chip")
+			}
+			left := first.Bounds.X - track.Bounds.X
+			right := track.Bounds.X + track.Bounds.W - (last.Bounds.X + last.Bounds.W)
+			if left < 3 || right < 3 {
+				t.Errorf("chip inset too small: left=%v right=%v first=%+v last=%+v track=%+v",
+					left, right, first.Bounds, last.Bounds, track.Bounds)
+			}
+			if abs(left-right) > 0.5 {
+				t.Errorf("chip outer spacing differs: left=%v right=%v first=%+v last=%+v track=%+v",
+					left, right, first.Bounds, last.Bounds, track.Bounds)
 			}
 		})
 	}

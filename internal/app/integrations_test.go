@@ -112,7 +112,7 @@ func TestIntegrationsSettingsPageUI(t *testing.T) {
 
 	for _, want := range []string{
 		"Integrations",
-		"Allow agents to name sessions",
+		"Allow Agents to name sessions",
 		"Agent Session Hooks",
 		"Claude Code",
 		"Codex",
@@ -173,7 +173,7 @@ func TestIntegrationsSettingsPageUI(t *testing.T) {
 		t.Errorf("expected Installed badge and Uninstall button; texts=%q", tt.Texts())
 	}
 
-	if err := tt.Click("Allow agents to name sessions"); err != nil {
+	if err := tt.Click("Allow Agents to name sessions"); err != nil {
 		t.Fatalf("toggle auto-rename: %v", err)
 	}
 	tt.Frame()

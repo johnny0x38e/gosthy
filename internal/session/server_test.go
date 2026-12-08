@@ -64,6 +64,9 @@ func TestServer(t *testing.T) {
 	if err != nil || h.Version != ProtocolVersion {
 		t.Fatalf("hello %+v %v", h, err)
 	}
+	if h.BuildVersion != sessionVersion() {
+		t.Errorf("hello BuildVersion = %q, want %q", h.BuildVersion, sessionVersion())
+	}
 	t.Logf("host %+v", h.Host)
 	info, err := c.Create(CreateOptions{Command: []string{shell}, Dir: work, Cols: 80, Rows: 24})
 	if err != nil {

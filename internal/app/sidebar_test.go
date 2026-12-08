@@ -600,7 +600,7 @@ func assertHostButton(t *testing.T, tt *ui.Tester, popoverOpen bool) {
 	}
 	for _, text := range tt.Texts() {
 		switch text {
-		case "This Mac", "This PC", "This computer", "Chip", "Memory":
+		case "This Mac", "This PC", "This computer", "Chip", "Memory", "Version":
 			t.Errorf("host-info popover is open without a click: %q", text)
 		}
 	}
@@ -663,6 +663,14 @@ func TestHostButtonLayouts(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("MacBook Pro") || !tt.HasText("Apple M4") || !tt.HasText(thisMachine(locales.In("en"))) {
 		t.Fatalf("popover missing host info; texts %q", tt.Texts())
+	}
+	if tt.HasText("Version") {
+		t.Fatalf("popover should omit version when the server does not report one; texts %q", tt.Texts())
+	}
+	a.hello.BuildVersion = "0.2.0"
+	tt.Frame()
+	if !tt.HasText("Version") || !tt.HasText("v0.2.0") {
+		t.Fatalf("popover missing running server version; texts %q", tt.Texts())
 	}
 	panel, ok := tt.Find("MacBook Pro")
 	if !ok {
