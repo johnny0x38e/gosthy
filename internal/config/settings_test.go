@@ -13,6 +13,16 @@ import (
 	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
+func TestAppearanceDefaults(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	settings := loadSettings()
+	if settings.GlassIntensity != 20 || settings.UnfocusedPaneOpacity != 0.5 ||
+		SidebarDefaultW != 272 || settings.BackgroundImageOpacity != 0.2 ||
+		settings.BackgroundBlur != 0 || settings.BackgroundScope() != BackgroundImageWindow {
+		t.Fatalf("unexpected appearance defaults: %+v, sidebar width %v", settings, SidebarDefaultW)
+	}
+}
+
 func TestLoadGlassIntensity(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	for _, tc := range []struct {
@@ -270,7 +280,7 @@ func TestBackgroundImagePreferences(t *testing.T) {
 	t.Cleanup(func() { Prefs = old })
 
 	settings := loadSettings()
-	if settings.BackgroundFit() != BackgroundImageCover || settings.BackgroundScope() != BackgroundImagePanes {
+	if settings.BackgroundFit() != BackgroundImageCover || settings.BackgroundScope() != BackgroundImageWindow {
 		t.Fatalf("default fit=%q scope=%q", settings.BackgroundFit(), settings.BackgroundScope())
 	}
 	if settings.BackgroundImageOpacity != DefaultBackgroundImageOpacity {
@@ -312,9 +322,9 @@ func TestBackgroundImagePreferences(t *testing.T) {
 			t.Errorf("NormalizeBackgroundFit(%q)=%q, want %q", tc.in, got, tc.want)
 		}
 	}
-	if NormalizeBackgroundScope("panes") != BackgroundImagePanes ||
-		NormalizeBackgroundScope(" FILL ") != BackgroundImagePanes {
-		t.Errorf("scope fallback: %q %q", NormalizeBackgroundScope("panes"), NormalizeBackgroundScope(" FILL "))
+	if NormalizeBackgroundScope(" Panes ") != BackgroundImagePanes ||
+		NormalizeBackgroundScope(" FILL ") != BackgroundImageWindow {
+		t.Errorf("scope fallback: %q %q", NormalizeBackgroundScope(" Panes "), NormalizeBackgroundScope(" FILL "))
 	}
 }
 
