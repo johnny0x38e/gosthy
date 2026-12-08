@@ -255,9 +255,7 @@ func TestSidebarUI(t *testing.T) {
 	if abs(midY(toggle)-midY(plus)) > 1.5 {
 		t.Errorf("toggle and + should share the traffic-light row: toggle=%+v plus=%+v", toggle, plus)
 	}
-	if abs(toggle.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 {
-		t.Errorf("toggle should sit to the right of +: plus=%+v toggle=%+v", plus, toggle)
-	}
+	assertSidebarActionOrder(t, tt, false)
 	host, ok := hostButton(tt)
 	if !ok {
 		t.Fatal("host button missing from the sidebar header")
@@ -948,14 +946,21 @@ func TestSidebarResizeDrag(t *testing.T) {
 					t.Fatalf("drag to %v: settings width %v, sidebar width %v, want %v",
 						step.dx, sidebarWidth(), nav.Bounds.W, step.width)
 				}
-				plus, plusOK := tt.Find("New Session")
 				toggle, toggleOK := tt.Find("Toggle Sidebar")
-				wantRight := nav.Bounds.X + nav.Bounds.W - rightInset
-				if !plusOK || !toggleOK || abs(toggle.X+toggle.W-wantRight) > 0.5 ||
-					abs(toggle.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 {
-					t.Errorf("at width %v: plus %+v and toggle %+v should end at x=%v",
-						step.width, plus, toggle, wantRight)
+				if pos == config.TabBarRight {
+					wantRight := nav.Bounds.X + nav.Bounds.W - rightInset
+					if !toggleOK || abs(toggle.X+toggle.W-wantRight) > 0.5 {
+						t.Errorf("at width %v: toggle %+v should end at x=%v",
+							step.width, toggle, wantRight)
+					}
+				} else {
+					wantLeft := nav.Bounds.X + chromeLeft(ui.TitleBar{})
+					if !toggleOK || abs(toggle.X-wantLeft) > 0.5 {
+						t.Errorf("at width %v: toggle %+v should start at x=%v",
+							step.width, toggle, wantLeft)
+					}
 				}
+				assertSidebarActionOrder(t, tt, pos == config.TabBarRight)
 			}
 			tt.Release(x-direction*100, y)
 			raw, err := os.ReadFile(config.Path())
@@ -1348,5 +1353,43 @@ func TestSidebarPaneChildChrome(t *testing.T) {
 	}
 	if blueBias(hovered)-blueBias(ic) > 12 {
 		t.Errorf("hover used a blue selected fill: hover=%v idle=%v", hovered, ic)
+	}
+}
+
+func TestSidebarHeaderActionOrder(t *testing.T) {
+	_, tt := newTestApp(t)
+	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
+		t.Run(pos, func(t *testing.T) {
+			config.Prefs.TabBarPosition = pos
+			if pos == config.TabBarRight {
+				tt.SetTitleBar(ui.TitleBar{Right: 100})
+			} else {
+				tt.SetTitleBar(ui.TitleBar{})
+			}
+			tt.Frame()
+			assertSidebarActionOrder(t, tt, pos == config.TabBarRight)
+		})
+	}
+}
+
+func assertSidebarActionOrder(t *testing.T, tt *ui.Tester, right bool) {
+	t.Helper()
+	toggle, tok := tt.Find("Toggle Sidebar")
+	eye, eok := tt.Find("Activity View")
+	plus, pok := tt.Find("New Session")
+	if !tok || !eok || !pok {
+		t.Fatalf("sidebar actions missing: toggle=%v activity=%v plus=%v", tok, eok, pok)
+	}
+	if abs(midY(toggle)-midY(eye)) > 1.5 || abs(midY(eye)-midY(plus)) > 1.5 {
+		t.Errorf("sidebar actions should share a row: toggle=%+v activity=%+v plus=%+v", toggle, eye, plus)
+	}
+	if right {
+		if abs(eye.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 || abs(toggle.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
+			t.Errorf("right sidebar order should be new session, activity, toggle: plus=%+v activity=%+v toggle=%+v", plus, eye, toggle)
+		}
+		return
+	}
+	if abs(eye.X-toggle.X-toggle.W-sidebarHeaderGap) > 0.5 || abs(plus.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
+		t.Errorf("left sidebar order should be toggle, activity, new session: toggle=%+v activity=%+v plus=%+v", toggle, eye, plus)
 	}
 }

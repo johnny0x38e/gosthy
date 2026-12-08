@@ -57,6 +57,7 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 				}
 			}
 			if config.Prefs.VerticalTabs() {
+				assertSidebarActionOrder(t, tt, position == config.TabBarRight)
 				toggle, ok := tt.Find("Toggle Sidebar")
 				if !ok || abs(midY(toggle)-bar.Bottom/2) > 0.5 || toggle.X+toggle.W > width-bar.Right {
 					t.Errorf(
@@ -94,6 +95,104 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
 	if !ok || abs(sheet.Bounds.Y-bar.Bottom) > 0.5 {
 		t.Errorf("settings sheet %+v should start below the caption", sheet.Bounds)
+	}
+}
+
+func TestWindowsCompactDividers(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+	windowsChrome = true
+	_, tt := newTestApp(t)
+	const width, height = 800, 500
+	bar := ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH}
+	tt.SetSize(width, height)
+	tt.SetTitleBar(bar)
+
+	config.Prefs.PaneStyle = config.PaneComfortable
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	tt.Frame()
+	settleSidebar(tt)
+	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider"); ok {
+		t.Fatal("comfortable Windows chrome drew a compact caption divider")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider"); ok {
+		t.Fatal("comfortable Windows chrome drew a tab bar divider")
+	}
+
+	windowsChrome = false
+	config.Prefs.PaneStyle = config.PaneCompact
+	tt.Frame()
+	settleSidebar(tt)
+	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider"); ok {
+		t.Fatal("non-Windows compact chrome drew a caption divider")
+	}
+	windowsChrome = true
+
+	checkCaption := func(t *testing.T, wantX, wantW, wantY float32) {
+		t.Helper()
+		line, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider")
+		if !ok {
+			t.Fatal("missing Caption Divider")
+		}
+		if abs(line.Bounds.Y-wantY) > 0.5 || abs(line.Bounds.H-1) > 0.5 {
+			t.Errorf("Caption Divider %+v: want y=%v h=1", line.Bounds, wantY)
+		}
+		if abs(line.Bounds.X-wantX) > 0.5 || abs(line.Bounds.W-wantW) > 0.5 {
+			t.Errorf("Caption Divider %+v: want x=%v w=%v", line.Bounds, wantX, wantW)
+		}
+		if _, ok := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider"); ok {
+			t.Error("Caption Divider layout also drew a Tab Bar Divider")
+		}
+	}
+
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = false
+	tt.Frame()
+	settleSidebar(tt)
+	nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+	if !ok {
+		t.Fatal("missing left sidebar")
+	}
+	checkCaption(t, nav.Bounds.W, float32(width)-nav.Bounds.W, bar.Bottom)
+
+	config.Prefs.TabBarPosition = config.TabBarRight
+	tt.Frame()
+	settleSidebar(tt)
+	nav, ok = tt.AccessByRole(ui.RoleNavigation, "Sessions")
+	if !ok {
+		t.Fatal("missing right sidebar")
+	}
+	checkCaption(t, 0, float32(width)-nav.Bounds.W, bar.Bottom)
+
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = true
+	tt.Frame()
+	settleSidebar(tt)
+	checkCaption(t, 0, width, bar.Bottom)
+
+	config.Prefs.SidebarCollapsed = false
+	config.Prefs.TabBarPosition = config.TabBarTop
+	tt.Frame()
+	checkCaption(t, 0, width, bar.Bottom)
+
+	config.Prefs.TabBarPosition = config.TabBarBottom
+	tt.Frame()
+	caption, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider")
+	if !ok {
+		t.Fatal("tabs on bottom missing Caption Divider")
+	}
+	if abs(caption.Bounds.X) > 0.5 || abs(caption.Bounds.W-width) > 0.5 ||
+		abs(caption.Bounds.Y-bar.Bottom) > 0.5 || abs(caption.Bounds.H-1) > 0.5 {
+		t.Errorf("tabs on bottom Caption Divider %+v, want full width at y=%v", caption.Bounds, bar.Bottom)
+	}
+	tabLine, ok := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider")
+	if !ok {
+		t.Fatal("tabs on bottom missing Tab Bar Divider")
+	}
+	if abs(tabLine.Bounds.X) > 0.5 || abs(tabLine.Bounds.W-width) > 0.5 ||
+		abs(tabLine.Bounds.Y-(float32(height)-titleH)) > 0.5 || abs(tabLine.Bounds.H-1) > 0.5 {
+		t.Errorf("Tab Bar Divider %+v, want full width at y=%v", tabLine.Bounds, float32(height)-titleH)
 	}
 }
 
