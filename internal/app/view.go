@@ -793,8 +793,8 @@ func (a *App) paneTerminal(
 }
 
 // unfocusedVeilAlpha is how much of the pane's own background covers the
-// content of a pane without the focus, as Ghostty's unfocused-split-opacity:
-// 1 leaves the content as it is, and 0 hides it.
+// content of a pane without the focus: the inverse of Ghostty's
+// unfocused-split-opacity, where 1 leaves the content as it is and 0 hides it.
 func unfocusedVeilAlpha(focused bool) float32 {
 	if focused {
 		return 0
@@ -913,8 +913,8 @@ func styleFlatPaneCard(
 }
 
 // paintPaneSurface fills a pane behind its header and terminal, with the
-// glass tone when the material is on and the palette color otherwise, over
-// the background picture.
+// glass tone when the material is on and the palette color otherwise,
+// under the background picture.
 func paintPaneSurface(
 	card ui.Element,
 	tint ui.Color,
@@ -1003,7 +1003,8 @@ func glassEdge(e ui.Element, radius, strength float32) {
 	})
 }
 
-// glassSurfaceEdge replaces the native material's rim on panes and tabs.
+// glassSurfaceEdge replaces the native material's rim on selected glass
+// pills.
 // The dark outer line gives the white highlight contrast on light surfaces.
 func glassSurfaceEdge(e ui.Element, radius, strength float32) {
 	e.DrawOver(func(p *ui.Painter, r ui.Rect) { paintGlassSurfaceEdge(p, r, radius, strength) })

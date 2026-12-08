@@ -12,7 +12,11 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### English
 
+- Set the defaults for new settings: 20% glass transparency, 50% unfocused pane opacity, a 272 px sidebar, and 20% background image opacity. Background images start sharp and apply to the whole window.
+
 ### 简体中文
+
+- 新设置默认使用玻璃透明度 20%、失焦窗格不透明度 50%、侧栏宽度 272 px、背景图片不透明度 20%；背景模糊默认 0%，背景图片默认适用于整个窗口。
 
 ## [v0.2.2] - 2026-12-08
 
