@@ -12,6 +12,12 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### English
 
+### 简体中文
+
+## [v0.2.2] - 2026-12-08
+
+### English
+
 - Show the running Gosthy Server version in Settings → Gosthy Server and the current-device popover, separately from the installed app version.
 - Keep collapsed folder chips inside the horizontal tab track, with the same outer spacing as the first chip.
 - Sit the Gosthy Server restart notice with the same caption spacing as other Settings helper text.
