@@ -12,77 +12,191 @@ import (
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
-// A caption above the panes leaves their buttons at the edge of the card.
-func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+func forceWindowsChrome(t *testing.T) {
+	t.Helper()
 	previous := windowsChrome
 	t.Cleanup(func() { windowsChrome = previous })
 	windowsChrome = true
+}
+
+func windowsCaptionBar() ui.TitleBar {
+	return ui.TitleBar{Height: windowsTitleH, Right: windowsCaptionButtonsW, Bottom: windowsTitleH}
+}
+
+func paneCloseRightInset(t *testing.T, a *App, tt *ui.Tester, p *Pane) float32 {
+	t.Helper()
+	a.tab().setFocus(p)
+	a.focusReq = p
+	tt.Frame()
+	if p.bounds.W > 0 && p.bounds.H > 0 {
+		tt.Move(p.bounds.X+p.bounds.W-12, p.bounds.Y+10)
+		tt.Frame()
+	}
+	closePane, ok := tt.Find("Close Pane")
+	if !ok {
+		t.Fatalf("missing Close Pane; pane=%+v texts %q", p.bounds, tt.Texts())
+	}
+	return p.bounds.X + p.bounds.W - (closePane.X + closePane.W)
+}
+
+// Windows keeps native caption buttons and an empty caption row that
+// follows the layout: over the workspace when the sidebar is on the left
+// or collapsed, in the right sidebar's header when that sidebar is open,
+// in the top tab bar, and above the workspace when tabs are at the bottom.
+func TestWindowsChromeLayouts(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	forceWindowsChrome(t)
 	a, tt := newTestApp(t)
 	const width = 640
-	bar := ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH}
+	bar := windowsCaptionBar()
 	tt.SetSize(width, 400)
 	tt.SetTitleBar(bar)
-	// The close button belongs to a pane of a split tab: a tab's last pane
-	// leaves closing to its window.
 	a.split(false)
 	tt.Frame()
 
-	for _, position := range []string{config.TabBarLeft, config.TabBarRight, config.TabBarTop, config.TabBarBottom} {
-		config.Prefs.TabBarPosition = position
-		for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
-			config.Prefs.PaneStyle = style
+	for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
+		config.Prefs.PaneStyle = style
+		config.Prefs.SidebarCollapsed = false
+		config.Prefs.SidebarWidth = 0
+
+		t.Run("left/"+style, func(t *testing.T) {
+			config.Prefs.TabBarPosition = config.TabBarLeft
 			tt.Frame()
 			settleSidebar(tt)
-			// Pane bounds are sampled from the preceding layout.
+			tt.Frame()
+			nav, navOK := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+			title, titleOK := tt.AccessByRole(ui.RoleBanner, "Title Bar")
+			if !navOK || nav.Bounds.Y != 0 {
+				t.Errorf("sidebar %+v should start at y=0", nav.Bounds)
+			}
+			if !titleOK || title.Bounds.Y != 0 || title.Bounds.H != bar.Bottom {
+				t.Errorf("caption row %+v should sit at the top of the workspace", title.Bounds)
+			}
+			if abs(title.Bounds.X-nav.Bounds.W) > 1 {
+				t.Errorf("caption row x=%v should start after sidebar width %v", title.Bounds.X, nav.Bounds.W)
+			}
+			if title.Bounds.X+title.Bounds.W < width-1 {
+				t.Errorf("caption row %+v should reach the window's right edge", title.Bounds)
+			}
+			assertWindowsPaneBelowCaption(t, a, tt, bar.Bottom)
+			assertTopPanesShareRightInset(t, a, tt)
+			toggle, ok := tt.Find("Toggle Sidebar")
+			if !ok || toggle.X+toggle.W > nav.Bounds.X+nav.Bounds.W {
+				t.Errorf("sidebar toggle %+v should live in the sidebar, not the caption row", toggle)
+			}
+			if _, ok := tt.Find("New Session"); !ok {
+				t.Fatal("left sidebar lost New Session")
+			}
+		})
+
+		t.Run("right/"+style, func(t *testing.T) {
+			config.Prefs.TabBarPosition = config.TabBarRight
+			tt.Frame()
+			settleSidebar(tt)
+			tt.Frame()
+			nav, navOK := tt.AccessByRole(ui.RoleNavigation, "Sessions")
+			if !navOK || nav.Bounds.Y != 0 {
+				t.Errorf("sidebar %+v should start at y=0", nav.Bounds)
+			}
+			if title, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar"); ok {
+				t.Errorf("right sidebar should keep caption buttons in its header, got caption row %+v", title.Bounds)
+			}
+			term, ok := tt.AccessByRole(ui.RoleMain, "Terminal")
+			if !ok || term.Bounds.Y > 0.5 {
+				t.Errorf("workspace %+v should run from the top edge", term.Bounds)
+			}
+			pane := a.tab().Focus.bounds
+			if abs(pane.Y-paneInset()) > 0.5 {
+				t.Errorf("pane %+v should start at inset %v, not below a caption row", pane, paneInset())
+			}
+			toggle, ok := tt.Find("Toggle Sidebar")
+			plus, plusOK := tt.Find("New Session")
+			eye, eyeOK := tt.Find("Activity View")
+			if !ok || !plusOK || !eyeOK ||
+				toggle.X+toggle.W > width-bar.Right ||
+				abs(midY(toggle)-bar.Bottom/2) > 0.5 {
+				t.Errorf("right header toggle %+v plus %+v eye %+v should sit left of caption buttons",
+					toggle, plus, eye)
+			}
+			if plus.X >= eye.X || eye.X >= toggle.X {
+				t.Errorf("right header order should be new session, activity, toggle: plus=%+v eye=%+v toggle=%+v",
+					plus, eye, toggle)
+			}
+			assertTopPanesShareRightInset(t, a, tt)
+		})
+
+		for _, from := range []string{config.TabBarLeft, config.TabBarRight} {
+			t.Run("collapsed/"+from+"/"+style, func(t *testing.T) {
+				config.Prefs.TabBarPosition = from
+				config.Prefs.SidebarCollapsed = true
+				tt.Frame()
+				settleSidebar(tt)
+				tt.Frame()
+				if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); ok {
+					t.Fatal("collapsed layout still drew a sidebar")
+				}
+				title, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar")
+				if !ok || title.Bounds.Y != 0 || title.Bounds.X > 0.5 || title.Bounds.H != bar.Bottom {
+					t.Errorf("collapsed caption row %+v should span the window", title.Bounds)
+				}
+				toggle, toggleOK := tt.Find("Toggle Sidebar")
+				if !toggleOK || abs(toggle.X-chromeLeft(bar)) > 0.5 || abs(midY(toggle)-bar.Bottom/2) > 0.5 {
+					t.Errorf("collapsed toggle %+v should sit on the left of the caption row", toggle)
+				}
+				assertWindowsPaneBelowCaption(t, a, tt, bar.Bottom)
+				assertTopPanesShareRightInset(t, a, tt)
+				if _, ok := tt.Find("New Session"); ok {
+					t.Error("collapsed caption row should not show New Session")
+				}
+				config.Prefs.SidebarCollapsed = false
+				tt.Frame()
+				settleSidebar(tt)
+			})
+		}
+
+		t.Run("top/"+style, func(t *testing.T) {
+			config.Prefs.TabBarPosition = config.TabBarTop
+			tt.Frame()
+			tt.Frame()
+			title, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar")
+			if !ok || title.Bounds.Y != 0 || title.Bounds.H != bar.Bottom {
+				t.Errorf("top tab bar %+v should share the caption-button height", title.Bounds)
+			}
+			button, ok := tt.Find("Settings")
+			if !ok || abs(midY(button)-bar.Bottom/2) > 0.5 || button.X+button.W > width-bar.Right {
+				t.Errorf("settings button %+v overlaps caption buttons or leaves the title row", button)
+			}
+			assertWindowsPaneBelowCaption(t, a, tt, bar.Bottom)
+			assertTopPanesShareRightInset(t, a, tt)
+		})
+
+		t.Run("bottom/"+style, func(t *testing.T) {
+			config.Prefs.TabBarPosition = config.TabBarBottom
+			tt.Frame()
 			tt.Frame()
 			title, titleOK := tt.AccessByRole(ui.RoleBanner, "Title Bar")
-			closePane, closeOK := tt.Find("Close Pane")
-			pane := a.tab().Focus.bounds
-			if !titleOK || title.Bounds.Y != 0 || title.Bounds.H != bar.Bottom || abs(pane.Y-bar.Bottom) > 0.5 {
-				t.Errorf("%s/%s: caption %+v should end at the top of pane %+v", position, style, title.Bounds, pane)
+			if !titleOK || title.Bounds.Y != 0 || title.Bounds.H != bar.Bottom {
+				t.Errorf("bottom layout caption row %+v should sit at the top", title.Bounds)
 			}
-			if !closeOK || closePane.Y < bar.Bottom || abs(closePane.X+closePane.W-(pane.X+pane.W-8)) > 0.5 {
-				t.Errorf("%s/%s: Close Pane %+v should sit at the right of pane %+v", position, style, closePane, pane)
+			if _, hasToggle := tt.Find("Toggle Sidebar"); hasToggle {
+				t.Error("bottom tabs should not show a sidebar toggle")
 			}
-			if position == config.TabBarTop {
-				button, ok := tt.Find("Settings")
-				if !ok || abs(midY(button)-bar.Bottom/2) > 0.5 || button.X+button.W > width-bar.Right {
-					t.Errorf(
-						"%s/%s: settings button %+v overlaps caption buttons or leaves the title row",
-						position,
-						style,
-						button,
-					)
-				}
+			assertWindowsPaneBelowCaption(t, a, tt, bar.Bottom)
+			assertTopPanesShareRightInset(t, a, tt)
+			tabs, tabsOK := tt.AccessByRole(ui.RoleTabList, "Tabs")
+			term, termOK := tt.AccessByRole(ui.RoleMain, "Terminal")
+			if !tabsOK || !termOK || tabs.Bounds.Y+1 < term.Bounds.Y+term.Bounds.H {
+				t.Errorf("tab strip %+v should sit below the terminal %+v", tabs.Bounds, term.Bounds)
 			}
-			if config.Prefs.VerticalTabs() {
-				toggle, ok := tt.Find("Toggle Sidebar")
-				if !ok || abs(midY(toggle)-bar.Bottom/2) > 0.5 || toggle.X+toggle.W > width-bar.Right {
-					t.Errorf(
-						"%s/%s: sidebar toggle %+v overlaps caption buttons or leaves the title row",
-						position,
-						style,
-						toggle,
-					)
-				}
-				if !config.Prefs.SidebarCollapsed {
-					if err := tt.Click("Toggle Sidebar"); err != nil {
-						t.Fatal(err)
-					}
-					settleSidebar(tt)
-					if got, ok := tt.Find("Toggle Sidebar"); !ok || got != toggle || !config.Prefs.SidebarCollapsed {
-						t.Errorf("%s/%s: toggle moved or failed to collapse the sidebar", position, style)
-					}
-					config.Prefs.SidebarCollapsed = false
-				}
-			}
-		}
+		})
 	}
 
 	config.Prefs.PaneStyle = config.PaneComfortable
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = false
 	tt.SetTitleBar(ui.TitleBar{})
 	tt.Frame()
+	settleSidebar(tt)
 	tt.Frame()
 	if y := a.tab().Focus.bounds.Y; abs(y-paneInset()) > 0.5 {
 		t.Errorf("without a caption, pane starts at %v, want %v", y, paneInset())
@@ -94,6 +208,39 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
 	if !ok || abs(sheet.Bounds.Y-bar.Bottom) > 0.5 {
 		t.Errorf("settings sheet %+v should start below the caption", sheet.Bounds)
+	}
+}
+
+func assertWindowsPaneBelowCaption(t *testing.T, a *App, tt *ui.Tester, captionH float32) {
+	t.Helper()
+	pane := a.tab().Focus.bounds
+	if abs(pane.Y-captionH) > 0.5 {
+		t.Errorf("pane %+v should start at the caption row's bottom %v", pane, captionH)
+	}
+	if pane.W > 0 && pane.H > 0 {
+		tt.Move(pane.X+pane.W-12, pane.Y+10)
+		tt.Frame()
+	}
+	closePane, ok := tt.Find("Close Pane")
+	if !ok || closePane.Y < captionH {
+		t.Errorf("Close Pane %+v should sit below the caption; pane=%+v texts %q", closePane, pane, tt.Texts())
+	}
+}
+
+func assertTopPanesShareRightInset(t *testing.T, a *App, tt *ui.Tester) {
+	t.Helper()
+	tab := a.tab()
+	if tab == nil || tab.Root == nil || tab.Root.A == nil || tab.Root.B == nil {
+		t.Fatal("expected a split tab")
+	}
+	left, right := tab.Root.A.Pane, tab.Root.B.Pane
+	if left == nil || right == nil {
+		t.Fatal("expected side-by-side panes")
+	}
+	leftInset := paneCloseRightInset(t, a, tt, left)
+	rightInset := paneCloseRightInset(t, a, tt, right)
+	if abs(leftInset-8) > 0.5 || abs(rightInset-leftInset) > 0.5 {
+		t.Errorf("pane header right insets left=%v right=%v, want 8 and equal", leftInset, rightInset)
 	}
 }
 

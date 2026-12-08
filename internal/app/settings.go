@@ -852,7 +852,7 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			width := sidebarWidth()
 			settingsRow(c, k, m, "sidebar-width", messages.SidebarWidth(), true, func() {
 				settingsNumber(c, k, m, messages.SidebarWidthName(), fmt.Sprintf("%.0f px", width),
-					width > config.SidebarMinW, width < config.SidebarMaxW, func(delta float32) {
+					width > sidebarMinW(), width < config.SidebarMaxW, func(delta float32) {
 						a.setSidebarWidth(width + 8*delta)
 						a.savePreferences()
 					})

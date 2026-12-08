@@ -110,11 +110,20 @@ func (a *App) toggleSidebar() {
 }
 
 func (a *App) setSidebarWidth(w float32) {
-	w = min(max(w, config.SidebarMinW), config.SidebarMaxW)
+	w = min(max(w, sidebarMinW()), config.SidebarMaxW)
 	if config.Prefs.SidebarWidth == w {
 		return
 	}
 	config.Prefs.SidebarWidth = w
+}
+
+func sidebarMinW() float32 {
+	minW := float32(config.SidebarMinW)
+	if windowsChrome && config.Prefs.TabBar() == config.TabBarRight {
+		need := float32(3*chromeBtn + 2*sidebarHeaderGap + windowsCaptionButtonsW)
+		minW = max(minW, need)
+	}
+	return minW
 }
 
 func sidebarWidth() float32 {
@@ -122,7 +131,7 @@ func sidebarWidth() float32 {
 	if w == 0 {
 		return config.SidebarDefaultW
 	}
-	return min(max(w, config.SidebarMinW), config.SidebarMaxW)
+	return min(max(w, sidebarMinW()), config.SidebarMaxW)
 }
 
 // focusPane shows a session and gives a pane the keyboard focus.
@@ -242,11 +251,8 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	}
 	h := col.Bounds().H
 	col.Role(ui.RoleNavigation).Label(locales.In(c.Locale()).Sessions()).Children(func() {
-		var headerHeight float32
-		if windowsTitleHeight(c) == 0 {
-			headerHeight = mainChromeH()
-			a.sidebarHeader(c, k)
-		}
+		headerHeight := sidebarChromeH(c)
+		a.sidebarHeader(c, k)
 		ui.Column(c).Width(full).Shrink(0).MinHeight(0).
 			Padding(0, 0, padBottom, 0).Children(func() {
 			a.sidebarHost(c, k)
@@ -348,8 +354,12 @@ func (a *App) sidebarHeaderFits(c *ui.Context) bool {
 
 func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 	left, right := a.sidebarHeaderInsets(c)
-	ui.Row(c).FillWidth().Height(mainChromeH()).Padding(0, right, 0, left).Gap(sidebarHeaderGap).
-		AlignItems(ui.Center).Justify(ui.End).DragWindow().Children(func() {
+	row := ui.Row(c).FillWidth().Height(sidebarChromeH(c)).Padding(0, right, 0, left).Gap(sidebarHeaderGap).
+		AlignItems(ui.Center).DragWindow()
+	if config.Prefs.TabBar() == config.TabBarRight {
+		row.Justify(ui.End)
+	}
+	row.Children(func() {
 		if a.sidebarHeaderFits(c) {
 			a.sidebarActions(c, k)
 		}
@@ -357,7 +367,18 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 }
 
 func (a *App) sidebarActions(c *ui.Context, k *theme.Colors) {
+	if config.Prefs.TabBar() == config.TabBarRight {
+		a.sidebarNewSession(c, k)
+		a.sidebarActivityToggle(c, k)
+		a.sidebarToggle(c, k)
+		return
+	}
+	a.sidebarToggle(c, k)
 	a.sidebarActivityToggle(c, k)
+	a.sidebarNewSession(c, k)
+}
+
+func (a *App) sidebarNewSession(c *ui.Context, k *theme.Colors) {
 	if chromeButton(
 		c,
 		k,
@@ -367,7 +388,6 @@ func (a *App) sidebarActions(c *ui.Context, k *theme.Colors) {
 		Clicked() {
 		a.newTab(a.currentDir())
 	}
-	a.sidebarToggle(c, k)
 }
 
 // sidebarHostDrop keeps the host row aligned with the top pane's first

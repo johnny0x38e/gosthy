@@ -13,10 +13,14 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 ### English
 
 - Set the defaults for new settings: 20% glass transparency, 50% unfocused pane opacity, a 272 px sidebar, and 20% background image opacity. Background images start sharp and apply to the whole window.
+- On Windows, run the session sidebar to the top of the window and keep native caption buttons. An empty caption row sits only above the workspace when the sidebar is on the left or collapsed, and in the right sidebar's header when the sidebar is on the right.
+- Order sidebar header actions by side: toggle, activity, new session on the left; new session, activity, toggle on the right.
 
 ### 简体中文
 
 - 新设置默认使用玻璃透明度 20%、失焦窗格不透明度 50%、侧栏宽度 272 px、背景图片不透明度 20%；背景模糊默认 0%，背景图片默认适用于整个窗口。
+- Windows 上侧栏拉到窗口顶边，并保留系统标题按钮。侧栏在左侧或折叠时，空白标题行只出现在工作区上方；侧栏在右侧时，标题按钮落在右侧栏的页眉里。
+- 侧栏页眉按钮按所在侧排序：左侧为切换侧栏、活动、新建会话；右侧为新建会话、活动、切换侧栏。
 
 ## [v0.2.2] - 2026-12-08
 

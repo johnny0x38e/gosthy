@@ -155,6 +155,9 @@ func setWindowTitleBar(opts *mygo.WindowOptions, macChromeHeight float32) {
 	case "darwin":
 		opts.TrafficLightPosition = new(mygo.Point{X: trafficLightX, Y: int(trafficLightY(macChromeHeight))})
 	case "windows":
+		// MyGo has no API to change TitleBarHeight after creation, so every
+		// Windows top row uses this one height (empty caption row, sidebar
+		// header, top tab bar) and the caption buttons never jump.
 		opts.TitleBarHeight = windowsTitleH
 	case "linux":
 		opts.TitleBarStyle = mygo.TitleBarDefault

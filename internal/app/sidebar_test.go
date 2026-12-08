@@ -255,8 +255,11 @@ func TestSidebarUI(t *testing.T) {
 	if abs(midY(toggle)-midY(plus)) > 1.5 {
 		t.Errorf("toggle and + should share the traffic-light row: toggle=%+v plus=%+v", toggle, plus)
 	}
-	if abs(toggle.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 {
-		t.Errorf("toggle should sit to the right of +: plus=%+v toggle=%+v", plus, toggle)
+	eye, eyeOK := tt.Find("Activity View")
+	if !eyeOK || abs(eye.X-toggle.X-toggle.W-sidebarHeaderGap) > 0.5 ||
+		abs(plus.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
+		t.Errorf("left header should be toggle, activity, new session: toggle=%+v eye=%+v plus=%+v",
+			toggle, eye, plus)
 	}
 	host, ok := hostButton(tt)
 	if !ok {
@@ -702,6 +705,43 @@ func TestHostButtonLayouts(t *testing.T) {
 	}
 }
 
+func TestSidebarHeaderActionOrder(t *testing.T) {
+	_, tt := newTestApp(t)
+	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
+		config.Prefs.TabBarPosition = pos
+		config.Prefs.SidebarCollapsed = false
+		tt.Frame()
+		settleSidebar(tt)
+		toggle, toggleOK := tt.Find("Toggle Sidebar")
+		eye, eyeOK := tt.Find("Activity View")
+		plus, plusOK := tt.Find("New Session")
+		if !toggleOK || !eyeOK || !plusOK {
+			t.Fatalf("%s: missing header actions toggle=%v eye=%v plus=%v; texts %q",
+				pos, toggleOK, eyeOK, plusOK, tt.Texts())
+		}
+		if abs(midY(toggle)-midY(eye)) > 0.5 || abs(midY(eye)-midY(plus)) > 0.5 {
+			t.Errorf("%s: header actions should share a row: toggle=%+v eye=%+v plus=%+v",
+				pos, toggle, eye, plus)
+		}
+		switch pos {
+		case config.TabBarLeft:
+			if !(toggle.X < eye.X && eye.X < plus.X) ||
+				abs(eye.X-toggle.X-toggle.W-sidebarHeaderGap) > 0.5 ||
+				abs(plus.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
+				t.Errorf("%s: want toggle, activity, new session; got toggle=%+v eye=%+v plus=%+v",
+					pos, toggle, eye, plus)
+			}
+		case config.TabBarRight:
+			if !(plus.X < eye.X && eye.X < toggle.X) ||
+				abs(eye.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 ||
+				abs(toggle.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
+				t.Errorf("%s: want new session, activity, toggle; got plus=%+v eye=%+v toggle=%+v",
+					pos, plus, eye, toggle)
+			}
+		}
+	}
+}
+
 func TestToggleSidebarCommand(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		if cmdToggleSidebar.Accel != "CmdOrCtrl+B" || !strings.Contains(cmdToggleSidebar.Keys, "B") {
@@ -950,11 +990,23 @@ func TestSidebarResizeDrag(t *testing.T) {
 				}
 				plus, plusOK := tt.Find("New Session")
 				toggle, toggleOK := tt.Find("Toggle Sidebar")
-				wantRight := nav.Bounds.X + nav.Bounds.W - rightInset
-				if !plusOK || !toggleOK || abs(toggle.X+toggle.W-wantRight) > 0.5 ||
-					abs(toggle.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 {
-					t.Errorf("at width %v: plus %+v and toggle %+v should end at x=%v",
-						step.width, plus, toggle, wantRight)
+				eye, eyeOK := tt.Find("Activity View")
+				if !plusOK || !toggleOK || !eyeOK {
+					t.Fatalf("at width %v: missing header actions plus=%v toggle=%v eye=%v",
+						step.width, plusOK, toggleOK, eyeOK)
+				}
+				if pos == config.TabBarRight {
+					wantRight := nav.Bounds.X + nav.Bounds.W - rightInset
+					if abs(toggle.X+toggle.W-wantRight) > 0.5 ||
+						abs(eye.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 ||
+						abs(toggle.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
+						t.Errorf("at width %v: plus %+v eye %+v toggle %+v should end at x=%v",
+							step.width, plus, eye, toggle, wantRight)
+					}
+				} else if abs(eye.X-toggle.X-toggle.W-sidebarHeaderGap) > 0.5 ||
+					abs(plus.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
+					t.Errorf("at width %v: toggle %+v eye %+v plus %+v should sit left-to-right",
+						step.width, toggle, eye, plus)
 				}
 			}
 			tt.Release(x-direction*100, y)
