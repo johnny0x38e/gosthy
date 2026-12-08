@@ -39,15 +39,19 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 			title, titleOK := tt.AccessByRole(ui.RoleBanner, "Title Bar")
 			closePane, closeOK := tt.Find("Close Pane")
 			pane := a.tab().Focus.bounds
-			if !titleOK || title.Bounds.Y != 0 || title.Bounds.H != bar.Bottom || abs(pane.Y-bar.Bottom) > 0.5 {
+			wantH := bar.Bottom
+			if position == config.TabBarTop {
+				wantH = titleH
+			}
+			if !titleOK || title.Bounds.Y != 0 || title.Bounds.H != wantH || abs(pane.Y-wantH) > 0.5 {
 				t.Errorf("%s/%s: caption %+v should end at the top of pane %+v", position, style, title.Bounds, pane)
 			}
-			if !closeOK || closePane.Y < bar.Bottom || abs(closePane.X+closePane.W-(pane.X+pane.W-8)) > 0.5 {
+			if !closeOK || closePane.Y < wantH || abs(closePane.X+closePane.W-(pane.X+pane.W-8)) > 0.5 {
 				t.Errorf("%s/%s: Close Pane %+v should sit at the right of pane %+v", position, style, closePane, pane)
 			}
 			if position == config.TabBarTop {
 				button, ok := tt.Find("Settings")
-				if !ok || abs(midY(button)-bar.Bottom/2) > 0.5 || button.X+button.W > width-bar.Right {
+				if !ok || abs(midY(button)-wantH/2) > 0.5 || button.X+button.W > width-bar.Right {
 					t.Errorf(
 						"%s/%s: settings button %+v overlaps caption buttons or leaves the title row",
 						position,
@@ -174,7 +178,7 @@ func TestWindowsCompactDividers(t *testing.T) {
 	config.Prefs.SidebarCollapsed = false
 	config.Prefs.TabBarPosition = config.TabBarTop
 	tt.Frame()
-	checkCaption(t, 0, width, bar.Bottom)
+	checkCaption(t, 0, width, titleH)
 
 	config.Prefs.TabBarPosition = config.TabBarBottom
 	tt.Frame()
@@ -194,6 +198,63 @@ func TestWindowsCompactDividers(t *testing.T) {
 		abs(tabLine.Bounds.Y-(float32(height)-titleH)) > 0.5 || abs(tabLine.Bounds.H-1) > 0.5 {
 		t.Errorf("Tab Bar Divider %+v, want full width at y=%v", tabLine.Bounds, float32(height)-titleH)
 	}
+}
+
+func TestWindowsTabsTopRowUsesTitleHeight(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+	windowsChrome = true
+	_, tt := newTestApp(t)
+	const width = 800
+	bar := ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH}
+	tt.SetSize(width, 480)
+	tt.SetTitleBar(bar)
+
+	assertTopRow := func(t *testing.T) {
+		t.Helper()
+		title, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar")
+		if !ok || title.Bounds.Y != 0 || abs(title.Bounds.H-titleH) > 0.5 {
+			t.Fatalf("tabs on top caption %+v, want height %v", title.Bounds, titleH)
+		}
+		settings, settingsOK := tt.Find("Settings")
+		host, hostOK := hostButton(tt)
+		plus, plusOK := tt.Find("New Session")
+		if !settingsOK || !hostOK || !plusOK {
+			t.Fatalf("missing title-row controls: settings=%v host=%v plus=%v", settingsOK, hostOK, plusOK)
+		}
+		center := float32(titleH) / 2
+		if abs(midY(settings)-center) > 0.5 || abs(midY(host.Bounds)-center) > 0.5 || abs(midY(plus)-center) > 0.5 {
+			t.Errorf("title-row controls should be centered in %v: settings=%+v host=%+v plus=%+v",
+				titleH, settings, host.Bounds, plus)
+		}
+		if settings.X+settings.W > width-bar.Right {
+			t.Errorf("settings %+v runs under the caption buttons", settings)
+		}
+	}
+
+	config.Prefs.TabBarPosition = config.TabBarTop
+	tt.Frame()
+	assertTopRow(t)
+
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	tt.Frame()
+	settleSidebar(tt)
+	title, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar")
+	if !ok || abs(title.Bounds.H-windowsTitleH) > 0.5 {
+		t.Fatalf("sidebar caption %+v, want height %v after switching from tabs on top", title.Bounds, windowsTitleH)
+	}
+
+	config.Prefs.TabBarPosition = config.TabBarBottom
+	tt.Frame()
+	title, ok = tt.AccessByRole(ui.RoleBanner, "Title Bar")
+	if !ok || abs(title.Bounds.H-windowsTitleH) > 0.5 {
+		t.Fatalf("tabs on bottom caption %+v, want height %v", title.Bounds, windowsTitleH)
+	}
+
+	config.Prefs.TabBarPosition = config.TabBarTop
+	tt.Frame()
+	assertTopRow(t)
 }
 
 func TestGlassStrengthChangesWindowBackdrop(t *testing.T) {

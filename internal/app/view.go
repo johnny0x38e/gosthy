@@ -320,7 +320,7 @@ func (a *App) windowsCompactDividers(c *ui.Context, k *theme.Colors) {
 	position := config.Prefs.TabBar()
 	switch position {
 	case config.TabBarTop:
-		chromeHRule(c, k, "Caption Divider", 0, 0, captionH)
+		chromeHRule(c, k, "Caption Divider", 0, 0, titleH)
 	case config.TabBarBottom:
 		chromeHRule(c, k, "Caption Divider", 0, 0, captionH)
 		chromeHRule(c, k, "Tab Bar Divider", 0, 0, a.viewRect.H-titleH)
@@ -402,13 +402,13 @@ func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
 }
 
 // titleBar draws the host, tabs and actions when tabs are at the top.
+// On Windows the native min/max/close buttons stay top-aligned in their
+// windowsTitleH strip; this row is titleH so tabs sit on the same
+// centerline as the bottom tab strip, and the 16 DIP under the buttons
+// stays a DragWindow region.
 func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 	bar := c.TitleBar()
-	height := float32(titleH)
-	if windowsHeight := windowsTitleHeight(c); windowsHeight > 0 {
-		height = windowsHeight
-	}
-	row := windowTitleRow(c, height).
+	row := windowTitleRow(c, titleH).
 		Padding(0, max(bar.Right, 10), 0, chromeLeft(bar)).
 		Gap(14).
 		AlignItems(ui.Center)
