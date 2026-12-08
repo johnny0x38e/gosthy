@@ -348,8 +348,12 @@ func (a *App) sidebarHeaderFits(c *ui.Context) bool {
 
 func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 	left, right := a.sidebarHeaderInsets(c)
-	ui.Row(c).FillWidth().Height(mainChromeH()).Padding(0, right, 0, left).Gap(sidebarHeaderGap).
-		AlignItems(ui.Center).Justify(ui.End).DragWindow().Children(func() {
+	row := ui.Row(c).FillWidth().Height(mainChromeH()).Padding(0, right, 0, left).Gap(sidebarHeaderGap).
+		AlignItems(ui.Center).DragWindow()
+	if config.Prefs.TabBar() == config.TabBarRight {
+		row.Justify(ui.End)
+	}
+	row.Children(func() {
 		if a.sidebarHeaderFits(c) {
 			a.sidebarActions(c, k)
 		}
@@ -357,7 +361,18 @@ func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
 }
 
 func (a *App) sidebarActions(c *ui.Context, k *theme.Colors) {
+	if config.Prefs.TabBar() == config.TabBarRight {
+		a.sidebarNewSession(c, k)
+		a.sidebarActivityToggle(c, k)
+		a.sidebarToggle(c, k)
+		return
+	}
+	a.sidebarToggle(c, k)
 	a.sidebarActivityToggle(c, k)
+	a.sidebarNewSession(c, k)
+}
+
+func (a *App) sidebarNewSession(c *ui.Context, k *theme.Colors) {
 	if chromeButton(
 		c,
 		k,
@@ -367,7 +382,6 @@ func (a *App) sidebarActions(c *ui.Context, k *theme.Colors) {
 		Clicked() {
 		a.newTab(a.currentDir())
 	}
-	a.sidebarToggle(c, k)
 }
 
 // sidebarHostDrop keeps the host row aligned with the top pane's first

@@ -107,6 +107,7 @@ func (a *App) view(c *ui.Context) {
 		&a.paneHoles)
 	ui.Column(c).Fill().Children(func() {
 		a.layout(c, k)
+		a.windowsCompactDividers(c, k)
 	})
 	if a.err != "" {
 		a.errorBanner(c, k)
@@ -299,6 +300,53 @@ func (a *App) splitLayout(c *ui.Context, k *theme.Colors) {
 		a.sidebar(c, k)
 		a.workspace(c, k)
 	})
+}
+
+// windowsCompactChrome is the Windows compact layout: native caption
+// buttons over a full-width title row, and 1 DIP PaneDivider rules that
+// match the sidebar's vertical split.
+func windowsCompactChrome(c *ui.Context) bool {
+	return windowsTitleHeight(c) > 0 && compactPanes()
+}
+
+// windowsCompactDividers paints the 1 DIP horizontal PaneDivider lines
+// that join the sidebar split on Windows compact panes. Comfortable
+// style and other platforms draw none.
+func (a *App) windowsCompactDividers(c *ui.Context, k *theme.Colors) {
+	if !windowsCompactChrome(c) {
+		return
+	}
+	captionH := windowsTitleHeight(c)
+	position := config.Prefs.TabBar()
+	switch position {
+	case config.TabBarTop:
+		chromeHRule(c, k, "Caption Divider", 0, 0, captionH)
+	case config.TabBarBottom:
+		chromeHRule(c, k, "Caption Divider", 0, 0, captionH)
+		chromeHRule(c, k, "Tab Bar Divider", 0, 0, a.viewRect.H-titleH)
+	default:
+		left, right := float32(0), float32(0)
+		if a.sidebarVisible() {
+			if position == config.TabBarLeft {
+				left = a.sidebarSlotW
+			} else {
+				right = a.sidebarSlotW
+			}
+		}
+		chromeHRule(c, k, "Caption Divider", left, right, captionH)
+	}
+}
+
+// chromeHRule is a 1 DIP horizontal PaneDivider, drawn the same way as
+// sidebarSplit's compact line: Painter.Fill with k.PaneDivider, 1 DIP thick.
+func chromeHRule(c *ui.Context, k *theme.Colors, name string, left, right, top float32) {
+	ui.Box(c.Key(name)).
+		Absolute().Left(left).Right(right).Top(top).Height(1).
+		Role(ui.RoleSeparator).
+		Label(name).
+		Draw(func(p *ui.Painter, r ui.Rect) {
+			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, k.PaneDivider, 0)
+		})
 }
 
 func (a *App) workspace(c *ui.Context, k *theme.Colors) {
