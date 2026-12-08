@@ -15,12 +15,14 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - Set the defaults for new settings: 20% glass transparency, 50% unfocused pane opacity, a 272 px sidebar, and 20% background image opacity. Background images start sharp and apply to the whole window.
 - Put sidebar header actions in this order on every platform: toggle, activity, new session, mirrored when the sidebar is on the right.
 - On Windows compact panes, draw 1 DIP divider lines in the same color as the sidebar split: under the caption across the workspace (full width when the sidebar is collapsed or tabs sit at the top or bottom), and along the top of the bottom tab bar.
+- On Windows with tabs on top, use the 52 DIP tab row of the bottom tab strip. Native caption buttons stay top-aligned in their 36 DIP strip.
 
 ### 简体中文
 
 - 新设置默认使用玻璃透明度 20%、失焦窗格不透明度 50%、侧栏宽度 272 px、背景图片不透明度 20%；背景模糊默认 0%，背景图片默认适用于整个窗口。
 - 所有平台的侧栏标题按钮顺序改为：折叠、活动、新建会话；侧栏在右侧时左右镜像。
 - Windows 紧凑窗格下，用与侧栏分割线相同的 1 DIP 分隔线：画在标题栏下方的工作区顶边（侧栏收起或标签在顶部/底部时铺满整宽），以及底部标签栏的顶边。
+- Windows 顶部标签栏使用与底部标签栏相同的 52 DIP 行高；系统最小化/最大化/关闭按钮仍顶对齐在 36 DIP 的标题按钮带内。
 
 ## [v0.2.2] - 2026-12-08
 
