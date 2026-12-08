@@ -64,11 +64,10 @@ type Settings struct {
 	// "contain", "stretch", or "center". Empty follows cover.
 	BackgroundImageFit string `json:"backgroundImageFit,omitempty"`
 	// BackgroundImageOpacity is how solid the picture shows, from 0 to 1.
-	// Settings written before the preference show it whole.
 	BackgroundImageOpacity float64 `json:"backgroundImageOpacity"`
 	// BackgroundImageScope is where the picture shows: "window" for the
 	// whole window, or "panes" for the terminal panes alone. Empty follows
-	// the panes.
+	// the window.
 	BackgroundImageScope string `json:"backgroundImageScope,omitempty"`
 	// TermPalette is the legacy preference for both appearances.
 	TermPalette      string `json:"termPalette,omitempty"`
@@ -156,8 +155,8 @@ const (
 	MaxTermFontWeight                   = 900
 	DefaultTermScrollback               = 8 // MiB
 	MaxTermScrollback                   = 64
-	DefaultUnfocusedPaneOpacity         = 0.25
-	SidebarDefaultW             float32 = 240
+	DefaultUnfocusedPaneOpacity         = 0.5
+	SidebarDefaultW             float32 = 272
 	SidebarMinW                 float32 = 180
 	SidebarMaxW                 float32 = 500
 
@@ -186,9 +185,9 @@ const (
 
 	MaterialClassic       = "classic"
 	MaterialGlass         = "glass"
-	DefaultGlassIntensity = 45
+	DefaultGlassIntensity = 20
 
-	DefaultBackgroundImageOpacity = 1
+	DefaultBackgroundImageOpacity = 0.2
 
 	BackgroundImageCover   = "cover"
 	BackgroundImageContain = "contain"
@@ -456,17 +455,15 @@ func NormalizeBackgroundFit(s string) string {
 // BackgroundFit is how the picture fills its room, cover by default.
 func (s Settings) BackgroundFit() string { return NormalizeBackgroundFit(s.BackgroundImageFit) }
 
-// NormalizeBackgroundScope returns a stored picture scope: "window", else
-// "panes".
+// NormalizeBackgroundScope returns "panes" for pane scope, else "window".
 func NormalizeBackgroundScope(s string) string {
-	if strings.EqualFold(strings.TrimSpace(s), BackgroundImageWindow) {
-		return BackgroundImageWindow
+	if strings.EqualFold(strings.TrimSpace(s), BackgroundImagePanes) {
+		return BackgroundImagePanes
 	}
-	return BackgroundImagePanes
+	return BackgroundImageWindow
 }
 
-// BackgroundScope is where the picture shows, the terminal panes by
-// default.
+// BackgroundScope is where the picture shows, the whole window by default.
 func (s Settings) BackgroundScope() string { return NormalizeBackgroundScope(s.BackgroundImageScope) }
 
 // NormalizeSplitDirection returns a stored split direction: "down", else
