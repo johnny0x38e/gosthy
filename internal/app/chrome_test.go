@@ -40,9 +40,6 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 			closePane, closeOK := tt.Find("Close Pane")
 			pane := a.tab().Focus.bounds
 			wantH := bar.Bottom
-			if position == config.TabBarTop {
-				wantH = titleH
-			}
 			if !titleOK || title.Bounds.Y != 0 || title.Bounds.H != wantH || abs(pane.Y-wantH) > 0.5 {
 				t.Errorf("%s/%s: caption %+v should end at the top of pane %+v", position, style, title.Bounds, pane)
 			}
@@ -178,7 +175,7 @@ func TestWindowsCompactDividers(t *testing.T) {
 	config.Prefs.SidebarCollapsed = false
 	config.Prefs.TabBarPosition = config.TabBarTop
 	tt.Frame()
-	checkCaption(t, 0, width, titleH)
+	checkCaption(t, 0, width, bar.Bottom)
 
 	config.Prefs.TabBarPosition = config.TabBarBottom
 	tt.Frame()
@@ -195,27 +192,27 @@ func TestWindowsCompactDividers(t *testing.T) {
 		t.Fatal("tabs on bottom missing Tab Bar Divider")
 	}
 	if abs(tabLine.Bounds.X) > 0.5 || abs(tabLine.Bounds.W-width) > 0.5 ||
-		abs(tabLine.Bounds.Y-(float32(height)-titleH)) > 0.5 || abs(tabLine.Bounds.H-1) > 0.5 {
-		t.Errorf("Tab Bar Divider %+v, want full width at y=%v", tabLine.Bounds, float32(height)-titleH)
+		abs(tabLine.Bounds.Y-(float32(height)-bar.Bottom)) > 0.5 || abs(tabLine.Bounds.H-1) > 0.5 {
+		t.Errorf("Tab Bar Divider %+v, want full width at y=%v", tabLine.Bounds, float32(height)-bar.Bottom)
 	}
 }
 
-func TestWindowsTabsTopRowUsesTitleHeight(t *testing.T) {
+func TestWindowsChromeRowsMatchCaptionHeight(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	previous := windowsChrome
 	t.Cleanup(func() { windowsChrome = previous })
 	windowsChrome = true
-	_, tt := newTestApp(t)
-	const width = 800
+	a, tt := newTestApp(t)
+	const width, height = 800, 480
 	bar := ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH}
-	tt.SetSize(width, 480)
+	tt.SetSize(width, height)
 	tt.SetTitleBar(bar)
 
 	assertTopRow := func(t *testing.T) {
 		t.Helper()
 		title, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar")
-		if !ok || title.Bounds.Y != 0 || abs(title.Bounds.H-titleH) > 0.5 {
-			t.Fatalf("tabs on top caption %+v, want height %v", title.Bounds, titleH)
+		if !ok || title.Bounds.Y != 0 || abs(title.Bounds.H-windowsTitleH) > 0.5 {
+			t.Fatalf("tabs on top caption %+v, want height %v", title.Bounds, windowsTitleH)
 		}
 		settings, settingsOK := tt.Find("Settings")
 		host, hostOK := hostButton(tt)
@@ -223,14 +220,18 @@ func TestWindowsTabsTopRowUsesTitleHeight(t *testing.T) {
 		if !settingsOK || !hostOK || !plusOK {
 			t.Fatalf("missing title-row controls: settings=%v host=%v plus=%v", settingsOK, hostOK, plusOK)
 		}
-		center := float32(titleH) / 2
+		center := float32(windowsTitleH) / 2
 		if abs(midY(settings)-center) > 0.5 || abs(midY(host.Bounds)-center) > 0.5 || abs(midY(plus)-center) > 0.5 {
 			t.Errorf("title-row controls should be centered in %v: settings=%+v host=%+v plus=%+v",
-				titleH, settings, host.Bounds, plus)
+				windowsTitleH, settings, host.Bounds, plus)
+		}
+		if abs(settings.H-chromeBtn) > 0.5 || abs(plus.H-chromeBtn) > 0.5 {
+			t.Errorf("chrome action pills should stay %v: settings=%+v plus=%+v", chromeBtn, settings, plus)
 		}
 		if settings.X+settings.W > width-bar.Right {
 			t.Errorf("settings %+v runs under the caption buttons", settings)
 		}
+		assertTabStripInRow(t, tt, a, 0, windowsTitleH)
 	}
 
 	config.Prefs.TabBarPosition = config.TabBarTop
@@ -251,10 +252,113 @@ func TestWindowsTabsTopRowUsesTitleHeight(t *testing.T) {
 	if !ok || abs(title.Bounds.H-windowsTitleH) > 0.5 {
 		t.Fatalf("tabs on bottom caption %+v, want height %v", title.Bounds, windowsTitleH)
 	}
+	assertTabStripInRow(t, tt, a, float32(height)-windowsTitleH, windowsTitleH)
 
 	config.Prefs.TabBarPosition = config.TabBarTop
 	tt.Frame()
 	assertTopRow(t)
+}
+
+func TestHorizontalTabStripSizes(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+
+	for _, windows := range []bool{false, true} {
+		windowsChrome = windows
+		for _, position := range []string{config.TabBarTop, config.TabBarBottom} {
+			name := position
+			if windows {
+				name = "windows-" + position
+			}
+			t.Run(name, func(t *testing.T) {
+				a, tt := newTestApp(t)
+				tt.SetSize(900, 500)
+				if windows {
+					tt.SetTitleBar(ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH})
+				}
+				config.Prefs.TabBarPosition = position
+				tt.Frame()
+				assertTabStripSizes(t, tt, a, name)
+
+				rowH := float32(titleH)
+				rowY := float32(0)
+				if windows {
+					rowH = windowsTitleH
+				}
+				if position == config.TabBarBottom {
+					rowY = 500 - rowH
+				}
+				assertTabStripInRow(t, tt, a, rowY, rowH)
+			})
+		}
+	}
+}
+
+func TestGroupedFolderChipHeight(t *testing.T) {
+	old := config.Prefs
+	t.Cleanup(func() { config.Prefs = old })
+	config.Prefs = config.Settings{
+		FontSize:          config.DefaultFontSize,
+		TabBarPosition:    config.TabBarTop,
+		GroupTabsByFolder: true,
+	}
+	t1 := tabOf(10, "api-1", paneWith(1, "zsh", "/tmp/proj-api", true))
+	t2 := tabOf(20, "web-1", paneWith(2, "node", "/tmp/proj-web", false))
+	a := &App{tabs: []*Tab{t1, t2}, active: 0}
+	tt := ui.NewTester(a.view, 1000, 640)
+	tt.Frame()
+	chip, ok := tt.AccessByRole(ui.RoleButton, "proj-api")
+	if !ok {
+		t.Fatal("missing folder chip")
+	}
+	if abs(chip.Bounds.H-folderChipH) > 0.5 {
+		t.Errorf("folder chip %+v, want height %v", chip.Bounds, folderChipH)
+	}
+	track, ok := tt.AccessByRole(ui.RoleTabList, "Tabs")
+	if !ok || abs(track.Bounds.H-float32(tabH+4)) > 0.5 {
+		t.Errorf("grouped track %+v, want height %v", track.Bounds, tabH+4)
+	}
+}
+
+func assertTabStripSizes(t *testing.T, tt *ui.Tester, a *App, label string) {
+	t.Helper()
+	track, ok := tt.AccessByRole(ui.RoleTabList, "Tabs")
+	if !ok {
+		t.Fatalf("%s: missing tab strip", label)
+	}
+	if abs(track.Bounds.H-float32(tabH+4)) > 0.5 {
+		t.Errorf("%s: track %+v, want height %v", label, track.Bounds, tabH+4)
+	}
+	name, detail := a.tab().label()
+	tab, ok := tt.AccessByRole(ui.RoleTab, name+" "+detail)
+	if !ok {
+		t.Fatalf("%s: missing tab %q", label, name+" "+detail)
+	}
+	if abs(tab.Bounds.H-tabH) > 0.5 {
+		t.Errorf("%s: tab %+v, want height %v", label, tab.Bounds, tabH)
+	}
+	settings, ok := tt.Find("Settings")
+	if !ok || abs(settings.H-chromeBtn) > 0.5 {
+		t.Errorf("%s: settings %+v, want chromeBtn %v", label, settings, chromeBtn)
+	}
+}
+
+func assertTabStripInRow(t *testing.T, tt *ui.Tester, a *App, rowY, rowH float32) {
+	t.Helper()
+	track, ok := tt.AccessByRole(ui.RoleTabList, "Tabs")
+	if !ok {
+		t.Fatal("missing tab strip")
+	}
+	center := rowY + rowH/2
+	if abs(midY(track.Bounds)-center) > 0.5 {
+		t.Errorf("track %+v should be centered in row y=%v h=%v", track.Bounds, rowY, rowH)
+	}
+	name, detail := a.tab().label()
+	tab, ok := tt.AccessByRole(ui.RoleTab, name+" "+detail)
+	if ok && abs(midY(tab.Bounds)-center) > 0.5 {
+		t.Errorf("tab %+v should be centered in row y=%v h=%v", tab.Bounds, rowY, rowH)
+	}
 }
 
 func TestGlassStrengthChangesWindowBackdrop(t *testing.T) {

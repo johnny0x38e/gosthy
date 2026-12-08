@@ -17,7 +17,7 @@ import (
 
 const (
 	folderHeaderH    = 24
-	folderChipH      = 22
+	folderChipH      = 20
 	folderChipMargin = 2
 )
 
@@ -251,7 +251,7 @@ func (a *App) groupedTabStrip(c *ui.Context, k *theme.Colors) {
 	track.Children(func() {
 		for gi, g := range groups {
 			if gi > 0 {
-				ui.Box(c).Size(1, 16).Margin(0, 2, 0, 2).Background(k.TabSep).Shrink(0)
+				ui.Box(c).Size(1, tabSepH).Margin(0, 2, 0, 2).Background(k.TabSep).Shrink(0)
 			}
 			a.folderTabChip(c, k, g, chipWidths[gi])
 			if g.Collapsed {
@@ -259,7 +259,7 @@ func (a *App) groupedTabStrip(c *ui.Context, k *theme.Colors) {
 			}
 			for ti, item := range g.Tabs {
 				if ti > 0 {
-					sep := ui.Box(c).Size(1, 16).Shrink(0)
+					sep := ui.Box(c).Size(1, tabSepH).Shrink(0)
 					if item.Index != a.active && g.Tabs[ti-1].Index != a.active {
 						sep.Background(k.TabSep)
 					}

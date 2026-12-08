@@ -21,8 +21,8 @@ import (
 const (
 	gap           = 8  // around the panes, and between stacked ones, in comfortable style
 	columnGap     = 6  // between side-by-side panes, where no header breaks the gap
-	titleH        = 52 // title bar and bottom tab strip
-	windowsTitleH = 36
+	titleH        = 52 // macOS/Linux title bar and bottom tab strip
+	windowsTitleH = 36 // Windows caption row and bottom tab strip
 	cardR         = 12 // the panes' corners in comfortable style
 
 	// Compact panes are flush and flat: a 1 DIP divider is their only
@@ -151,6 +151,15 @@ func windowsTitleHeight(c *ui.Context) float32 {
 		return bar.Bottom
 	}
 	return 0
+}
+
+// chromeRowH is the top caption/title row and the bottom tab strip:
+// Windows native caption height, otherwise titleH.
+func chromeRowH(c *ui.Context) float32 {
+	if h := windowsTitleHeight(c); h > 0 {
+		return h
+	}
+	return titleH
 }
 
 func windowTitleRow(c *ui.Context, height float32) ui.Element {
@@ -320,10 +329,10 @@ func (a *App) windowsCompactDividers(c *ui.Context, k *theme.Colors) {
 	position := config.Prefs.TabBar()
 	switch position {
 	case config.TabBarTop:
-		chromeHRule(c, k, "Caption Divider", 0, 0, titleH)
+		chromeHRule(c, k, "Caption Divider", 0, 0, captionH)
 	case config.TabBarBottom:
 		chromeHRule(c, k, "Caption Divider", 0, 0, captionH)
-		chromeHRule(c, k, "Tab Bar Divider", 0, 0, a.viewRect.H-titleH)
+		chromeHRule(c, k, "Tab Bar Divider", 0, 0, a.viewRect.H-chromeRowH(c))
 	default:
 		left, right := float32(0), float32(0)
 		if a.sidebarVisible() {
@@ -389,7 +398,7 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 }
 
 func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
-	bar := ui.Row(c).Height(titleH).Padding(0, 10).Gap(8).AlignItems(ui.Center).DragWindow()
+	bar := ui.Row(c).Height(chromeRowH(c)).Padding(0, 10).Gap(8).AlignItems(ui.Center).DragWindow()
 	if a.chromePaints(c) {
 		bar.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 	}
@@ -402,13 +411,9 @@ func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
 }
 
 // titleBar draws the host, tabs and actions when tabs are at the top.
-// On Windows the native min/max/close buttons stay top-aligned in their
-// windowsTitleH strip; this row is titleH so tabs sit on the same
-// centerline as the bottom tab strip, and the 16 DIP under the buttons
-// stays a DragWindow region.
 func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 	bar := c.TitleBar()
-	row := windowTitleRow(c, titleH).
+	row := windowTitleRow(c, chromeRowH(c)).
 		Padding(0, max(bar.Right, 10), 0, chromeLeft(bar)).
 		Gap(14).
 		AlignItems(ui.Center)
