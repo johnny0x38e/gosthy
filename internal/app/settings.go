@@ -1107,7 +1107,6 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 			a.setFontFeature("dlig", !a.settingsDlig)
 		})
 	})
-	settingsNote(c, k, m, messages.FontFeaturesDescription())
 	a.terminalPreview(c, k, m)
 	settingsSection(c, k, m, messages.Session(), "session", func() {
 		settingsRow(c, k, m, "shell", messages.Shell(), false, func() {
@@ -1147,7 +1146,6 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 				settingOption{messages.ClipboardReadDeny(), config.ClipboardReadDeny})
 		})
 	})
-	settingsNote(c, k, m, messages.CopyOnSelectDescription())
 }
 
 func (a *App) terminalPreview(c *ui.Context, k *theme.Colors, m settingsMetrics) {
@@ -1191,10 +1189,12 @@ func settingsSection(c *ui.Context, k *theme.Colors, m settingsMetrics, title, k
 // contentGap between children, which leaves the same space above and
 // below; the negative top margin pulls the caption toward the group it
 // describes and leaves contentGap before the next group.
-func settingsNote(c *ui.Context, k *theme.Colors, m settingsMetrics, text string) ui.Element {
-	return ui.Text(c, text).
+func settingsNote(c *ui.Context, k *theme.Colors, m settingsMetrics, text string) {
+	ui.Text(c, text).
 		FontSize(m.noteFont).
 		TextColor(k.TextFaint).
+		FillWidth().
+		MinWidth(0).
 		Margin(-m.contentGap+m.sectionGap, 0, 0, 0)
 }
 

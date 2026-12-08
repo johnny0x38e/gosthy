@@ -54,6 +54,16 @@ func versionLabel(version string) string {
 	return "v" + version
 }
 
+// runningServerVersionLabel is the Gosthy build reported by the connected
+// server. Empty when the server is older than this field.
+func runningServerVersionLabel(build string) string {
+	v := strings.TrimSpace(build)
+	if v == "" {
+		return ""
+	}
+	return versionLabel(v)
+}
+
 func (a *App) aboutSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	messages := locales.In(c.Locale())
 	settingsSection(c, k, m, "", "about", func() {
@@ -78,8 +88,11 @@ func (a *App) aboutSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 }
 
 func versionBadge(c *ui.Context, k *theme.Colors, m settingsMetrics, version string) {
+	if version == "" {
+		return
+	}
 	ui.Row(c).Height(m.aboutBadgeH).Padding(0, 8).Radius(m.aboutBadgeH / 2).
-		Background(k.TabActive).AlignItems(ui.Center).Children(func() {
+		Background(k.TabActive).AlignItems(ui.Center).Shrink(0).Children(func() {
 		ui.Text(c, version).FontSize(m.noteFont).FontWeight(500).TextColor(k.TextMuted)
 	})
 }

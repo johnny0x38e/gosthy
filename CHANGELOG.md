@@ -12,7 +12,23 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### English
 
+- Show the running Gosthy Server version in Settings → Gosthy Server and the current-device popover, separately from the installed app version.
+- Keep collapsed folder chips inside the horizontal tab track, with the same outer spacing as the first chip.
+- Sit the Gosthy Server restart notice with the same caption spacing as other Settings helper text.
+- Drop the Copy on select and Font features captions under Settings → Terminal.
+- Call coding agents Agent in Settings, in English and Simplified Chinese.
+- Shorten the background image caption in Settings → Interface.
+- Use commas between related clauses in Simplified Chinese Settings captions.
+
 ### 简体中文
+
+- 在「设置 → Gosthy Server」和当前设备弹层中显示正在运行的服务器版本，与已安装的应用版本分开。
+- 折叠后的文件夹胶囊不再超出横向标签轨道，外侧留白与第一个胶囊一致。
+- 「Gosthy Server」的重启说明改用和其他设置说明相同的间距。
+- 去掉设置 → 终端里「选中即复制」和「字体特性」下方的说明。
+- 设置里将编程助手统一称为 Agent，中英文相同。
+- 缩短设置 → 界面里背景图片的说明。
+- 设置中文说明里相关分句改用逗号，不再误用句号。
 
 ## [v0.2.1] - 2026-12-07
 

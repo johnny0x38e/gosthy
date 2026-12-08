@@ -57,7 +57,7 @@ func (a *App) integrationsSettings(c *ui.Context, k *theme.Colors, m settingsMet
 			a.savePreferences()
 		})
 	})
-	settingsNote(c, k, m, messages.AgentAutoRenameDetail()).TextColor(k.TextMuted)
+	settingsNote(c, k, m, messages.AgentAutoRenameDetail())
 
 	settingsSection(c, k, m, messages.AgentSessionHooks(), "integrations-hooks", func() {
 		for i, st := range a.hookStatuses {
@@ -65,7 +65,7 @@ func (a *App) integrationsSettings(c *ui.Context, k *theme.Colors, m settingsMet
 		}
 	})
 
-	settingsNote(c, k, m, messages.AgentSessionHooksDescription()).TextColor(k.TextMuted)
+	settingsNote(c, k, m, messages.AgentSessionHooksDescription())
 
 	if a.hookErr != "" {
 		ui.Row(c.Key("hook-error")).FillWidth().Padding(10, 12).Gap(8).Radius(10).
