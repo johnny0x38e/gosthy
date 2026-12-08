@@ -16,9 +16,11 @@ import (
 )
 
 const (
-	tabH    = 28
-	tabMaxW = 214
-	tabMinW = 120
+	tabH         = 24
+	tabSepH      = 14
+	tabLabelSize = 13
+	tabMaxW      = 214
+	tabMinW      = 120
 )
 
 // tabStrip draws the tabs, in a track as wide as they are, which shrinks
@@ -42,7 +44,7 @@ func (a *App) tabStrip(c *ui.Context, k *theme.Colors) {
 	track.Children(func() {
 		for i, t := range tabs {
 			if i > 0 {
-				sep := ui.Box(c).Size(1, 16).Shrink(0)
+				sep := ui.Box(c).Size(1, tabSepH).Shrink(0)
 				if i != a.active && i-1 != a.active {
 					sep.Background(k.TabSep)
 				}
@@ -58,15 +60,15 @@ func (a *App) tabStrip(c *ui.Context, k *theme.Colors) {
 func tabWidth(c *ui.Context, t *Tab) float32 {
 	name, detail := t.label()
 	w, _ := c.MeasureText(0, tabLabel(name, detail, ui.Color{}, ui.Color{})...)
-	tiles := float32(tileW + tileStep*min(len(t.panes())-1, 2) + 2)
+	tiles := paneTileW + tabTileStep*float32(min(len(t.panes())-1, 2)) + 2
 	return min(max(6+tiles+9+w+9+18+10, tabMinW), tabMaxW)
 }
 
 // tabLabel is the label of a tab: the name and, fainter, the detail.
 func tabLabel(name, detail string, nameColor, detailColor ui.Color) []ui.Span {
 	return []ui.Span{
-		{Text: name, Size: 13.5, Weight: 500, Color: nameColor},
-		{Text: " " + detail, Size: 13.5, Weight: 400, Color: detailColor},
+		{Text: name, Size: tabLabelSize, Weight: 500, Color: nameColor},
+		{Text: " " + detail, Size: tabLabelSize, Weight: 400, Color: detailColor},
 	}
 }
 
@@ -151,7 +153,7 @@ func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float
 	// shows then.
 	hovered := e.Hovered()
 	e.Children(func() {
-		a.tiles(c, k, t)
+		a.tabTiles(c, k, t)
 		if a.renaming == t && !a.sidebarVisible() {
 			a.renameField(c, k, t, name)
 			return
