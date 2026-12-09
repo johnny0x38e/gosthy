@@ -19,9 +19,8 @@ const (
 	sidebarHostH   = 28
 	sidebarListGap = 6
 	sidebarFooterH = 36
-	// compactHostDrop nudges the host row toward the first prompt line in
-	// compact mode. The compact header leaves no room to lift the terminal
-	// further without covering its buttons.
+	// compactHostDrop is the gap above the host row in every pane style,
+	// so switching compact/comfortable does not move sidebar rows.
 	compactHostDrop  = 6
 	sidebarSlide     = 200 * time.Millisecond
 	sidebarHeaderGap = 4
@@ -325,8 +324,8 @@ func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, w float32) {
 }
 
 func (a *App) sidebarToggle(c *ui.Context, k *theme.Colors) ui.Element {
-	button := chromeButton(c, k, "panel-left", locales.In(c.Locale()).ToggleSidebar()).
-		Tooltip(tip(locales.In(c.Locale()).ToggleSidebar(), &cmdToggleSidebar))
+	button := chromeButton(c, k, "panel-left", locales.In(c.Locale()).ToggleSidebar())
+	actionTip(c, button, tip(locales.In(c.Locale()).ToggleSidebar(), &cmdToggleSidebar), tipBelowChrome)
 	if button.Clicked() {
 		a.toggleSidebar()
 	}
@@ -373,24 +372,17 @@ func (a *App) sidebarActions(c *ui.Context, k *theme.Colors) {
 }
 
 func (a *App) sidebarNewSession(c *ui.Context, k *theme.Colors) {
-	if chromeButton(
-		c,
-		k,
-		"plus",
-		locales.In(c.Locale()).NewSession(),
-	).Tooltip(tip(locales.In(c.Locale()).NewSession(), &cmdNewTab)).
-		Clicked() {
+	plus := chromeButton(c, k, "plus", locales.In(c.Locale()).NewSession())
+	actionTip(c, plus, tip(locales.In(c.Locale()).NewSession(), &cmdNewTab), tipBelowChrome)
+	if plus.Clicked() {
 		a.newTab(a.currentDir())
 	}
 }
 
-// sidebarHostDrop keeps the host row aligned with the top pane's first
-// prompt line in compact mode, where the pane header cannot give more room.
+// sidebarHostDrop is the gap above the host row. Compact and comfortable
+// share the compact offset so switching pane style does not move the list.
 func sidebarHostDrop() float32 {
-	if compactPanes() {
-		return compactHostDrop
-	}
-	return 0
+	return compactHostDrop
 }
 
 func (a *App) sidebarHost(c *ui.Context, k *theme.Colors) {
@@ -406,14 +398,14 @@ func (a *App) sidebarFooter(c *ui.Context, k *theme.Colors) {
 	right := config.Prefs.TabBar() == config.TabBarRight
 	if right {
 		footer.Justify(ui.End).Children(func() {
-			a.paletteButton(c, k)
-			a.settingsButton(c, k)
+			a.paletteButton(c, k, tipNatural)
+			a.settingsButton(c, k, tipNatural)
 		})
 		return
 	}
 	footer.Children(func() {
-		a.settingsButton(c, k)
-		a.paletteButton(c, k)
+		a.settingsButton(c, k, tipNatural)
+		a.paletteButton(c, k, tipNatural)
 	})
 }
 

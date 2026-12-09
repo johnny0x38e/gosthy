@@ -630,8 +630,8 @@ func TestHostButtonLayouts(t *testing.T) {
 	if !ok {
 		t.Fatal("no sidebar")
 	}
-	if got := midY(btn.Bounds) - nav.Bounds.Y; got != mainChromeH()+sidebarHostH/2 {
-		t.Errorf("host button center relative to sidebar = %v", got)
+	if got, want := midY(btn.Bounds)-nav.Bounds.Y, mainChromeH()+compactHostDrop+sidebarHostH/2; abs(got-want) > 0.5 {
+		t.Errorf("host button center relative to sidebar = %v, want %v", got, want)
 	}
 	if btn.Bounds.X > nav.Bounds.X+40 {
 		t.Errorf("host button not at the sidebar left: btn=%+v nav=%+v", btn.Bounds, nav.Bounds)
@@ -697,6 +697,40 @@ func TestHostButtonLayouts(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("MacBook Pro") {
 		t.Fatalf("top-mode popover did not open; texts %q", tt.Texts())
+	}
+}
+
+func TestSidebarRowsMatchAcrossPaneStyles(t *testing.T) {
+	_, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.PaneStyle = config.PaneComfortable
+	tt.Frame()
+	settleSidebar(tt)
+	host, ok := hostButton(tt)
+	if !ok {
+		t.Fatal("missing host button")
+	}
+	card, found := sessionRow(tt)
+	if !found {
+		t.Fatal("missing session row")
+	}
+	comfortHost, comfortCard := host.Bounds, card.Bounds
+	config.Prefs.PaneStyle = config.PaneCompact
+	tt.Frame()
+	settleSidebar(tt)
+	host, ok = hostButton(tt)
+	if !ok {
+		t.Fatal("compact lost the host button")
+	}
+	card, found = sessionRow(tt)
+	if !found {
+		t.Fatal("compact lost the session row")
+	}
+	if abs(host.Bounds.Y-comfortHost.Y) > 0.5 || abs(host.Bounds.H-comfortHost.H) > 0.5 {
+		t.Errorf("host moved with pane style: comfortable=%+v compact=%+v", comfortHost, host.Bounds)
+	}
+	if abs(card.Bounds.Y-comfortCard.Y) > 0.5 {
+		t.Errorf("session row moved with pane style: comfortable=%+v compact=%+v", comfortCard, card.Bounds)
 	}
 }
 

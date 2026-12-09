@@ -41,14 +41,19 @@ func (a *App) hostInfo(messages locales.Messages) (name, glyph string) {
 func (a *App) hostButton(c *ui.Context, k *theme.Colors, above bool) {
 	messages := locales.In(c.Locale())
 	name, glyph := a.hostInfo(messages)
-	b := chromeButton(c, k, glyph, messages.HostName(name)).Tooltip(messages.SessionServer())
+	b := chromeButton(c, k, glyph, messages.HostName(name))
+	side := tipBelowChrome
+	if above {
+		side = tipAboveChrome
+	}
+	actionTip(c, b, messages.SessionServer(), side)
 	a.hostPopover(c, k, b, name, glyph, above)
 }
 
 func (a *App) sidebarHostButton(c *ui.Context, k *theme.Colors) {
 	messages := locales.In(c.Locale())
 	name, glyph := a.hostInfo(messages)
-	b := ui.ButtonBase(c.Key("sidebar-host")).Label(messages.HostName(name)).Tooltip(messages.SessionServer()).
+	b := ui.ButtonBase(c.Key("sidebar-host")).Label(messages.HostName(name)).
 		Height(chromeBtn).MaxWidthPercent(100).Padding(0, 8).Gap(8).Radius(7).
 		AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer)
 	color := k.TextMuted
@@ -66,6 +71,7 @@ func (a *App) sidebarHostButton(c *ui.Context, k *theme.Colors) {
 		ui.Text(c, name).FontSize(12.5).FontWeight(500).TextColor(color.Mix(ui.RGB(255, 255, 255), 0.10)).
 			MinWidth(0).SingleLine().Ellipsis("…")
 	})
+	actionTip(c, b, messages.SessionServer(), tipBelowChrome)
 	a.hostPopover(c, k, b, name, glyph, false)
 }
 

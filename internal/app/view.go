@@ -47,20 +47,18 @@ const (
 	terminalExtraRightPad         = 2
 	terminalPadY                  = 4
 	// paneContentGap is the space between a pane header's buttons and the
-	// terminal grid, in DIPs. The grid's lift follows from it and the
-	// header's height, rather than being tuned per density.
-	paneContentGapComfortable         = 10
-	paneContentGapCompact             = 8
-	headerH                           = 33 // pane headers away from the window edge
-	compactChromeH                    = 39
-	trafficLightFrameH                = 14 // AppKit's standard window button height
-	trafficLightNudge         float32 = 0  // disc centering, measured from the rendered title row
-	trafficLightX                     = 16
-	chromeBtn                         = 24 // hover pill of sidebar, footer, and pane-header icons
-	chromeIcon                        = 15 // lucide glyph inside chromeBtn
-	paneHeaderGap                     = 7
-	activeFor                         = 1500 * time.Millisecond
-	scrollbarReveal                   = 1000 * time.Millisecond
+	// terminal grid, in DIPs, in both compact and comfortable styles.
+	paneContentGap             = 8
+	headerH                    = 33 // pane headers away from the window edge
+	compactChromeH             = 39
+	trafficLightFrameH         = 14 // AppKit's standard window button height
+	trafficLightNudge  float32 = 0  // disc centering, measured from the rendered title row
+	trafficLightX              = 16
+	chromeBtn                  = 24 // hover pill of sidebar, footer, and pane-header icons
+	chromeIcon                 = 15 // lucide glyph inside chromeBtn
+	paneHeaderGap              = 7
+	activeFor                  = 1500 * time.Millisecond
+	scrollbarReveal            = 1000 * time.Millisecond
 )
 
 // mainChromeH sets the window-relative centerline of the top row.
@@ -206,27 +204,61 @@ func paneRadius() float32 {
 	return cardR
 }
 
-// paneContentGap is the space between a pane header's buttons and the
-// terminal grid.
-func paneContentGap() float32 {
-	if compactPanes() {
-		return paneContentGapCompact
-	}
-	return paneContentGapComfortable
-}
-
 // overlayChromePad is how far the grid sits below the pane top, in DIPs.
 // The overlay header occupies this band; a full-screen program's colors
 // paint into it, and the first cells start below the buttons. Padding.Y
 // is the same on top and bottom, so paneTerminal clips the extra at the
-// bottom. Comfortable uses the taller side-tab header so a top pane's
-// first line never sits under the buttons.
+// bottom. Compact and comfortable share the compact header basis so the
+// gap below the header row does not jump when the pane style changes.
 func overlayChromePad() float32 {
-	h := float32(compactChromeH)
-	if !compactPanes() {
-		h = float32(titleH) - 2*gap
+	return (float32(compactChromeH)+float32(chromeBtn))/2 + paneContentGap
+}
+
+// termCellHeight is the terminal row height in DIPs, matching MyGo's
+// grid: ceil((ascent+descent+lineGap)*lineHeight - 0.05) at 1x.
+func termCellHeight() float32 {
+	f := theme.TermFont
+	size := f.Size
+	if size <= 0 {
+		size = 13
 	}
-	return (h+float32(chromeBtn))/2 + paneContentGap()
+	lh := f.LineHeight
+	if lh <= 0 {
+		lh = 1
+	}
+	m := ui.Font{
+		Family:   f.Family,
+		Size:     size,
+		Weight:   f.Weight,
+		Features: strings.Join(f.Features, ", "),
+	}.Metrics()
+	h := (m.Ascent + m.Descent + m.LineGap) * lh
+	return float32(math.Ceil(float64(h - 0.05)))
+}
+
+// terminalGridLeftover is the unused height after fitting whole cell rows
+// into a pane body with overlay chromePad. MyGo assigns that remainder to
+// the bottom of the grid, so it showed as extra inner padding that changed
+// with pane height (single vs split). The pane card keeps it as a spacer
+// under the terminal so the grid's own bottom padding stays terminalPadY.
+func terminalGridLeftover(bodyH, chromePad float32) float32 {
+	extra := chromePad - terminalPadY
+	if extra < 0 {
+		extra = 0
+	}
+	cellH := termCellHeight()
+	if cellH < 1 || bodyH < 1 {
+		return 0
+	}
+	// MyGo rounds the view and padding to device pixels before fitting
+	// rows (39.5 DIP chromePad → 40px at 1x). Match that so the spacer
+	// is a whole leftover, not a half-pixel short of one more row.
+	oy := float32(math.Round(float64(chromePad)))
+	inner := float32(math.Round(float64(bodyH+extra))) - 2*oy
+	if inner < cellH {
+		return 0
+	}
+	return inner - cellH*float32(int(inner/cellH))
 }
 
 func paneInset() float32 {
@@ -441,19 +473,19 @@ func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 
 // chromeActions draws the buttons shared by the top and bottom tab bars.
 func (a *App) chromeActions(c *ui.Context, k *theme.Colors, above bool) {
+	side := tipBelowChrome
+	if above {
+		side = tipAboveChrome
+	}
 	ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
 		a.activityPopoverButton(c, k, above)
-		if chromeButton(
-			c,
-			k,
-			"plus",
-			locales.In(c.Locale()).NewSession(),
-		).Tooltip(tip(locales.In(c.Locale()).NewSession(), &cmdNewTab)).
-			Clicked() {
+		plus := chromeButton(c, k, "plus", locales.In(c.Locale()).NewSession())
+		actionTip(c, plus, tip(locales.In(c.Locale()).NewSession(), &cmdNewTab), side)
+		if plus.Clicked() {
 			a.newTab(a.currentDir())
 		}
-		a.paletteButton(c, k)
-		a.settingsButton(c, k)
+		a.paletteButton(c, k, side)
+		a.settingsButton(c, k, side)
 	})
 }
 
@@ -528,22 +560,82 @@ func iconButtonWith(c *ui.Context, k *theme.Colors, name, label string, size, ic
 	return b
 }
 
-func (a *App) paletteButton(c *ui.Context, k *theme.Colors) {
-	if chromeButton(c, k, "command", locales.In(c.Locale()).CommandPalette()).
-		Tooltip(tip(locales.In(c.Locale()).CommandPalette(), &cmdPalette)).
-		Clicked() {
+// chromeTipEdge keeps chrome tooltips clear of traffic lights (left) and
+// Windows caption buttons (right): 16 + 3×14 + 2×6 + pad, or TitleBar.
+func chromeTipEdge(c *ui.Context) float32 {
+	bar := c.TitleBar()
+	left := float32(trafficLightX + 3*trafficLightFrameH + 2*6 + 8)
+	if bar.Left > 0 {
+		left = max(left, float32(bar.Left)+8)
+	}
+	right := float32(4)
+	if bar.Right > 0 {
+		right = max(right, bar.Right)
+	}
+	return max(left, right)
+}
+
+// chromeTip places a toolbar tooltip below the button (top chrome / sidebar
+// header) or above it (bottom tab bar), clamped away from window controls.
+func chromeTip(c *ui.Context, anchor ui.Element, text string, below bool) {
+	if text == "" {
+		return
+	}
+	anchor.Description(text)
+	th := c.Theme()
+	fill, fg := th.Inverse, th.InverseText
+	if fill.A == 0 {
+		fill = th.Text
+	}
+	if fg.A == 0 {
+		fg = th.Background
+	}
+	ui.TooltipBase(c, anchor, func(tip ui.Element) {
+		tip.MaxWidth(th.Space(80)).Padding(th.Space(1.25), th.Space(2)).Radius(th.Space(1.25)).
+			Background(fill).TextColor(fg).FontSize(th.FontSize - 1)
+		tip.Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.2))
+		tip.Children(func() { ui.Text(c, text) })
+		gap := th.Space(1.5)
+		if below {
+			tip.AttachTo(anchor, ui.AnchorBottom, ui.AnchorTop).Margin(gap, 0, 0, 0)
+		} else {
+			tip.AttachTo(anchor, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, gap, 0)
+		}
+		tip.AttachEdgeMargin(chromeTipEdge(c))
+	})
+}
+
+type chromeTipSide int
+
+const (
+	tipNatural chromeTipSide = iota
+	tipBelowChrome
+	tipAboveChrome
+)
+
+func actionTip(c *ui.Context, anchor ui.Element, text string, side chromeTipSide) {
+	switch side {
+	case tipBelowChrome:
+		chromeTip(c, anchor, text, true)
+	case tipAboveChrome:
+		chromeTip(c, anchor, text, false)
+	default:
+		anchor.Tooltip(text)
+	}
+}
+
+func (a *App) paletteButton(c *ui.Context, k *theme.Colors, side chromeTipSide) {
+	b := chromeButton(c, k, "command", locales.In(c.Locale()).CommandPalette())
+	actionTip(c, b, tip(locales.In(c.Locale()).CommandPalette(), &cmdPalette), side)
+	if b.Clicked() {
 		a.openPalette()
 	}
 }
 
-func (a *App) settingsButton(c *ui.Context, k *theme.Colors) {
-	chromeButton(
-		c,
-		k,
-		"settings",
-		locales.In(c.Locale()).Settings(),
-	).Tooltip(tip(locales.In(c.Locale()).Settings(), &cmdSettings)).
-		OnClick(func() { a.run(&cmdSettings) })
+func (a *App) settingsButton(c *ui.Context, k *theme.Colors, side chromeTipSide) {
+	b := chromeButton(c, k, "settings", locales.In(c.Locale()).Settings())
+	actionTip(c, b, tip(locales.In(c.Locale()).Settings(), &cmdSettings), side)
+	b.OnClick(func() { a.run(&cmdSettings) })
 }
 
 // tabContent lays out the panes of a tab, or the one zoomed.
@@ -763,6 +855,7 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 			a.paneHeader(c, headerK, t, p, focused, hovered, atTop, lead, rightmost)
 		}
 		body := ui.Box(c).Grow(1).MinHeight(0)
+		bodyH := body.Bounds().H
 		body.Children(func() {
 			lift := float32(0)
 			if !overlay {
@@ -772,9 +865,22 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 				}
 				// Pull the grid into the header so the first line sits just
 				// below the buttons.
-				lift = max((header-float32(chromeBtn))/2+terminalPadY-paneContentGap(), 0)
+				lift = max((header-float32(chromeBtn))/2+terminalPadY-paneContentGap, 0)
 			}
-			a.paneTerminal(c, t, p, palette, lift, 0)
+			leftover := float32(0)
+			if overlay {
+				leftover = terminalGridLeftover(bodyH, p.chromePad)
+			}
+			// Clip extraBottom inside the terminal's box so the leftover
+			// spacer below it is not covered by the overflowing view.
+			ui.Column(c).Fill().MinHeight(0).Children(func() {
+				ui.Box(c).Grow(1).MinHeight(0).Clip().Children(func() {
+					a.paneTerminal(c, t, p, palette, lift, 0)
+				})
+				if leftover > 0.5 {
+					ui.Box(c).Height(leftover).Shrink(0)
+				}
+			})
 		})
 		if overlay {
 			a.paneHeader(c, headerK, t, p, focused, hovered, atTop, lead, rightmost)
