@@ -94,21 +94,17 @@ type Pane struct {
 	// light, 2 dark. OSC 11 wins; else an alt-screen program's cell fills.
 	surfaceDark atomic.Int32
 	// progress packs OSC 9;4 state (high byte) and percent 0..100 (low byte).
-	progress                    atomic.Uint32
-	oscMu                       sync.Mutex
-	oscTail                     []byte
-	osc11                       int32
-	osc11Color                  ui.Color // OSC 11 default background, A=0 when unset
-	sgrBg                       int32
-	sgrCurBg                    int32
-	sgrFillColor                ui.Color // majority alt-screen cell fill, A=0 when default
-	sgrDarkColor, sgrLightColor ui.Color
-	sgrCurColor                 ui.Color
-	sgrDefaultN                 int
-	sgrDarkN                    int
-	sgrLightN                   int
-	altScreen                   bool
-	closed                      bool
+	progress    atomic.Uint32
+	oscMu       sync.Mutex
+	oscTail     []byte
+	osc11       int32
+	sgrBg       int32
+	sgrCurBg    int32
+	sgrDefaultN int
+	sgrDarkN    int
+	sgrLightN   int
+	altScreen   bool
+	closed      bool
 	// restored tells that the session was made anew for a pane of a
 	// saved layout whose session was gone.
 	restored bool
@@ -372,7 +368,6 @@ func (a *App) attach(p *Pane, cols, rows int) {
 	p.oscMu.Lock()
 	p.oscTail = nil
 	p.osc11 = surfaceUnknown
-	p.osc11Color = ui.Color{}
 	p.clearSGRBg()
 	p.altScreen = false
 	p.oscMu.Unlock()

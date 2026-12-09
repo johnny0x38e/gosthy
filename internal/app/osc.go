@@ -128,7 +128,6 @@ func (p *Pane) consumeEscape(b []byte) int {
 
 func (p *Pane) resetProgramColors() {
 	p.osc11 = surfaceUnknown
-	p.osc11Color = ui.Color{}
 	p.progress.Store(0)
 	p.clearSGRBg()
 	p.altScreen = false
@@ -137,27 +136,7 @@ func (p *Pane) resetProgramColors() {
 func (p *Pane) clearSGRBg() {
 	p.sgrBg = surfaceUnknown
 	p.sgrCurBg = surfaceUnknown
-	p.sgrFillColor = ui.Color{}
-	p.sgrDarkColor, p.sgrLightColor, p.sgrCurColor = ui.Color{}, ui.Color{}, ui.Color{}
 	p.sgrDefaultN, p.sgrDarkN, p.sgrLightN = 0, 0, 0
-}
-
-// terminalPadColor is the paint of leftover-row spacer and padding around
-// the grid: OSC 11's live default background, else a full-screen program's
-// majority cell fill (Ghostty window-padding-color=extend when the last
-// row is a uniform non-default bg), else the terminal theme's default.
-// MyGo's public Terminal does not expose vt.Colors, so this tracks those
-// sequences as they arrive.
-func (p *Pane) terminalPadColor(themeBg ui.Color) ui.Color {
-	p.oscMu.Lock()
-	defer p.oscMu.Unlock()
-	if p.osc11Color.A > 0 {
-		return p.osc11Color
-	}
-	if p.altScreen && p.sgrFillColor.A > 0 {
-		return p.sgrFillColor
-	}
-	return themeBg
 }
 
 func (p *Pane) consumeOSC(b []byte) int {
@@ -174,12 +153,10 @@ func (p *Pane) consumeOSC(b []byte) int {
 	switch {
 	case bytes.Equal(payload, []byte("111")):
 		p.osc11 = surfaceUnknown
-		p.osc11Color = ui.Color{}
 	case bytes.HasPrefix(payload, []byte("11;")):
 		c, parsed := parseOSCColor(string(payload[3:]))
 		if parsed {
 			p.osc11 = surfaceTone(c)
-			p.osc11Color = c
 		}
 	case bytes.Equal(payload, []byte("9;4")):
 		p.progress.Store(0)
@@ -251,7 +228,7 @@ func (p *Pane) applyCSI(params []byte, cmd byte) {
 		}
 	case priv == 0 && cmd == 'm':
 		if bg, ok := sgrBackground(params); ok {
-			p.noteSGRBg(bg.tone, bg.c)
+			p.noteSGRBg(bg)
 		}
 	case priv == 0 && cmd == 'J':
 		if p.altScreen && isScreenErase(params) {
@@ -296,18 +273,9 @@ func visibleRunes(b []byte) int {
 	return n
 }
 
-func (p *Pane) noteSGRBg(bg int32, c ui.Color) {
+func (p *Pane) noteSGRBg(bg int32) {
 	p.sgrCurBg = bg
-	p.sgrCurColor = c
 	if bg != surfaceUnknown {
-		if c.A > 0 {
-			switch bg {
-			case surfaceDark:
-				p.sgrDarkColor = c
-			case surfaceLight:
-				p.sgrLightColor = c
-			}
-		}
 		p.addSGRWeight(bg, 1)
 		return
 	}
@@ -329,21 +297,13 @@ func (p *Pane) addSGRWeight(bg int32, n int) {
 func (p *Pane) updateSGRBg() {
 	if p.sgrDefaultN >= p.sgrDarkN && p.sgrDefaultN >= p.sgrLightN {
 		p.sgrBg = surfaceUnknown
-		p.sgrFillColor = ui.Color{}
 		return
 	}
 	if p.sgrDarkN >= p.sgrLightN {
 		p.sgrBg = surfaceDark
-		p.sgrFillColor = p.sgrDarkColor
 	} else {
 		p.sgrBg = surfaceLight
-		p.sgrFillColor = p.sgrLightColor
 	}
-}
-
-type sgrBg struct {
-	tone int32
-	c    ui.Color
 }
 
 func splitCSIPart(b []byte) (part, rest []byte) {
@@ -378,11 +338,11 @@ func parseColonSubparams(b []byte, dst *[6]int) int {
 	return count
 }
 
-func sgrBackground(params []byte) (sgrBg, bool) {
+func sgrBackground(params []byte) (int32, bool) {
 	if len(params) == 0 {
-		return sgrBg{tone: surfaceUnknown}, true
+		return surfaceUnknown, true
 	}
-	out, found := sgrBg{}, false
+	tone, found := int32(0), false
 	for rest := params; len(rest) > 0; {
 		part, next := splitCSIPart(rest)
 		rest = next
@@ -390,99 +350,92 @@ func sgrBackground(params []byte) (sgrBg, bool) {
 			n := parseByteInt(part[:colon])
 			switch {
 			case n == 0 || n == 49:
-				out, found = sgrBg{tone: surfaceUnknown}, true
+				tone, found = surfaceUnknown, true
 			case n == 48:
 				var sub [6]int
 				count := parseColonSubparams(part[colon+1:], &sub)
-				if bg, ok := sgrBGSub(sub[:count]); ok {
-					out, found = bg, true
+				if t, ok := sgrBGSub(sub[:count]); ok {
+					tone, found = t, true
 				}
 			case n >= 40 && n <= 47:
-				c := ansi16(n-40, false)
-				out, found = sgrBg{tone: surfaceTone(c), c: c}, true
+				tone, found = surfaceTone(ansi16(n-40, false)), true
 			case n >= 100 && n <= 107:
-				c := ansi16(n-100, true)
-				out, found = sgrBg{tone: surfaceTone(c), c: c}, true
+				tone, found = surfaceTone(ansi16(n-100, true)), true
 			}
 			continue
 		}
 		n := parseByteInt(part)
 		switch {
 		case n == 0 || n == 49:
-			out, found = sgrBg{tone: surfaceUnknown}, true
+			tone, found = surfaceUnknown, true
 		case n == 48:
-			if bg, after, ok := sgrBGFollow(rest); ok {
-				out, found = bg, true
+			if t, after, ok := sgrBGFollow(rest); ok {
+				tone, found = t, true
 				rest = after
 			}
 		case n >= 40 && n <= 47:
-			c := ansi16(n-40, false)
-			out, found = sgrBg{tone: surfaceTone(c), c: c}, true
+			tone, found = surfaceTone(ansi16(n-40, false)), true
 		case n >= 100 && n <= 107:
-			c := ansi16(n-100, true)
-			out, found = sgrBg{tone: surfaceTone(c), c: c}, true
+			tone, found = surfaceTone(ansi16(n-100, true)), true
 		case n == 38:
 			rest = sgrColorSkip(rest)
 		}
 	}
-	return out, found
+	return tone, found
 }
 
-func sgrBGSub(rest []int) (sgrBg, bool) {
+func sgrBGSub(rest []int) (int32, bool) {
 	if len(rest) == 0 {
-		return sgrBg{}, false
+		return 0, false
 	}
 	switch rest[0] {
 	case 2:
 		r, g, b, ok := truecolor(rest[1:])
 		if !ok {
-			return sgrBg{}, false
+			return 0, false
 		}
-		c := ui.RGB(r, g, b)
-		return sgrBg{tone: surfaceTone(c), c: c}, true
+		return surfaceTone(ui.RGB(r, g, b)), true
 	case 5:
 		if len(rest) < 2 {
-			return sgrBg{}, false
+			return 0, false
 		}
-		c := color256(rest[1])
-		return sgrBg{tone: surfaceTone(c), c: c}, true
+		return surfaceTone(color256(rest[1])), true
 	default:
-		return sgrBg{}, false
+		return 0, false
 	}
 }
 
-func sgrBGFollow(rest []byte) (sgrBg, []byte, bool) {
+func sgrBGFollow(rest []byte) (int32, []byte, bool) {
 	if len(rest) == 0 {
-		return sgrBg{}, rest, false
+		return 0, rest, false
 	}
 	modePart, after := splitCSIPart(rest)
 	switch parseByteInt(modePart) {
 	case 2:
 		if len(after) == 0 {
-			return sgrBg{}, rest, false
+			return 0, rest, false
 		}
 		var rPart, gPart, bPart []byte
 		rPart, after = splitCSIPart(after)
 		if len(after) == 0 {
-			return sgrBg{}, rest, false
+			return 0, rest, false
 		}
 		gPart, after = splitCSIPart(after)
 		if len(after) == 0 {
-			return sgrBg{}, rest, false
+			return 0, rest, false
 		}
 		bPart, after = splitCSIPart(after)
 		c := ui.RGB(uint8(parseByteInt(rPart)), uint8(parseByteInt(gPart)), uint8(parseByteInt(bPart)))
-		return sgrBg{tone: surfaceTone(c), c: c}, after, true
+		return surfaceTone(c), after, true
 	case 5:
 		if len(after) == 0 {
-			return sgrBg{}, rest, false
+			return 0, rest, false
 		}
 		var idxPart []byte
 		idxPart, after = splitCSIPart(after)
-		c := color256(parseByteInt(idxPart))
-		return sgrBg{tone: surfaceTone(c), c: c}, after, true
+		return surfaceTone(color256(parseByteInt(idxPart))), after, true
 	default:
-		return sgrBg{}, rest, false
+		return 0, rest, false
 	}
 }
 
