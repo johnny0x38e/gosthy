@@ -17,7 +17,7 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - On compact panes, draw 1 DIP divider lines in the same color as the sidebar split. Windows: under the caption across the workspace (full width when the sidebar is collapsed or tabs sit at the top or bottom), and along the top of the bottom tab bar. macOS and Linux: under the top tab row, and along the top of the bottom tab bar. Comfortable style is unchanged.
 - On Windows, the horizontal tab strip (tabs on top or bottom) matches the 36 DIP caption row: 28 DIP track, 24 DIP tabs, 16×14 program tiles, 20 DIP folder chips, 13 pt labels. macOS and Linux use a 48 DIP chrome row in every layout (sidebar left/right/collapsed, tabs top/bottom, compact and comfortable), with the original 32 DIP track, 28 DIP tabs, 18×16 tiles, 22 DIP folder chips, and 13.5 pt labels centered on y=24. Sidebar tiles stay 18×16 on every platform. The default light window background is #ffffff. Light-mode chrome, sidebar, and tab-strip action icons use #3c3c43; pane-header actions stay #8a8a8f. Dark mode is unchanged.
 - Sidebar host and session rows keep the compact 6 DIP host drop in comfortable style too, so switching pane style does not move them. The first terminal line starts 6 DIP below the bottom of the pane header's buttons in every layout, so compact and comfortable no longer differ. Chrome and sidebar-header tooltips open below the button (bottom tab bar: above) and stay clear of traffic lights and caption buttons.
-- Comfortable pane cards no longer draw a border line; the shadow separates them. Side-by-side comfortable panes use the same 8 DIP gap as stacked ones.
+- Opaque comfortable pane cards no longer draw a border line; the shadow separates them, while glass panes keep a soft edge highlight and a tighter shadow, so no light diamond shows where four panes meet. Side-by-side comfortable panes use the same 8 DIP gap as stacked ones.
 
 ### 简体中文
 
@@ -26,7 +26,7 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - 紧凑窗格下，用与侧栏分割线相同的 1 DIP 分隔线。Windows：画在标题栏下方的工作区顶边（侧栏收起或标签在顶部/底部时铺满整宽），以及底部标签栏的顶边。macOS 和 Linux：画在顶部标签行下边，以及底部标签栏顶边。舒适样式不变。
 - Windows 横向标签栏（顶部或底部）与 36 DIP 标题行对齐：28 DIP 轨道、24 DIP 标签、16×14 程序磁贴、20 DIP 文件夹芯片、13 pt 文字。macOS 和 Linux 在所有布局（侧栏左/右/收起、标签顶部/底部、紧凑与舒适）使用 48 DIP 标题行，原来的 32 DIP 轨道、28 DIP 标签、18×16 磁贴、22 DIP 文件夹芯片、13.5 pt 文字垂直居中于 y=24。所有平台的侧栏磁贴仍为 18×16。默认浅色窗口背景为 #ffffff。浅色模式下标题栏、侧栏和标签栏操作图标为 #3c3c43；窗格标题按钮保持 #8a8a8f。深色模式不变。
 - 侧栏主机行与会话列表在舒适样式下也使用紧凑的 6 DIP 间距，切换窗格样式时不再上下跳动。窗格标题按钮下沿到首行终端内容的间距在所有布局下都是 6 DIP，紧凑与舒适模式不再不同。标题栏和侧栏标题按钮的提示在按钮下方打开（底部标签栏则在上方），并避开红绿灯与标题按钮。
-- 舒适模式的窗格卡片不再绘制边框线，改由阴影将它们与窗口背景区分开。左右并排的窗格间距与上下叠放一致，均为 8 DIP。
+- 舒适模式下不透明的窗格卡片不再绘制边框线，改由阴影将它们与窗口背景区分开；玻璃窗格保留柔和的边缘高光，并收紧阴影，四个窗格交汇处不再出现浅色菱形。左右并排的窗格间距与上下叠放一致，均为 8 DIP。
 
 ## [v0.2.2] - 2026-12-08
 
