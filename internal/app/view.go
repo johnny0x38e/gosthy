@@ -24,6 +24,7 @@ const (
 	windowsTitleH             = 36 // Windows caption row and bottom tab strip
 	windowsComfortableChromeH = 52 // Windows pane-header math; caption stays 36
 	cardR                     = 12 // the panes' corners in comfortable style
+	glassShadowBlur           = 3  // blur of a glass pane card's shadow, under half of gap
 
 	// Compact panes are flush and flat: a 1 DIP divider is their only
 	// edge, with no gap, rounding, border, or shadow, so a glass pane's
@@ -1087,13 +1088,17 @@ func stylePaneCard(
 	if focused {
 		shadow = k.ShadowFocused
 	}
-	// Comfortable cards draw no border line; their shadow sets them apart
-	// from the window. The square Settings sheet keeps its edge when it is
+	// Opaque comfortable cards draw no border line; their shadow sets them
+	// apart from the window. Glass cards get the soft rim of the material
+	// instead, and the square Settings sheet keeps its edge when it is
 	// opaque and its window is active.
+	glassRim := radius > 0 && strength > 0
 	sheetEdge := radius == 0 && strength == 0 && focused
-	if sheetEdge || veil.A > 0 {
+	if glassRim || sheetEdge || veil.A > 0 {
 		card.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			if sheetEdge {
+			if glassRim {
+				paintGlassSurfaceEdge(p, r, radius, strength)
+			} else if sheetEdge {
 				p.Stroke(r, k.CardBorderFocused, radius, 0.5)
 			}
 			if veil.A > 0 {
@@ -1105,7 +1110,9 @@ func stylePaneCard(
 	// window drops the shadow so they sit flush, as compact panes already do.
 	if radius > 0 && windowActive {
 		if strength > 0 {
-			card.Shadow(0, 0.5+0.5*strength, 7+3*strength, 0, shadow.Alpha(0.5-0.1*strength))
+			// A glass card's shadow stays inside half the gap between panes,
+			// so where four cards meet it does not leave a lighter diamond.
+			card.Shadow(0, 0.5+0.5*strength, glassShadowBlur, 0, shadow.Alpha(0.5-0.1*strength))
 		} else {
 			card.Shadow(0, 1, 4, 0, shadow)
 		}
