@@ -109,10 +109,17 @@ func (a *App) view(c *ui.Context) {
 	k := a.windowColors(c)
 	a.focusedWin = c.WindowActive() && (a.win == nil || a.win.IsFocused())
 	a.paneHoles = a.paneHoles[:0]
+	if a.lock.locked {
+		a.lockScreen(c, k, a.win)
+		a.saveWhenDue(c)
+		a.syncLockedTitle()
+		a.syncDockBadge()
+		return
+	}
 	// Pane-only glass needs a translucent root; the classic chrome paints over it.
 	styleWindowBackground(c, a.win, k.Bg, config.Prefs.Glass() || paneOnlyGlass(c), a.windowBackgroundPicture(),
 		&a.paneHoles)
-	ui.Column(c).Fill().Children(func() {
+	ui.Column(c).Fill().ObserveInput(a.noteInput).Children(func() {
 		a.layout(c, k)
 		a.compactDividers(c, k)
 	})
@@ -125,13 +132,7 @@ func (a *App) view(c *ui.Context) {
 	}
 	a.shortcuts(c)
 	a.palette(c, k)
-	if a.saveDue {
-		if wait := time.Second - time.Since(a.lastSave); wait <= 0 {
-			a.save()
-		} else {
-			c.After(wait)
-		}
-	}
+	a.saveWhenDue(c)
 	// The window's title, which the Window menu and Mission Control show,
 	// is the active tab's.
 	if t := a.tab(); t != nil && a.win != nil {
@@ -145,6 +146,19 @@ func (a *App) view(c *ui.Context) {
 		}
 	}
 	a.syncDockBadge()
+}
+
+// saveWhenDue sends the layout to the server a second after the last
+// save, at most.
+func (a *App) saveWhenDue(c *ui.Context) {
+	if !a.saveDue {
+		return
+	}
+	if wait := time.Second - time.Since(a.lastSave); wait <= 0 {
+		a.save()
+	} else {
+		c.After(wait)
+	}
 }
 
 // copiedToastTime is how long a copy-on-select's toast shows.

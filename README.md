@@ -39,6 +39,7 @@
 - **Process status.** Automatically identifies tools and AI coding agents running in a pane (such as Codex, Claude Code, Pi Agent, and Grok Build), shows their icons in tabs, pane headers, and the sidebar, and marks sessions that are printing or need attention.
 - **Refined look.** Turn on Comfortable panes and Glass material, and it might remind you of a certain rainbow T-Rex :)
 - **Theme support.** Includes Ghostty preset themes and imports both Ghostty and iTerm2 color themes.
+- **App lock.** Lock Gosthy with ⌃⌘L (Ctrl+Shift+L on Windows and Linux), after a stretch without input, or when the screen locks, and unlock with Touch ID, Windows Hello, or your account password. It is a privacy screen: sessions keep running, and the session data Gosthy keeps on disk is not encrypted.
 
 ## Platform Requirements
 

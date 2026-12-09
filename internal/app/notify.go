@@ -90,6 +90,11 @@ func (a *App) notifyPane(p *Pane, kind notifyKind, title, body string) {
 	if title == "" {
 		title = "Gosthy"
 	}
+	if a.lock.locked {
+		// Titles and bodies come from tab names, programs and their
+		// output: none of it shows while locked.
+		title, body = "Gosthy", locales.In(a.locale).LockedNotification()
+	}
 	opts := mygo.NotificationOptions{
 		ID:    notificationID(p.ID),
 		Title: title,
@@ -171,7 +176,9 @@ func (a *App) focusPaneByNotification(id string) {
 				a.win.Show()
 				a.win.Focus()
 			}
-			a.focusPane(t, p)
+			if !a.lock.locked {
+				a.focusPane(t, p)
+			}
 			return
 		}
 	}

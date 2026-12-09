@@ -458,10 +458,11 @@ const (
 	settingsIntegrationsPage  = 3
 	settingsShortcutsPage     = 4
 	settingsNotificationsPage = 5
-	settingsUpdatesPage       = 6
-	settingsLogsPage          = 7
-	settingsAboutPage         = 8
-	settingsServerPage        = 9
+	settingsPrivacyPage       = 6
+	settingsUpdatesPage       = 7
+	settingsLogsPage          = 8
+	settingsAboutPage         = 9
+	settingsServerPage        = 10
 )
 
 func settingsPageTitle(page int, messages locales.Messages) string {
@@ -497,6 +498,7 @@ var settingsPages = [...]struct {
 	{locales.Messages.Integrations, "bot", 1},
 	{locales.Messages.KeyboardShortcuts, "keyboard", 2},
 	{locales.Messages.Notifications, "bell", 2},
+	{locales.Messages.Privacy, "lock", 2},
 	{locales.Messages.Updates, "rotate-ccw", 3},
 	{locales.Messages.Logs, "file-code", 3},
 	{locales.Messages.About, "circle-dot", 4},
@@ -560,7 +562,11 @@ func (a *App) settingsView(c *ui.Context) {
 			c.OnWindowShortcut(key.Mods, key.Key, win.Focus)
 		}
 	}
-	ui.Column(c).Fill().Children(func() {
+	if a.lock.locked {
+		a.lockScreen(c, k, a.settingsWin)
+		return
+	}
+	ui.Column(c).Fill().ObserveInput(a.noteInput).Children(func() {
 		if height := windowsTitleHeight(c); height > 0 {
 			windowTitleRow(c, height)
 		}
@@ -685,6 +691,8 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 						a.integrationsSettings(c, k, m)
 					case settingsNotificationsPage:
 						a.notificationsSettings(c, k, m)
+					case settingsPrivacyPage:
+						a.privacySettings(c, k, m)
 					case settingsUpdatesPage:
 						a.updateSettings(c, k, m)
 					case settingsLogsPage:

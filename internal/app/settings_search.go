@@ -99,6 +99,12 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsNotificationsPage, locales.Messages.NotifyDone, false, false},
 	{settingsNotificationsPage, locales.Messages.TerminalNotifications, false, false},
 
+	{settingsPrivacyPage, locales.Messages.Privacy, true, false},
+	{settingsPrivacyPage, locales.Messages.AppLock, false, false},
+	{settingsPrivacyPage, locales.Messages.LockNow, false, false},
+	{settingsPrivacyPage, locales.Messages.LockAfterInactivity, false, false},
+	{settingsPrivacyPage, locales.Messages.LockOnSystemLock, false, false},
+
 	{settingsUpdatesPage, locales.Messages.Updates, true, false},
 	{settingsUpdatesPage, locales.Messages.InstalledUpdateVersion, false, false},
 	{settingsUpdatesPage, locales.Messages.CheckForUpdates, false, false},

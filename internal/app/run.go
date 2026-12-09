@@ -47,6 +47,7 @@ func Run() error {
 	theme.TermFont.LineHeight = config.Prefs.LineHeight
 	theme.TermFont.Thicken = config.Prefs.TermFontThicken
 	a := &App{}
+	a.startLock()
 	a.initUpdater()
 	a.rebuildMenu()
 	mygo.App.OnNotificationClick(a.handleNotificationClick)
