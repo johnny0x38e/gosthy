@@ -19,6 +19,7 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - Sidebar host and session rows keep the compact 6 DIP host drop in comfortable style too, so switching pane style does not move them. The first terminal line starts 6 DIP below the bottom of the pane header's buttons in every layout, so compact and comfortable no longer differ. Chrome and sidebar-header tooltips open below the button (bottom tab bar: above) and stay clear of traffic lights and caption buttons.
 - Opaque comfortable pane cards no longer draw a border line; the shadow separates them, while glass panes keep a soft edge highlight and a tighter shadow, so no light diamond shows where four panes meet. Side-by-side comfortable panes use the same 8 DIP gap as stacked ones.
 - Smooth the corners of comfortable glass panes: the rim highlight and the holes in the window tone now follow the same corner curve as the pane (circular, or continuous on macOS), so no kink or sliver shows where they meet.
+- Add an app lock under Settings → Privacy. Lock Gosthy from the app menu, the command palette, or ⌃⌘L (Ctrl+Shift+L on Windows and Linux), and optionally after 1 to 60 minutes without input to Gosthy or when the screen locks or the computer sleeps (both off by default). While locked, every window shows only a lock screen: terminal content, session names, the sidebar, and the window title are hidden, notifications leave out their text, and no input reaches the terminals, while the sessions keep running. Unlock with Touch ID or the login password on macOS, Windows Hello or the Windows password on Windows, and the account password on Linux. Quitting and reopening Gosthy keeps it locked. The lock is a privacy screen and does not encrypt the session data on disk.
 
 ### 简体中文
 
@@ -29,6 +30,7 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - 侧栏主机行与会话列表在舒适样式下也使用紧凑的 6 DIP 间距，切换窗格样式时不再上下跳动。窗格标题按钮下沿到首行终端内容的间距在所有布局下都是 6 DIP，紧凑与舒适模式不再不同。标题栏和侧栏标题按钮的提示在按钮下方打开（底部标签栏则在上方），并避开红绿灯与标题按钮。
 - 舒适模式下不透明的窗格卡片不再绘制边框线，改由阴影将它们与窗口背景区分开；玻璃窗格保留柔和的边缘高光，并收紧阴影，四个窗格交汇处不再出现浅色菱形。左右并排的窗格间距与上下叠放一致，均为 8 DIP。
 - 让舒适模式玻璃窗格的圆角更平滑：边缘高光和窗口色调的镂空与窗格使用同一条圆角曲线（Windows 和 Linux 为圆弧，macOS 为连续曲线），交界处不再出现折角或缝隙。
+- 新增应用锁，位于设置 → 隐私。可从应用菜单、命令面板或 ⌃⌘L（Windows 和 Linux 为 Ctrl+Shift+L）锁定 Gosthy，也可选择在 Gosthy 1 到 60 分钟无输入后，或系统锁屏、睡眠时自动锁定（两项默认关闭）。锁定期间，所有窗口只显示锁屏：终端内容、会话名称、侧栏和窗口标题都会隐藏，通知不含具体文字，输入不会传给终端，会话照常运行。macOS 用触控 ID 或登录密码解锁，Windows 用 Windows Hello 或 Windows 密码，Linux 用账户密码。退出后重新打开 Gosthy 仍保持锁定。应用锁只是防窥屏，不会加密磁盘上的会话数据。
 
 ## [v0.2.2] - 2026-12-08
 

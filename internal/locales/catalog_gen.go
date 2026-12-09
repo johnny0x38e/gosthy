@@ -3369,3 +3369,235 @@ func CopyPath() string { return In(i18n.Locale()).CopyPath() }
 func (msgs Messages) CopyPath() string {
 	return Catalog.Format(msgs.locale, "copyPath", nil)
 }
+
+// Privacy says "Privacy"
+// in the language the app shows.
+func Privacy() string { return In(i18n.Locale()).Privacy() }
+
+// Privacy says "Privacy"
+// in the language of msgs.
+func (msgs Messages) Privacy() string {
+	return Catalog.Format(msgs.locale, "privacy", nil)
+}
+
+// AppLock says "App lock"
+// in the language the app shows.
+func AppLock() string { return In(i18n.Locale()).AppLock() }
+
+// AppLock says "App lock"
+// in the language of msgs.
+func (msgs Messages) AppLock() string {
+	return Catalog.Format(msgs.locale, "appLock", nil)
+}
+
+// LockGosthy says "Lock Gosthy"
+// in the language the app shows.
+func LockGosthy() string { return In(i18n.Locale()).LockGosthy() }
+
+// LockGosthy says "Lock Gosthy"
+// in the language of msgs.
+func (msgs Messages) LockGosthy() string {
+	return Catalog.Format(msgs.locale, "lockGosthy", nil)
+}
+
+// LockNow says "Lock now"
+// in the language the app shows.
+func LockNow() string { return In(i18n.Locale()).LockNow() }
+
+// LockNow says "Lock now"
+// in the language of msgs.
+func (msgs Messages) LockNow() string {
+	return Catalog.Format(msgs.locale, "lockNow", nil)
+}
+
+// Lock says "Lock"
+// in the language the app shows.
+func Lock() string { return In(i18n.Locale()).Lock() }
+
+// Lock says "Lock"
+// in the language of msgs.
+func (msgs Messages) Lock() string {
+	return Catalog.Format(msgs.locale, "lock", nil)
+}
+
+// LockAfterInactivity says "Lock after inactivity"
+// in the language the app shows.
+func LockAfterInactivity() string { return In(i18n.Locale()).LockAfterInactivity() }
+
+// LockAfterInactivity says "Lock after inactivity"
+// in the language of msgs.
+func (msgs Messages) LockAfterInactivity() string {
+	return Catalog.Format(msgs.locale, "lockAfterInactivity", nil)
+}
+
+// LockNever says "Never"
+// in the language the app shows.
+func LockNever() string { return In(i18n.Locale()).LockNever() }
+
+// LockNever says "Never"
+// in the language of msgs.
+func (msgs Messages) LockNever() string {
+	return Catalog.Format(msgs.locale, "lockNever", nil)
+}
+
+// LockAfterMinutesOption says "{minutes, number} min"
+// in the language the app shows.
+func LockAfterMinutesOption(minutes int) string {
+	return In(i18n.Locale()).LockAfterMinutesOption(minutes)
+}
+
+// LockAfterMinutesOption says "{minutes, number} min"
+// in the language of msgs.
+func (msgs Messages) LockAfterMinutesOption(minutes int) string {
+	return Catalog.Format(msgs.locale, "lockAfterMinutesOption", map[string]any{"minutes": minutes})
+}
+
+// LockAfterOneHour says "1 hour"
+// in the language the app shows.
+func LockAfterOneHour() string { return In(i18n.Locale()).LockAfterOneHour() }
+
+// LockAfterOneHour says "1 hour"
+// in the language of msgs.
+func (msgs Messages) LockAfterOneHour() string {
+	return Catalog.Format(msgs.locale, "lockAfterOneHour", nil)
+}
+
+// LockOnSystemLock says "Lock when the screen locks or the computer sleeps"
+// in the language the app shows.
+func LockOnSystemLock() string { return In(i18n.Locale()).LockOnSystemLock() }
+
+// LockOnSystemLock says "Lock when the screen locks or the computer sleeps"
+// in the language of msgs.
+func (msgs Messages) LockOnSystemLock() string {
+	return Catalog.Format(msgs.locale, "lockOnSystemLock", nil)
+}
+
+// AppLockDetail says "Locking hides terminal content, session names, and the window title until you unlock. Sessions keep running in the ba…"
+// in the language the app shows.
+func AppLockDetail() string { return In(i18n.Locale()).AppLockDetail() }
+
+// AppLockDetail says "Locking hides terminal content, session names, and the window title until you unlock. Sessions keep running in the ba…"
+// in the language of msgs.
+func (msgs Messages) AppLockDetail() string {
+	return Catalog.Format(msgs.locale, "appLockDetail", nil)
+}
+
+// AppLockMethodMac says "Unlock with Touch ID or your Mac login password."
+// in the language the app shows.
+func AppLockMethodMac() string { return In(i18n.Locale()).AppLockMethodMac() }
+
+// AppLockMethodMac says "Unlock with Touch ID or your Mac login password."
+// in the language of msgs.
+func (msgs Messages) AppLockMethodMac() string {
+	return Catalog.Format(msgs.locale, "appLockMethodMac", nil)
+}
+
+// AppLockMethodWindows says "Unlock with Windows Hello or your Windows password."
+// in the language the app shows.
+func AppLockMethodWindows() string { return In(i18n.Locale()).AppLockMethodWindows() }
+
+// AppLockMethodWindows says "Unlock with Windows Hello or your Windows password."
+// in the language of msgs.
+func (msgs Messages) AppLockMethodWindows() string {
+	return Catalog.Format(msgs.locale, "appLockMethodWindows", nil)
+}
+
+// AppLockMethodLinux says "Unlock with your account password."
+// in the language the app shows.
+func AppLockMethodLinux() string { return In(i18n.Locale()).AppLockMethodLinux() }
+
+// AppLockMethodLinux says "Unlock with your account password."
+// in the language of msgs.
+func (msgs Messages) AppLockMethodLinux() string {
+	return Catalog.Format(msgs.locale, "appLockMethodLinux", nil)
+}
+
+// AppLockUnavailable says "System authentication is unavailable on this computer, so Gosthy cannot lock."
+// in the language the app shows.
+func AppLockUnavailable() string { return In(i18n.Locale()).AppLockUnavailable() }
+
+// AppLockUnavailable says "System authentication is unavailable on this computer, so Gosthy cannot lock."
+// in the language of msgs.
+func (msgs Messages) AppLockUnavailable() string {
+	return Catalog.Format(msgs.locale, "appLockUnavailable", nil)
+}
+
+// GosthyIsLocked says "Gosthy is locked"
+// in the language the app shows.
+func GosthyIsLocked() string { return In(i18n.Locale()).GosthyIsLocked() }
+
+// GosthyIsLocked says "Gosthy is locked"
+// in the language of msgs.
+func (msgs Messages) GosthyIsLocked() string {
+	return Catalog.Format(msgs.locale, "gosthyIsLocked", nil)
+}
+
+// SessionsKeepRunning says "Sessions keep running in the background."
+// in the language the app shows.
+func SessionsKeepRunning() string { return In(i18n.Locale()).SessionsKeepRunning() }
+
+// SessionsKeepRunning says "Sessions keep running in the background."
+// in the language of msgs.
+func (msgs Messages) SessionsKeepRunning() string {
+	return Catalog.Format(msgs.locale, "sessionsKeepRunning", nil)
+}
+
+// Unlock says "Unlock"
+// in the language the app shows.
+func Unlock() string { return In(i18n.Locale()).Unlock() }
+
+// Unlock says "Unlock"
+// in the language of msgs.
+func (msgs Messages) Unlock() string {
+	return Catalog.Format(msgs.locale, "unlock", nil)
+}
+
+// UnlockReason says "unlock your terminal sessions"
+// in the language the app shows.
+func UnlockReason() string { return In(i18n.Locale()).UnlockReason() }
+
+// UnlockReason says "unlock your terminal sessions"
+// in the language of msgs.
+func (msgs Messages) UnlockReason() string {
+	return Catalog.Format(msgs.locale, "unlockReason", nil)
+}
+
+// UnlockPrompt says "Unlock your Gosthy sessions"
+// in the language the app shows.
+func UnlockPrompt() string { return In(i18n.Locale()).UnlockPrompt() }
+
+// UnlockPrompt says "Unlock your Gosthy sessions"
+// in the language of msgs.
+func (msgs Messages) UnlockPrompt() string {
+	return Catalog.Format(msgs.locale, "unlockPrompt", nil)
+}
+
+// UnlockFailed says "Could not confirm it's you. Try again."
+// in the language the app shows.
+func UnlockFailed() string { return In(i18n.Locale()).UnlockFailed() }
+
+// UnlockFailed says "Could not confirm it's you. Try again."
+// in the language of msgs.
+func (msgs Messages) UnlockFailed() string {
+	return Catalog.Format(msgs.locale, "unlockFailed", nil)
+}
+
+// Password says "Password"
+// in the language the app shows.
+func Password() string { return In(i18n.Locale()).Password() }
+
+// Password says "Password"
+// in the language of msgs.
+func (msgs Messages) Password() string {
+	return Catalog.Format(msgs.locale, "password", nil)
+}
+
+// LockedNotification says "A session has new activity."
+// in the language the app shows.
+func LockedNotification() string { return In(i18n.Locale()).LockedNotification() }
+
+// LockedNotification says "A session has new activity."
+// in the language of msgs.
+func (msgs Messages) LockedNotification() string {
+	return Catalog.Format(msgs.locale, "lockedNotification", nil)
+}

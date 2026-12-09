@@ -335,6 +335,7 @@ var paletteCommands = []*command{
 	&cmdClearScroll,
 	&cmdRestart,
 	&cmdEndAll,
+	&cmdLock,
 	&cmdSettings,
 	&cmdCheckUpdates,
 }
@@ -344,6 +345,7 @@ var commands = append(append(slices.Clone(paletteCommands), &cmdPalette, &cmdPal
 
 func init() {
 	cmdSettings.Run = (*App).openSettings
+	cmdLock.Run = (*App).lockApp
 	for _, cmd := range commands {
 		if runtime.GOOS == "darwin" {
 			cmd.defaultShortcut = parseShortcut(cmd.Accel)
@@ -408,7 +410,7 @@ func (a *App) menu() *mygo.Menu {
 	settings := item(&cmdSettings)
 	settings.ID = "settings"
 	appMenu := &mygo.MenuItem{Label: "Gosthy", Submenu: []*mygo.MenuItem{
-		settings, item(&cmdCheckUpdates), mygo.Separator(), {Role: mygo.RoleQuit},
+		settings, item(&cmdCheckUpdates), mygo.Separator(), item(&cmdLock), mygo.Separator(), {Role: mygo.RoleQuit},
 	}}
 	if runtime.GOOS == "darwin" {
 		appMenu = &mygo.MenuItem{Role: mygo.RoleAppMenu, Submenu: []*mygo.MenuItem{
@@ -416,6 +418,8 @@ func (a *App) menu() *mygo.Menu {
 			item(&cmdCheckUpdates),
 			mygo.Separator(),
 			settings,
+			mygo.Separator(),
+			item(&cmdLock),
 			mygo.Separator(),
 			{Role: mygo.RoleServices},
 			mygo.Separator(),
@@ -526,8 +530,17 @@ func (a *App) do(fn func()) {
 // run runs a command of the menus, on the main thread. New Tab opens the
 // window again when it was closed.
 func (a *App) run(cmd *command) {
+	a.noteInput(ui.InputEvent{})
+	if a.lockedOut(cmd) {
+		return
+	}
 	if cmd == &cmdSettings {
 		mygo.RunOnMain(a.openSettings)
+		return
+	}
+	if cmd == &cmdLock {
+		// The Settings window locks too, with the main window closed.
+		a.lockApp()
 		return
 	}
 	if cmd == &cmdClosePane && a.settingsWin != nil && a.settingsWin.IsFocused() {
@@ -548,6 +561,13 @@ func (a *App) run(cmd *command) {
 			cmd.Run(a)
 		}
 	})
+}
+
+// lockedOut reports whether the lock keeps a command of the menus from
+// running: all but locking, and opening a window that was closed, which
+// then shows the lock screen.
+func (a *App) lockedOut(cmd *command) bool {
+	return a.lock.locked && cmd != &cmdLock && (cmd != &cmdNewTab || a.win != nil)
 }
 
 func (a *App) closeFocused() {

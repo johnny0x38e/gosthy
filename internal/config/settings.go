@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -141,6 +142,15 @@ type Settings struct {
 	// TerminalNotifications lets programs post desktop notifications with
 	// OSC 9 or OSC 777.
 	TerminalNotifications bool `json:"terminalNotifications"`
+	// LockAfterMinutes locks Gosthy after this many minutes without input
+	// to its windows. Zero never locks on its own.
+	LockAfterMinutes int `json:"lockAfterMinutes,omitempty"`
+	// LockOnSystemLock locks Gosthy when the screen locks or the computer
+	// goes to sleep.
+	LockOnSystemLock bool `json:"lockOnSystemLock,omitempty"`
+	// Locked records that Gosthy is locked, so that quitting and opening
+	// it again does not unlock it.
+	Locked bool `json:"locked,omitempty"`
 	// Shortcuts stores overrides by command ID. An absent ID uses the platform default.
 	Shortcuts map[string]string `json:"shortcuts,omitempty"`
 	// WindowStates are MyGo's saved window bounds, by StateKey.
@@ -159,6 +169,7 @@ const (
 	SidebarDefaultW             float32 = 272
 	SidebarMinW                 float32 = 180
 	SidebarMaxW                 float32 = 500
+	MaxLockAfterMinutes                 = 24 * 60
 
 	TabBarLeft   = "left"
 	TabBarRight  = "right"
@@ -244,6 +255,7 @@ func loadSettings() Settings {
 	settings.BackgroundImageFit = NormalizeBackgroundFit(settings.BackgroundImageFit)
 	settings.BackgroundImageScope = NormalizeBackgroundScope(settings.BackgroundImageScope)
 	settings.BackgroundImageOpacity = min(max(settings.BackgroundImageOpacity, 0), 1)
+	settings.LockAfterMinutes = min(max(settings.LockAfterMinutes, 0), MaxLockAfterMinutes)
 	if settings.TermPalette != "Follow appearance" {
 		if settings.TermPaletteLight == "" {
 			settings.TermPaletteLight = settings.TermPalette
@@ -473,6 +485,12 @@ func NormalizeSplitDirection(s string) string {
 		return SplitDown
 	}
 	return SplitRight
+}
+
+// LockAfter is how long Gosthy waits without input before it locks, zero
+// for never.
+func (s Settings) LockAfter() time.Duration {
+	return time.Duration(min(max(s.LockAfterMinutes, 0), MaxLockAfterMinutes)) * time.Minute
 }
 
 // SplitDir is the split direction in effect.

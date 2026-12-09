@@ -206,6 +206,9 @@ type App struct {
 	posted []func()
 	// services keeps redraw requests available to menu callbacks.
 	services ui.Services
+
+	// lock is the app lock (lock.go).
+	lock appLock
 }
 
 func (a *App) post(fn func()) {

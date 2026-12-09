@@ -14,7 +14,7 @@ var shortcutGroups = []struct {
 	commands []*command
 }{
 	{"application", locales.Messages.Application, []*command{
-		&cmdSettings, &cmdPalette, &cmdPalette2, &cmdToggleSidebar, &cmdToggleActivity, &cmdEndAll,
+		&cmdSettings, &cmdPalette, &cmdPalette2, &cmdToggleSidebar, &cmdToggleActivity, &cmdLock, &cmdEndAll,
 	}},
 	{"tabs", locales.Messages.Tabs, append([]*command{
 		&cmdNewTab, &cmdCloseTab, &cmdNextTab, &cmdPrevTab, &cmdRenameTab, &cmdToggleGroupTabsByFolder,

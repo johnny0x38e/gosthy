@@ -535,3 +535,35 @@ func TestGroupTabsByFolderPersists(t *testing.T) {
 		t.Fatal("GroupTabsByFolder=true was not persisted")
 	}
 }
+
+func TestAppLockPreferences(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+
+	loaded := loadSettings()
+	if loaded.LockAfterMinutes != 0 || loaded.LockAfter() != 0 || loaded.LockOnSystemLock || loaded.Locked {
+		t.Fatalf("app lock should default off and unlocked: %+v", loaded)
+	}
+	for data, want := range map[string]int{
+		`{"lockAfterMinutes":15}`:     15,
+		`{"lockAfterMinutes":-3}`:     0,
+		`{"lockAfterMinutes":100000}`: MaxLockAfterMinutes,
+	} {
+		if err := os.WriteFile(Path(), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := loadSettings().LockAfterMinutes; got != want {
+			t.Errorf("loaded %s: lock after %d minutes, want %d", data, got, want)
+		}
+	}
+	if got := (Settings{LockAfterMinutes: 5}).LockAfter(); got.Minutes() != 5 {
+		t.Errorf("LockAfter = %v, want 5m", got)
+	}
+	Prefs = loaded
+	Prefs.LockAfterMinutes, Prefs.LockOnSystemLock, Prefs.Locked = 30, true, true
+	Save()
+	if saved := loadSettings(); saved.LockAfterMinutes != 30 || !saved.LockOnSystemLock || !saved.Locked {
+		t.Fatalf("app lock preferences were not persisted: %+v", saved)
+	}
+}
