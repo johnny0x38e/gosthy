@@ -1052,34 +1052,57 @@ func midY(r ui.Rect) float32 { return r.Y + r.H/2 }
 
 func TestPaneChromeCenterlineFormula(t *testing.T) {
 	old := config.Prefs
-	t.Cleanup(func() { config.Prefs = old })
+	previous := windowsChrome
+	t.Cleanup(func() {
+		config.Prefs = old
+		windowsChrome = previous
+	})
+	windowsChrome = false
+	for _, position := range []string{
+		config.TabBarLeft, config.TabBarRight, config.TabBarTop, config.TabBarBottom,
+	} {
+		for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
+			config.Prefs.TabBarPosition = position
+			config.Prefs.PaneStyle = style
+			height := mainChromeH()
+			if y := trafficLightY(height); height != titleH || y != 17 {
+				t.Errorf("%s/%s: chrome height %v and lights y=%v, want %v and 17",
+					position, style, height, y, titleH)
+			}
+			if h := paneChromeH(true); h < chromeBtn+8 {
+				t.Errorf("%s/%s: header %v is too tight for a %v hover pill", position, style, h, chromeBtn)
+			}
+		}
+	}
+
+	windowsChrome = true
 	for _, tc := range []struct {
 		position, style string
 		chromeH         float32
 		lightY          float32
 	}{
-		{config.TabBarLeft, config.PaneComfortable, 52, 19},
-		{config.TabBarRight, config.PaneComfortable, 52, 19},
+		{config.TabBarLeft, config.PaneComfortable, windowsComfortableChromeH, 19},
+		{config.TabBarRight, config.PaneComfortable, windowsComfortableChromeH, 19},
 		{config.TabBarBottom, config.PaneComfortable, 49, 17.5},
-		{config.TabBarLeft, config.PaneCompact, 39, 12.5},
-		{config.TabBarRight, config.PaneCompact, 39, 12.5},
-		{config.TabBarBottom, config.PaneCompact, 39, 12.5},
-		{config.TabBarTop, config.PaneCompact, 52, 19},
+		{config.TabBarLeft, config.PaneCompact, compactChromeH, 12.5},
+		{config.TabBarRight, config.PaneCompact, compactChromeH, 12.5},
+		{config.TabBarBottom, config.PaneCompact, compactChromeH, 12.5},
+		{config.TabBarTop, config.PaneCompact, windowsComfortableChromeH, 19},
 	} {
 		config.Prefs.TabBarPosition = tc.position
 		config.Prefs.PaneStyle = tc.style
 		height := mainChromeH()
 		if y := trafficLightY(height); height != tc.chromeH || y != tc.lightY {
-			t.Errorf("%s/%s: chrome height %v and lights y=%v, want %v and %v",
+			t.Errorf("windows %s/%s: chrome height %v and lights y=%v, want %v and %v",
 				tc.position, tc.style, height, y, tc.chromeH, tc.lightY)
-		}
-		if h := paneChromeH(true); h < chromeBtn+8 {
-			t.Errorf("%s/%s: header %v is too tight for a %v hover pill", tc.position, tc.style, h, chromeBtn)
 		}
 	}
 }
 
 func TestTopChromeCenterline(t *testing.T) {
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+	windowsChrome = false
 	a, tt := newTestApp(t)
 	const slack float32 = 0.5
 	for _, pos := range []string{config.TabBarLeft, config.TabBarRight, config.TabBarBottom} {
