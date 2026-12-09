@@ -711,7 +711,13 @@ func (a *App) activityCard(
 		// Top row: program tile, title, relative time, and status indicator.
 		ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(paneTileW+2, paneTileH+2).Shrink(0).Draw(func(painter *ui.Painter, r ui.Rect) {
-				drawTile(painter, k, ui.Rect{X: r.X + 1, Y: r.Y + 1, W: paneTileW, H: paneTileH}, item.Program, tileGlyph)
+				drawTile(
+					painter,
+					k,
+					ui.Rect{X: r.X + 1, Y: r.Y + 1, W: paneTileW, H: paneTileH},
+					item.Program,
+					tileGlyph,
+				)
 			})
 			weight := 500
 			if item.Active {

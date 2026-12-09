@@ -20,7 +20,6 @@ import (
 
 const (
 	gap                       = 8  // around the panes, and between stacked ones, in comfortable style
-	columnGap                 = 6  // between side-by-side panes, where no header breaks the gap
 	titleH                    = 48 // macOS/Linux title bar and bottom tab strip
 	windowsTitleH             = 36 // Windows caption row and bottom tab strip
 	windowsComfortableChromeH = 52 // Windows pane-header math; caption stays 36
@@ -185,18 +184,13 @@ func (a *App) sidebarVisible() bool {
 
 func compactPanes() bool { return config.Prefs.Density() == config.PaneCompact }
 
-// splitGap returns the divider's thickness: stacked panes keep the outer
-// inset, while side-by-side panes sit closer, as their gap has no header row
-// across it to read as space.
-func splitGap(stacked bool) float32 {
-	switch {
-	case compactPanes():
+// splitGap returns the divider's thickness: comfortable panes keep the
+// outer inset between them in both directions.
+func splitGap(bool) float32 {
+	if compactPanes() {
 		return compactSplitGap
-	case stacked:
-		return gap
-	default:
-		return columnGap
 	}
+	return gap
 }
 
 func paneRadius() float32 {
@@ -505,7 +499,13 @@ func iconButton(c *ui.Context, k *theme.Colors, name, label string, size, iconSi
 	return iconButtonWith(c, k, name, label, size, iconSize, k.IconMuted)
 }
 
-func iconButtonWith(c *ui.Context, k *theme.Colors, name, label string, size, iconSize float32, idle ui.Color) ui.Element {
+func iconButtonWith(
+	c *ui.Context,
+	k *theme.Colors,
+	name, label string,
+	size, iconSize float32,
+	idle ui.Color,
+) ui.Element {
 	b := ui.Box(c).
 		Size(size, size).
 		Center().
@@ -588,7 +588,7 @@ func actionTip(c *ui.Context, anchor ui.Element, text string, side chromeTipSide
 		chromeTip(c, anchor, text, true)
 	case tipAboveChrome:
 		chromeTip(c, anchor, text, false)
-	default:
+	case tipNatural:
 		anchor.Tooltip(text)
 	}
 }
@@ -1083,14 +1083,18 @@ func stylePaneCard(
 	bg *backgroundPaint, veil ui.Color,
 ) {
 	paintPaneSurface(card, tint, radius, strength, bg)
-	border, shadow := k.CardBorder, k.Shadow
+	shadow := k.Shadow
 	if focused {
-		border, shadow = k.CardBorderFocused, k.ShadowFocused
+		shadow = k.ShadowFocused
 	}
-	if radius > 0 || (strength == 0 && focused) || veil.A > 0 {
+	// Comfortable cards draw no border line; their shadow sets them apart
+	// from the window. The square Settings sheet keeps its edge when it is
+	// opaque and its window is active.
+	sheetEdge := radius == 0 && strength == 0 && focused
+	if sheetEdge || veil.A > 0 {
 		card.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			if radius > 0 || (strength == 0 && focused) {
-				p.Stroke(r, border, radius, 0.5)
+			if sheetEdge {
+				p.Stroke(r, k.CardBorderFocused, radius, 0.5)
 			}
 			if veil.A > 0 {
 				p.Fill(r, veil, radius)

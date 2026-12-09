@@ -227,13 +227,13 @@ func TestUnixCompactDividers(t *testing.T) {
 		abs(line.Bounds.Y-titleH) > 0.5 || abs(line.Bounds.H-1) > 0.5 {
 		t.Errorf("unix tabs on top Caption Divider %+v, want full width at y=%v", line.Bounds, titleH)
 	}
-	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider"); ok {
+	if _, found := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider"); found {
 		t.Fatal("unix compact tabs on top also drew a Tab Bar Divider")
 	}
 
 	config.Prefs.TabBarPosition = config.TabBarBottom
 	tt.Frame()
-	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider"); ok {
+	if _, found := tt.AccessByRole(ui.RoleSeparator, "Caption Divider"); found {
 		t.Fatal("unix compact tabs on bottom drew a caption divider")
 	}
 	tabLine, ok := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider")

@@ -456,7 +456,7 @@ func TestPaneStyleComfortableCompact(t *testing.T) {
 	a, tt := newTestApp(t)
 	config.Prefs.TabBarPosition = config.TabBarLeft
 	config.Prefs.PaneStyle = config.PaneComfortable
-	if paneInset() != gap || splitGap(true) != gap || splitGap(false) != columnGap {
+	if paneInset() != gap || splitGap(true) != gap || splitGap(false) != gap {
 		t.Fatalf("comfortable inset=%v stack=%v column=%v", paneInset(), splitGap(true), splitGap(false))
 	}
 	tt.Frame()
@@ -1442,11 +1442,21 @@ func assertSidebarActionOrder(t *testing.T, tt *ui.Tester, right bool) {
 	}
 	if right {
 		if abs(eye.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 || abs(toggle.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
-			t.Errorf("right sidebar order should be new session, activity, toggle: plus=%+v activity=%+v toggle=%+v", plus, eye, toggle)
+			t.Errorf(
+				"right sidebar order should be new session, activity, toggle: plus=%+v activity=%+v toggle=%+v",
+				plus,
+				eye,
+				toggle,
+			)
 		}
 		return
 	}
 	if abs(eye.X-toggle.X-toggle.W-sidebarHeaderGap) > 0.5 || abs(plus.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
-		t.Errorf("left sidebar order should be toggle, activity, new session: toggle=%+v activity=%+v plus=%+v", toggle, eye, plus)
+		t.Errorf(
+			"left sidebar order should be toggle, activity, new session: toggle=%+v activity=%+v plus=%+v",
+			toggle,
+			eye,
+			plus,
+		)
 	}
 }
