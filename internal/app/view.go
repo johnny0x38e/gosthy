@@ -19,11 +19,12 @@ import (
 )
 
 const (
-	gap           = 8  // around the panes, and between stacked ones, in comfortable style
-	columnGap     = 6  // between side-by-side panes, where no header breaks the gap
-	titleH        = 52 // macOS/Linux title bar and bottom tab strip
-	windowsTitleH = 36 // Windows caption row and bottom tab strip
-	cardR         = 12 // the panes' corners in comfortable style
+	gap                       = 8  // around the panes, and between stacked ones, in comfortable style
+	columnGap                 = 6  // between side-by-side panes, where no header breaks the gap
+	titleH                    = 48 // macOS/Linux title bar and bottom tab strip
+	windowsTitleH             = 36 // Windows caption row and bottom tab strip
+	windowsComfortableChromeH = 52 // Windows pane-header math; caption stays 36
+	cardR                     = 12 // the panes' corners in comfortable style
 
 	// Compact panes are flush and flat: a 1 DIP divider is their only
 	// edge, with no gap, rounding, border, or shadow, so a glass pane's
@@ -63,18 +64,24 @@ const (
 )
 
 // mainChromeH sets the window-relative centerline of the top row.
+// macOS and Linux use titleH (48) in every layout so traffic lights,
+// host, tabs, and chrome actions share y=24. Windows pane-header math
+// stays on the previous 52/39/49 heights; the caption row is 36.
 func mainChromeH() float32 {
-	position := config.Prefs.TabBar()
-	switch {
-	case position == config.TabBarTop:
-		return titleH
-	case compactPanes():
-		return compactChromeH
-	case position == config.TabBarBottom:
-		return headerH + 2*paneInset()
-	default:
-		return titleH
+	if windowsChrome {
+		position := config.Prefs.TabBar()
+		switch {
+		case position == config.TabBarTop:
+			return windowsComfortableChromeH
+		case compactPanes():
+			return compactChromeH
+		case position == config.TabBarBottom:
+			return headerH + 2*paneInset()
+		default:
+			return windowsComfortableChromeH
+		}
 	}
+	return titleH
 }
 
 // trafficLightY gives the top of the AppKit button frame for a title row.
@@ -107,7 +114,7 @@ func (a *App) view(c *ui.Context) {
 		&a.paneHoles)
 	ui.Column(c).Fill().Children(func() {
 		a.layout(c, k)
-		a.windowsCompactDividers(c, k)
+		a.compactDividers(c, k)
 	})
 	if a.err != "" {
 		a.errorBanner(c, k)
@@ -311,29 +318,31 @@ func (a *App) splitLayout(c *ui.Context, k *theme.Colors) {
 	})
 }
 
-// windowsCompactChrome is the Windows compact layout: native caption
-// buttons over a full-width title row, and 1 DIP PaneDivider rules that
-// match the sidebar's vertical split.
-func windowsCompactChrome(c *ui.Context) bool {
-	return windowsTitleHeight(c) > 0 && compactPanes()
-}
-
-// windowsCompactDividers paints the 1 DIP horizontal PaneDivider lines
-// that join the sidebar split on Windows compact panes. Comfortable
-// style and other platforms draw none.
-func (a *App) windowsCompactDividers(c *ui.Context, k *theme.Colors) {
-	if !windowsCompactChrome(c) {
+// compactDividers paints the 1 DIP horizontal PaneDivider lines that
+// join the sidebar split on compact panes. Comfortable style draws none.
+// Tabs on top: a full-width line under the chrome/tab row. Tabs on
+// bottom: a line along the top of the bottom tab bar, and on Windows a
+// line under the empty caption. Sidebar layouts: Windows keeps the
+// caption-to-workspace line; macOS and Linux draw none.
+func (a *App) compactDividers(c *ui.Context, k *theme.Colors) {
+	if !compactPanes() {
 		return
 	}
 	captionH := windowsTitleHeight(c)
+	rowH := chromeRowH(c)
 	position := config.Prefs.TabBar()
 	switch position {
 	case config.TabBarTop:
-		chromeHRule(c, k, "Caption Divider", 0, 0, captionH)
+		chromeHRule(c, k, "Caption Divider", 0, 0, rowH)
 	case config.TabBarBottom:
-		chromeHRule(c, k, "Caption Divider", 0, 0, captionH)
-		chromeHRule(c, k, "Tab Bar Divider", 0, 0, a.viewRect.H-chromeRowH(c))
+		if captionH > 0 {
+			chromeHRule(c, k, "Caption Divider", 0, 0, captionH)
+		}
+		chromeHRule(c, k, "Tab Bar Divider", 0, 0, a.viewRect.H-rowH)
 	default:
+		if captionH == 0 {
+			return
+		}
 		left, right := float32(0), float32(0)
 		if a.sidebarVisible() {
 			if position == config.TabBarLeft {

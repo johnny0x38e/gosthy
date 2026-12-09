@@ -153,12 +153,16 @@ func setWindowTitleBar(opts *mygo.WindowOptions, macChromeHeight float32) {
 	opts.TitleBarHeight = titleH
 	switch runtime.GOOS {
 	case "darwin":
-		opts.TrafficLightPosition = new(mygo.Point{X: trafficLightX, Y: int(trafficLightY(macChromeHeight))})
+		// layoutTrafficLights places the close-button top-left at this
+		// point. Standard buttons are trafficLightFrameH (14) tall, so
+		// Y = (48-14)/2 = 17 centers them on y=24. X stays trafficLightX.
+		opts.TrafficLightPosition = &mygo.Point{X: trafficLightX, Y: int(trafficLightY(macChromeHeight))}
 	case "windows":
 		opts.TitleBarHeight = windowsTitleH
 	case "linux":
-		opts.TitleBarStyle = mygo.TitleBarDefault
-		opts.TitleBarHeight = 0
+		// Hidden title bar with TitleBarHeight 48: GTK overlay buttons
+		// center in the 48 DIP chrome row.
+		opts.TitleBarHeight = titleH
 	}
 }
 

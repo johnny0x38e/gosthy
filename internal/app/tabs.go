@@ -22,7 +22,8 @@ const (
 
 // htab is the horizontal tab strip (tabs on top or bottom). Windows
 // follows the 36 DIP caption row; macOS and Linux keep the original
-// 52 DIP strip. The sidebar does not use these sizes.
+// track/tab/tile/chip sizes, centered in the 48 DIP chrome row. The
+// sidebar does not use these sizes.
 type htab struct {
 	item, sep, label, chip    float32
 	tileW, tileH, peek, glyph float32

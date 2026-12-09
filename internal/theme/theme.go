@@ -38,7 +38,7 @@ type Colors struct {
 
 // WindowBackground fills a window until its view paints, and tells the
 // desktop the light and dark surfaces the view uses.
-const WindowBackground = "light-dark(#f2f2f7, #1c1c1e)"
+const WindowBackground = "light-dark(#ffffff, #1c1c1e)"
 
 // WindowVibrancyTint follows the appearance for the window's Liquid Glass.
 const WindowVibrancyTint = "light-dark(rgba(255, 255, 255, 0.08), rgba(12, 12, 14, 0.24))"
@@ -47,7 +47,7 @@ const WindowVibrancyTint = "light-dark(rgba(255, 255, 255, 0.08), rgba(12, 12, 1
 const PaneDividerAlpha = 0.06
 
 var lightColors = Colors{
-	Bg: ui.Hex("#f2f2f7"),
+	Bg: ui.Hex("#ffffff"),
 
 	CardBorder:        ui.RGBA(0, 0, 0, 0.08),
 	CardBorderFocused: ui.RGBA(0, 0, 0, 0.14),

@@ -126,7 +126,7 @@ func TestWindowsCompactDividers(t *testing.T) {
 	tt.Frame()
 	settleSidebar(tt)
 	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider"); ok {
-		t.Fatal("non-Windows compact chrome drew a caption divider")
+		t.Fatal("non-Windows compact sidebar chrome drew a caption divider")
 	}
 	windowsChrome = true
 
@@ -194,6 +194,157 @@ func TestWindowsCompactDividers(t *testing.T) {
 	if abs(tabLine.Bounds.X) > 0.5 || abs(tabLine.Bounds.W-width) > 0.5 ||
 		abs(tabLine.Bounds.Y-(float32(height)-bar.Bottom)) > 0.5 || abs(tabLine.Bounds.H-1) > 0.5 {
 		t.Errorf("Tab Bar Divider %+v, want full width at y=%v", tabLine.Bounds, float32(height)-bar.Bottom)
+	}
+}
+
+func TestUnixCompactDividers(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+	windowsChrome = false
+	_, tt := newTestApp(t)
+	const width, height = 800, 500
+	tt.SetSize(width, height)
+	tt.SetTitleBar(ui.TitleBar{})
+
+	config.Prefs.PaneStyle = config.PaneComfortable
+	config.Prefs.TabBarPosition = config.TabBarTop
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider"); ok {
+		t.Fatal("comfortable unix chrome drew a compact caption divider")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider"); ok {
+		t.Fatal("comfortable unix chrome drew a tab bar divider")
+	}
+
+	config.Prefs.PaneStyle = config.PaneCompact
+	tt.Frame()
+	line, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider")
+	if !ok {
+		t.Fatal("unix compact tabs on top missing Caption Divider")
+	}
+	if abs(line.Bounds.X) > 0.5 || abs(line.Bounds.W-width) > 0.5 ||
+		abs(line.Bounds.Y-titleH) > 0.5 || abs(line.Bounds.H-1) > 0.5 {
+		t.Errorf("unix tabs on top Caption Divider %+v, want full width at y=%v", line.Bounds, titleH)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider"); ok {
+		t.Fatal("unix compact tabs on top also drew a Tab Bar Divider")
+	}
+
+	config.Prefs.TabBarPosition = config.TabBarBottom
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider"); ok {
+		t.Fatal("unix compact tabs on bottom drew a caption divider")
+	}
+	tabLine, ok := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider")
+	if !ok {
+		t.Fatal("unix compact tabs on bottom missing Tab Bar Divider")
+	}
+	if abs(tabLine.Bounds.X) > 0.5 || abs(tabLine.Bounds.W-width) > 0.5 ||
+		abs(tabLine.Bounds.Y-(float32(height)-titleH)) > 0.5 || abs(tabLine.Bounds.H-1) > 0.5 {
+		t.Errorf("unix Tab Bar Divider %+v, want full width at y=%v", tabLine.Bounds, float32(height)-titleH)
+	}
+
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	tt.Frame()
+	settleSidebar(tt)
+	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider"); ok {
+		t.Fatal("unix compact sidebar drew a caption divider")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider"); ok {
+		t.Fatal("unix compact sidebar drew a tab bar divider")
+	}
+}
+
+func TestUnixChromeRowsMatchTitleHeight(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+	windowsChrome = false
+	a, tt := newTestApp(t)
+	const width, height = 800, 480
+	lightY := trafficLightY(titleH)
+	bar := ui.TitleBar{
+		Height: titleH,
+		Left:   trafficLightX + 54,
+		Bottom: lightY + trafficLightFrameH,
+	}
+	tt.SetSize(width, height)
+	tt.SetTitleBar(bar)
+	center := float32(titleH) / 2
+
+	assertTopRow := func(t *testing.T, style string) {
+		t.Helper()
+		title, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar")
+		if !ok || title.Bounds.Y != 0 || abs(title.Bounds.H-titleH) > 0.5 {
+			t.Fatalf("%s: tabs on top chrome %+v, want height %v", style, title.Bounds, titleH)
+		}
+		settings, settingsOK := tt.Find("Settings")
+		host, hostOK := hostButton(tt)
+		plus, plusOK := tt.Find("New Session")
+		if !settingsOK || !hostOK || !plusOK {
+			t.Fatalf("%s: missing title-row controls: settings=%v host=%v plus=%v", style, settingsOK, hostOK, plusOK)
+		}
+		if abs(midY(settings)-center) > 0.5 || abs(midY(host.Bounds)-center) > 0.5 || abs(midY(plus)-center) > 0.5 {
+			t.Errorf("%s: title-row controls should be centered at y=%v: settings=%+v host=%+v plus=%+v",
+				style, center, settings, host.Bounds, plus)
+		}
+		if abs(settings.H-chromeBtn) > 0.5 || abs(plus.H-chromeBtn) > 0.5 {
+			t.Errorf("%s: chrome action pills should stay %v: settings=%+v plus=%+v", style, chromeBtn, settings, plus)
+		}
+		assertTabStripInRow(t, tt, a, 0, titleH)
+		if y := trafficLightY(titleH); y != 17 {
+			t.Errorf("%s: trafficLightY(%v)=%v, want 17 to center 14pt buttons on y=24", style, titleH, y)
+		}
+	}
+
+	for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
+		config.Prefs.PaneStyle = style
+		config.Prefs.TabBarPosition = config.TabBarTop
+		config.Prefs.SidebarCollapsed = false
+		tt.Frame()
+		assertTopRow(t, style)
+
+		config.Prefs.TabBarPosition = config.TabBarLeft
+		tt.Frame()
+		settleSidebar(tt)
+		toggle, ok := tt.Find("Toggle Sidebar")
+		if !ok || abs(midY(toggle)-center) > 0.5 {
+			t.Errorf("%s: left sidebar toggle %+v should sit on y=%v", style, toggle, center)
+		}
+		plus, plusOK := tt.Find("New Session")
+		if !plusOK || abs(midY(plus)-center) > 0.5 {
+			t.Errorf("%s: left sidebar plus %+v should sit on y=%v", style, plus, center)
+		}
+
+		config.Prefs.SidebarCollapsed = true
+		tt.Frame()
+		settleSidebar(tt)
+		toggle, ok = tt.Find("Toggle Sidebar")
+		if !ok || abs(midY(toggle)-center) > 0.5 {
+			t.Errorf("%s: collapsed toggle %+v should sit on y=%v", style, toggle, center)
+		}
+		config.Prefs.SidebarCollapsed = false
+
+		config.Prefs.TabBarPosition = config.TabBarRight
+		tt.Frame()
+		settleSidebar(tt)
+		toggle, ok = tt.Find("Toggle Sidebar")
+		if !ok || abs(midY(toggle)-center) > 0.5 {
+			t.Errorf("%s: right sidebar toggle %+v should sit on y=%v", style, toggle, center)
+		}
+
+		config.Prefs.TabBarPosition = config.TabBarBottom
+		tt.Frame()
+		split, splitOK := tt.Find("Split Right")
+		if !splitOK || abs(midY(split)-center) > 0.5 {
+			t.Errorf("%s: tabs on bottom Split Right %+v should sit on y=%v", style, split, center)
+		}
+		assertTabStripInRow(t, tt, a, float32(height)-titleH, titleH)
+
+		config.Prefs.TabBarPosition = config.TabBarTop
+		tt.Frame()
+		assertTopRow(t, style)
 	}
 }
 

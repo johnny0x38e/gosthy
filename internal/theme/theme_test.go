@@ -154,6 +154,20 @@ func TestTermPalettes(t *testing.T) {
 	}
 }
 
+func TestDefaultLightBackgroundIsWhite(t *testing.T) {
+	bg := ColorsFor(false).Bg
+	if bg.R != 255 || bg.G != 255 || bg.B != 255 {
+		t.Errorf("light Bg %+v, want #ffffff", bg)
+	}
+	if WindowBackground != "light-dark(#ffffff, #1c1c1e)" {
+		t.Errorf("WindowBackground=%q, want light #ffffff and dark #1c1c1e", WindowBackground)
+	}
+	dark := ColorsFor(true).Bg
+	if dark.R != 0x1c || dark.G != 0x1c || dark.B != 0x1e {
+		t.Errorf("dark Bg %+v, want #1c1c1e", dark)
+	}
+}
+
 func TestComfortableCardBorders(t *testing.T) {
 	for _, k := range []*Colors{&lightColors, &darkColors} {
 		if k.CardBorderFocused.A <= k.CardBorder.A || k.CardBorderFocused.A > 40 {
