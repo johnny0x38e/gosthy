@@ -933,6 +933,124 @@ func TestOverlayHeaderFollowsProgramBackground(t *testing.T) {
 	}
 }
 
+func TestOverlayChromePadIndependentOfPaneStyle(t *testing.T) {
+	old := config.Prefs
+	t.Cleanup(func() { config.Prefs = old })
+	config.Prefs.PaneStyle = config.PaneCompact
+	compact := overlayChromePad()
+	config.Prefs.PaneStyle = config.PaneComfortable
+	if overlayChromePad() != compact {
+		t.Fatalf("overlay chrome pad compact=%v comfortable=%v", compact, overlayChromePad())
+	}
+	if paneContentGap != 8 {
+		t.Fatalf("paneContentGap=%v, want 8", paneContentGap)
+	}
+}
+
+func TestChromeTooltipOpensClearOfWindowControls(t *testing.T) {
+	_, tt := newTestApp(t)
+	bar := ui.TitleBar{
+		Height: titleH,
+		Left:   trafficLightX + 54,
+		Right:  138,
+		Bottom: trafficLightY(titleH) + trafficLightFrameH,
+	}
+	tt.SetSize(900, 500)
+	tt.SetTitleBar(bar)
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	tt.Frame()
+	settleSidebar(tt)
+	minX := float32(trafficLightX + 3*trafficLightFrameH + 2*6)
+	assertChromeTipBelow := func(button ui.Rect, text string) {
+		t.Helper()
+		tt.Move(button.X+button.W/2, midY(button))
+		tt.Advance(time.Second)
+		label, ok := tt.Find(text)
+		if !ok {
+			t.Fatalf("no %q tooltip; texts %q", text, tt.Texts())
+		}
+		if label.Y+0.5 < button.Y+button.H {
+			t.Errorf("%q tooltip %+v should sit below %+v", text, label, button)
+		}
+		if label.X+0.5 < minX {
+			t.Errorf("%q tooltip x=%v overlaps traffic-light span (min %v)", text, label.X, minX)
+		}
+		if label.X+label.W > 900-bar.Right+0.5 {
+			t.Errorf("%q tooltip %+v overlaps caption buttons (right=%v)", text, label, bar.Right)
+		}
+	}
+	host, ok := hostButton(tt)
+	if !ok {
+		t.Fatal("missing host button")
+	}
+	assertChromeTipBelow(host.Bounds, "Session server")
+	button, ok := tt.Find("Toggle Sidebar")
+	if !ok {
+		t.Fatal("missing sidebar toggle")
+	}
+	assertChromeTipBelow(button, tip("Toggle Sidebar", &cmdToggleSidebar))
+
+	config.Prefs.TabBarPosition = config.TabBarBottom
+	tt.Frame()
+	settings, ok := tt.Find("Settings")
+	if !ok {
+		t.Fatal("missing settings on the bottom tab bar")
+	}
+	tt.Move(settings.X+settings.W/2, midY(settings))
+	tt.Advance(time.Second)
+	label, ok := tt.Find(tip("Settings", &cmdSettings))
+	if !ok {
+		t.Fatalf("no bottom-bar tooltip; texts %q", tt.Texts())
+	}
+	if label.Y+label.H > settings.Y+0.5 {
+		t.Errorf("bottom-bar tooltip %+v should sit above settings %+v", label, settings)
+	}
+}
+
+func TestTerminalBottomPaddingIndependentOfSplit(t *testing.T) {
+	a, tt := newTestApp(t)
+	p := a.tab().Focus
+	waitFor(t, tt, "the shell", func() bool {
+		return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt)
+	})
+	tt.Frame()
+	tt.Frame()
+	single := terminalBottomGap(p)
+	cell := termCellHeight()
+	_, rows := p.term.Size()
+	if single < terminalPadY-1 || single >= terminalPadY+cell {
+		t.Fatalf("single-pane bottom gap %v, want about %v plus at most one cell %v (paneH=%v chromePad=%v rows=%d leftover=%v)",
+			single, terminalPadY, cell, p.bounds.H, p.chromePad, rows, terminalGridLeftover(p.bounds.H, p.chromePad))
+	}
+	a.split(true)
+	tt.Frame()
+	tt.Frame()
+	root := a.tab().Root
+	if root.A == nil || root.B == nil || root.A.Pane == nil || root.B.Pane == nil {
+		t.Fatal("vertical split missing panes")
+	}
+	for i, pane := range []*Pane{root.A.Pane, root.B.Pane} {
+		got := terminalBottomGap(pane)
+		if got < terminalPadY-1 || got >= terminalPadY+cell {
+			t.Errorf("split pane %d bottom gap %v, want about %v plus at most one cell %v", i, got, terminalPadY, cell)
+		}
+		if abs(got-single) > cell {
+			t.Errorf("split pane %d bottom gap %v differs from single-pane %v by more than one cell", i, got, single)
+		}
+	}
+}
+
+func terminalBottomGap(p *Pane) float32 {
+	if p == nil || p.term == nil {
+		return -1
+	}
+	_, rows := p.term.Size()
+	if rows < 1 {
+		return -1
+	}
+	return p.bounds.H - p.chromePad - float32(rows)*termCellHeight()
+}
+
 func overlayTitlePeak(tt *ui.Tester, p *Pane) int {
 	pane := p.bounds
 	img := tt.Image()

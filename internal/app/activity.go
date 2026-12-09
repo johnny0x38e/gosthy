@@ -429,8 +429,7 @@ func (a *App) eyeButton(c *ui.Context, k *theme.Colors, key string, active bool)
 		Shrink(0).
 		Cursor(ui.CursorPointer).
 		Role(ui.RoleButton).
-		Label(messages.ActivityView()).
-		Tooltip(tip(messages.ToggleActivityView(), &cmdToggleActivity))
+		Label(messages.ActivityView())
 
 	if active {
 		b.Background(k.Pressed)
@@ -463,7 +462,9 @@ func (a *App) eyeButton(c *ui.Context, k *theme.Colors, key string, active bool)
 
 // sidebarActivityToggle renders the eye icon button in the sidebar header actions.
 func (a *App) sidebarActivityToggle(c *ui.Context, k *theme.Colors) {
-	if a.eyeButton(c, k, "sidebar-activity-toggle", a.activityMode).Clicked() {
+	btn := a.eyeButton(c, k, "sidebar-activity-toggle", a.activityMode)
+	actionTip(c, btn, tip(locales.In(c.Locale()).ToggleActivityView(), &cmdToggleActivity), tipBelowChrome)
+	if btn.Clicked() {
 		a.activityMode = !a.activityMode
 	}
 }
@@ -472,6 +473,11 @@ func (a *App) sidebarActivityToggle(c *ui.Context, k *theme.Colors) {
 // top and bottom tab bars.
 func (a *App) activityPopoverButton(c *ui.Context, k *theme.Colors, above bool) {
 	btn := a.eyeButton(c, k, "activity-popover-btn", a.activityOpen)
+	side := tipBelowChrome
+	if above {
+		side = tipAboveChrome
+	}
+	actionTip(c, btn, tip(locales.In(c.Locale()).ToggleActivityView(), &cmdToggleActivity), side)
 	if btn.Clicked() {
 		a.activityOpen = !a.activityOpen
 	}
