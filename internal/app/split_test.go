@@ -93,8 +93,8 @@ func TestComfortablePaneGaps(t *testing.T) {
 	if left == nil || top == nil || bottom == nil {
 		t.Fatalf("unexpected tree: %+v", root)
 	}
-	if got := top.bounds.X - (left.bounds.X + left.bounds.W); abs(got-columnGap) > 0.5 {
-		t.Errorf("side-by-side gap is %v, want %v", got, columnGap)
+	if got := top.bounds.X - (left.bounds.X + left.bounds.W); abs(got-gap) > 0.5 {
+		t.Errorf("side-by-side gap is %v, want %v", got, gap)
 	}
 	if got := bottom.bounds.Y - (top.bounds.Y + top.bounds.H); abs(got-gap) > 0.5 {
 		t.Errorf("stacked gap is %v, want %v", got, gap)
