@@ -1020,19 +1020,11 @@ func paintToneAround(p *ui.Painter, r ui.Rect, radius float32, tone ui.Color, ho
 	p.FillPath(path.FillRule(ui.EvenOdd), tone)
 }
 
-// addRoundRect adds r, rounded by radius, to path. Cubic corners follow
-// the circular arcs that Element.Radius clips to, so a hole leaves no
+// addRoundRect adds r, rounded by radius, to path. Its corners follow the
+// curve Element.Radius clips to on this platform, so a hole leaves no
 // sliver at a card's corners.
 func addRoundRect(path *ui.Path, r ui.Rect, radius float32) {
-	rad := min(max(radius, 0), r.W/2, r.H/2)
-	k := rad * (1 - 0.5523)
-	x0, y0, x1, y1 := r.X, r.Y, r.X+r.W, r.Y+r.H
-	path.MoveTo(x0+rad, y0).
-		LineTo(x1-rad, y0).CubeTo(x1-k, y0, x1, y0+k, x1, y0+rad).
-		LineTo(x1, y1-rad).CubeTo(x1, y1-k, x1-k, y1, x1-rad, y1).
-		LineTo(x0+rad, y1).CubeTo(x0+k, y1, x0, y1-k, x0, y1-rad).
-		LineTo(x0, y0+rad).CubeTo(x0, y0+k, x0+k, y0, x0+rad, y0).
-		Close()
+	appendRoundRect(path, r, radius, continuousCorners)
 }
 
 // styleFlatPaneCard paints a compact pane's background without the edges of
@@ -1181,17 +1173,12 @@ func paintGlassSurfaceEdge(p *ui.Painter, r ui.Rect, radius, strength float32) {
 	p.StrokePathGradient(glassRimPath(r, radius, 0.75), 0.75, rim)
 }
 
+// glassRimPath is the outline of r inset by inset, whose corners are
+// concentric with those of r: radius less inset, in the curve MyGo draws
+// them with.
 func glassRimPath(r ui.Rect, radius, inset float32) *ui.Path {
-	x, y := r.X+inset, r.Y+inset
-	w, h := r.W-2*inset, r.H-2*inset
-	rad := max(radius-inset, 0)
-	return (&ui.Path{}).
-		MoveTo(x+rad, y).
-		LineTo(x+w-rad, y).QuadTo(x+w, y, x+w, y+rad).
-		LineTo(x+w, y+h-rad).QuadTo(x+w, y+h, x+w-rad, y+h).
-		LineTo(x+rad, y+h).QuadTo(x, y+h, x, y+h-rad).
-		LineTo(x, y+rad).QuadTo(x, y, x+rad, y).
-		Close()
+	inner := ui.Rect{X: r.X + inset, Y: r.Y + inset, W: r.W - 2*inset, H: r.H - 2*inset}
+	return appendRoundRect(&ui.Path{}, inner, max(radius-inset, 0), continuousCorners)
 }
 
 // paneLead reserves space for traffic lights over the top-left pane.
