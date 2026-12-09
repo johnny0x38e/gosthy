@@ -194,13 +194,14 @@ func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float
 			fadeText(p, r, tabLabel(name, detail, nameColor, detailColor))
 		})
 		if hovered && len(a.tabs) > 1 {
-			x := iconButton(
+			x := iconButtonWith(
 				c,
 				k,
 				"x",
 				locales.In(c.Locale()).CloseTab(),
 				18,
 				12,
+				k.Icon,
 			).Tooltip(locales.In(c.Locale()).CloseTab())
 			if x.Clicked() {
 				a.later(c, func() { a.closeTab(t) })

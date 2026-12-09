@@ -191,7 +191,7 @@ func (a *App) sidebarFolderGroup(
 			ui.Text(c, fmt.Sprintf("%d", len(g.Tabs))).FontSize(11).TextColor(k.TextFaint).Shrink(0)
 			if hovered && g.Dir != "" {
 				dir := g.Dir
-				if iconButton(c, k, "plus", messages.NewSessionInFolder(g.Label), 18, 11).
+				if iconButtonWith(c, k, "plus", messages.NewSessionInFolder(g.Label), 18, 11, k.Icon).
 					Tooltip(messages.NewSessionInFolder(g.Label)).
 					Clicked() {
 					a.later(c, func() { a.newTab(dir) })

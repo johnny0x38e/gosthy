@@ -168,6 +168,32 @@ func TestDefaultLightBackgroundIsWhite(t *testing.T) {
 	}
 }
 
+func TestLightChromeIconDarkerThanPaneIcon(t *testing.T) {
+	light := ColorsFor(false)
+	if light.Icon.R != 0x3c || light.Icon.G != 0x3c || light.Icon.B != 0x43 {
+		t.Errorf("light Icon %+v, want #3c3c43", light.Icon)
+	}
+	if light.IconMuted.R != 0x8a || light.IconMuted.G != 0x8a || light.IconMuted.B != 0x8f {
+		t.Errorf("light IconMuted %+v, want #8a8a8f", light.IconMuted)
+	}
+	if light.TextMuted.R != 0x63 || light.TextMuted.G != 0x63 || light.TextMuted.B != 0x66 {
+		t.Errorf("light TextMuted %+v should stay #636366", light.TextMuted)
+	}
+	if light.TextFaint.R != 0x8e || light.TextFaint.G != 0x8e || light.TextFaint.B != 0x93 {
+		t.Errorf("light TextFaint %+v should stay #8e8e93", light.TextFaint)
+	}
+	if light.Icon.R >= light.IconMuted.R {
+		t.Errorf("light chrome Icon %+v should be darker than pane IconMuted %+v", light.Icon, light.IconMuted)
+	}
+	dark := ColorsFor(true)
+	if dark.Icon != dark.IconMuted {
+		t.Errorf("dark Icon %+v should match IconMuted %+v", dark.Icon, dark.IconMuted)
+	}
+	if dark.Icon.R != 0x98 || dark.Icon.G != 0x98 || dark.Icon.B != 0x9d {
+		t.Errorf("dark Icon %+v, want #98989d", dark.Icon)
+	}
+}
+
 func TestComfortableCardBorders(t *testing.T) {
 	for _, k := range []*Colors{&lightColors, &darkColors} {
 		if k.CardBorderFocused.A <= k.CardBorder.A || k.CardBorderFocused.A > 40 {

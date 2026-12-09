@@ -486,14 +486,25 @@ func chromeIconSize(name string) float32 {
 	}
 }
 
-// chromeButton is an iconButton at the shared chrome hit-box and glyph size.
+// chromeButton is an iconButton at the shared chrome hit-box and glyph size,
+// using the darker chrome Icon token.
 func chromeButton(c *ui.Context, k *theme.Colors, name, label string) ui.Element {
+	return iconButtonWith(c, k, name, label, chromeBtn, chromeIconSize(name), k.Icon)
+}
+
+// paneHeaderButton is a chrome-sized icon on the lighter IconMuted token,
+// for the four pane-corner actions (split, zoom, close).
+func paneHeaderButton(c *ui.Context, k *theme.Colors, name, label string) ui.Element {
 	return iconButton(c, k, name, label, chromeBtn, chromeIconSize(name))
 }
 
 // iconButton is a borderless button of an icon, with a face on hover;
-// label names it for screen readers and its tooltip.
+// label names it for screen readers and its tooltip. Idle color is IconMuted.
 func iconButton(c *ui.Context, k *theme.Colors, name, label string, size, iconSize float32) ui.Element {
+	return iconButtonWith(c, k, name, label, size, iconSize, k.IconMuted)
+}
+
+func iconButtonWith(c *ui.Context, k *theme.Colors, name, label string, size, iconSize float32, idle ui.Color) ui.Element {
 	b := ui.Box(c).
 		Size(size, size).
 		Center().
@@ -507,7 +518,7 @@ func iconButton(c *ui.Context, k *theme.Colors, name, label string, size, iconSi
 		b.Background(k.Hover)
 	}
 	b.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
-	col := k.IconMuted
+	col := idle
 	if b.Hovered() {
 		col = k.Text
 	}
@@ -1230,7 +1241,7 @@ func (a *App) paneHeader(
 				primaryIcon, primary = "rows-2", messages.SplitDown()
 				secondaryIcon, secondary, secondaryDown = "columns-2", messages.SplitRight(), false
 			}
-			if chromeButton(c, k, primaryIcon, primary).Tooltip(tip(primary, &cmdSplit)).Clicked() {
+			if paneHeaderButton(c, k, primaryIcon, primary).Tooltip(tip(primary, &cmdSplit)).Clicked() {
 				t.setFocus(p)
 				a.split(primaryDown)
 			}
@@ -1238,7 +1249,7 @@ func (a *App) paneHeader(
 			if !secondaryDown {
 				secondaryCmd = &cmdSplitRight
 			}
-			if chromeButton(c, k, secondaryIcon, secondary).Tooltip(tip(secondary, secondaryCmd)).Clicked() {
+			if paneHeaderButton(c, k, secondaryIcon, secondary).Tooltip(tip(secondary, secondaryCmd)).Clicked() {
 				t.setFocus(p)
 				a.split(secondaryDown)
 			}
@@ -1248,7 +1259,7 @@ func (a *App) paneHeader(
 				if t.Zoom == p {
 					zoom, label = "minimize-2", messages.Unzoom()
 				}
-				if chromeButton(c, k, zoom, label).Tooltip(tip(label, &cmdZoom)).Clicked() {
+				if paneHeaderButton(c, k, zoom, label).Tooltip(tip(label, &cmdZoom)).Clicked() {
 					t.setFocus(p)
 					a.toggleZoom()
 				}
@@ -1260,7 +1271,7 @@ func (a *App) paneHeader(
 				if single {
 					closeLabel, closeCmd = messages.CloseTab(), &cmdCloseTab
 				}
-				if chromeButton(c, k, "x", closeLabel).Tooltip(tip(closeLabel, closeCmd)).Clicked() {
+				if paneHeaderButton(c, k, "x", closeLabel).Tooltip(tip(closeLabel, closeCmd)).Clicked() {
 					a.later(c, func() {
 						if single {
 							a.closeTab(t)

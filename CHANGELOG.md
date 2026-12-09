@@ -15,14 +15,14 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - Set the defaults for new settings: 20% glass transparency, 50% unfocused pane opacity, a 272 px sidebar, and 20% background image opacity. Background images start sharp and apply to the whole window.
 - Put sidebar header actions in this order on every platform: toggle, activity, new session, mirrored when the sidebar is on the right.
 - On compact panes, draw 1 DIP divider lines in the same color as the sidebar split. Windows: under the caption across the workspace (full width when the sidebar is collapsed or tabs sit at the top or bottom), and along the top of the bottom tab bar. macOS and Linux: under the top tab row, and along the top of the bottom tab bar. Comfortable style is unchanged.
-- On Windows, the horizontal tab strip (tabs on top or bottom) matches the 36 DIP caption row: 28 DIP track, 24 DIP tabs, 16×14 program tiles, 20 DIP folder chips, 13 pt labels. macOS and Linux use a 48 DIP chrome row in every layout (sidebar left/right/collapsed, tabs top/bottom, compact and comfortable), with the original 32 DIP track, 28 DIP tabs, 18×16 tiles, 22 DIP folder chips, and 13.5 pt labels centered on y=24. Sidebar tiles stay 18×16 on every platform. The default light window background is #ffffff.
+- On Windows, the horizontal tab strip (tabs on top or bottom) matches the 36 DIP caption row: 28 DIP track, 24 DIP tabs, 16×14 program tiles, 20 DIP folder chips, 13 pt labels. macOS and Linux use a 48 DIP chrome row in every layout (sidebar left/right/collapsed, tabs top/bottom, compact and comfortable), with the original 32 DIP track, 28 DIP tabs, 18×16 tiles, 22 DIP folder chips, and 13.5 pt labels centered on y=24. Sidebar tiles stay 18×16 on every platform. The default light window background is #ffffff. Light-mode chrome, sidebar, and tab-strip action icons use #3c3c43; pane-header actions stay #8a8a8f. Dark mode is unchanged.
 
 ### 简体中文
 
 - 新设置默认使用玻璃透明度 20%、失焦窗格不透明度 50%、侧栏宽度 272 px、背景图片不透明度 20%；背景模糊默认 0%，背景图片默认适用于整个窗口。
 - 所有平台的侧栏标题按钮顺序改为：折叠、活动、新建会话；侧栏在右侧时左右镜像。
 - 紧凑窗格下，用与侧栏分割线相同的 1 DIP 分隔线。Windows：画在标题栏下方的工作区顶边（侧栏收起或标签在顶部/底部时铺满整宽），以及底部标签栏的顶边。macOS 和 Linux：画在顶部标签行下边，以及底部标签栏顶边。舒适样式不变。
-- Windows 横向标签栏（顶部或底部）与 36 DIP 标题行对齐：28 DIP 轨道、24 DIP 标签、16×14 程序磁贴、20 DIP 文件夹芯片、13 pt 文字。macOS 和 Linux 在所有布局（侧栏左/右/收起、标签顶部/底部、紧凑与舒适）使用 48 DIP 标题行，原来的 32 DIP 轨道、28 DIP 标签、18×16 磁贴、22 DIP 文件夹芯片、13.5 pt 文字垂直居中于 y=24。所有平台的侧栏磁贴仍为 18×16。默认浅色窗口背景为 #ffffff。
+- Windows 横向标签栏（顶部或底部）与 36 DIP 标题行对齐：28 DIP 轨道、24 DIP 标签、16×14 程序磁贴、20 DIP 文件夹芯片、13 pt 文字。macOS 和 Linux 在所有布局（侧栏左/右/收起、标签顶部/底部、紧凑与舒适）使用 48 DIP 标题行，原来的 32 DIP 轨道、28 DIP 标签、18×16 磁贴、22 DIP 文件夹芯片、13.5 pt 文字垂直居中于 y=24。所有平台的侧栏磁贴仍为 18×16。默认浅色窗口背景为 #ffffff。浅色模式下标题栏、侧栏和标签栏操作图标为 #3c3c43；窗格标题按钮保持 #8a8a8f。深色模式不变。
 
 ## [v0.2.2] - 2026-12-08
 
