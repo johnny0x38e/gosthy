@@ -936,14 +936,24 @@ func TestOverlayHeaderFollowsProgramBackground(t *testing.T) {
 func TestOverlayChromePadIndependentOfPaneStyle(t *testing.T) {
 	old := config.Prefs
 	t.Cleanup(func() { config.Prefs = old })
-	config.Prefs.PaneStyle = config.PaneCompact
-	compact := overlayChromePad()
-	config.Prefs.PaneStyle = config.PaneComfortable
-	if overlayChromePad() != compact {
-		t.Fatalf("overlay chrome pad compact=%v comfortable=%v", compact, overlayChromePad())
+	if paneContentGap != 10 {
+		t.Fatalf("paneContentGap=%v, want comfortable 10", paneContentGap)
 	}
-	if paneContentGap != 8 {
-		t.Fatalf("paneContentGap=%v, want 8", paneContentGap)
+	config.Prefs.TabBarPosition = config.TabBarTop
+	config.Prefs.PaneStyle = config.PaneCompact
+	topCompact := overlayChromePad()
+	config.Prefs.PaneStyle = config.PaneComfortable
+	if overlayChromePad() != topCompact {
+		t.Fatalf("tabs-top chrome pad compact=%v comfortable=%v", topCompact, overlayChromePad())
+	}
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.PaneStyle = config.PaneCompact
+	if gap := overlayChromePad() - overlayHeaderH(); abs(gap-paneContentGap) > 0.5 {
+		t.Fatalf("sidebar compact header-to-grid %v, want %v", gap, paneContentGap)
+	}
+	config.Prefs.PaneStyle = config.PaneComfortable
+	if gap := overlayChromePad() - overlayHeaderH(); abs(gap-paneContentGap) > 0.5 {
+		t.Fatalf("sidebar comfortable header-to-grid %v, want %v", gap, paneContentGap)
 	}
 }
 
@@ -1004,6 +1014,108 @@ func TestChromeTooltipOpensClearOfWindowControls(t *testing.T) {
 	}
 	if label.Y+label.H > settings.Y+0.5 {
 		t.Errorf("bottom-bar tooltip %+v should sit above settings %+v", label, settings)
+	}
+}
+
+func TestHeaderToFirstLineGapMatchesAcrossPaneStyles(t *testing.T) {
+	a, tt := newTestApp(t)
+	tt.SetDark(false)
+	for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
+		for _, collapsed := range []bool{false, true} {
+			config.Prefs.TabBarPosition = pos
+			config.Prefs.SidebarCollapsed = collapsed
+			if a.tab().Focus.chromePad != overlayChromePad() {
+				was := a.tab().Focus.term
+				a.reattachTerminals()
+				waitFor(t, tt, pos+" overlay pad", func() bool {
+					p := a.tab().Focus
+					return p.term != nil && p.term != was && p.chromePad == overlayChromePad()
+				})
+			}
+			var gaps []float32
+			for _, style := range []string{config.PaneComfortable, config.PaneCompact} {
+				name := pos + "/" + style
+				if collapsed {
+					name += "/collapsed"
+				}
+				if config.Prefs.PaneStyle != style {
+					was := a.tab().Focus.term
+					a.setPaneStyle(style)
+					waitFor(t, tt, name+" overlay pad", func() bool {
+						p := a.tab().Focus
+						return p.term != nil && p.term != was && p.chromePad == overlayChromePad()
+					})
+				}
+				p := a.tab().Focus
+				waitFor(t, tt, name+" shell", func() bool {
+					return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt)
+				})
+				tt.Frame()
+				settleSidebar(tt)
+				tt.Frame()
+				split, ok := tt.Find("Split Right")
+				if !ok {
+					t.Fatalf("%s: missing Split Right; texts %q", name, tt.Texts())
+				}
+				// Split is vertically centered in the overlay header, so
+				// twice the midpoint minus the card top is the row bottom.
+				headerBottom := 2*(split.Y+split.H/2) - p.bounds.Y
+				firstCell := p.bounds.Y + p.chromePad
+				gap := firstCell - headerBottom
+				if abs(gap-paneContentGap) > 1 {
+					t.Errorf("%s: header-to-grid gap %v, want %v (headerH=%v chromePad=%v paneY=%v split=%+v)",
+						name, gap, paneContentGap, overlayHeaderH(), p.chromePad, p.bounds.Y, split)
+				}
+				gaps = append(gaps, gap)
+			}
+			if abs(gaps[0]-gaps[1]) > 1 {
+				t.Errorf("%s collapsed=%v: comfortable gap %v compact gap %v", pos, collapsed, gaps[0], gaps[1])
+			}
+		}
+	}
+}
+
+func TestLeftoverSpacerFollowsProgramBackground(t *testing.T) {
+	a, tt := newTestApp(t)
+	tt.SetDark(false)
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	p := a.tab().Focus
+	waitFor(t, tt, "the shell", func() bool {
+		return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt)
+	})
+	a.split(false)
+	p = a.tab().Focus
+	waitFor(t, tt, "the split shell", func() bool {
+		return p.term != nil && strings.Contains(p.term.Text(), testShell.prompt)
+	})
+	tt.Frame()
+	tt.Frame()
+	osc := []byte("\x1b]11;#141428\x07")
+	p.term.Feed(osc)
+	p.watchProgramColors(osc)
+	fill := p.terminalPadColor(ui.RGB(255, 255, 255))
+	if fill.R != 0x14 || fill.G != 0x14 || fill.B != 0x28 {
+		t.Fatalf("pad color %v, want OSC 11 #141428", fill)
+	}
+	tt.Frame()
+	tt.Frame()
+	want := color.RGBA{R: 0x14, G: 0x14, B: 0x28, A: 255}
+	pane := p.bounds
+	leftover := terminalGridLeftover(pane.H, p.chromePad)
+	if leftover < 1 {
+		t.Fatalf("need a leftover spacer to sample, got %v (paneH=%v chromePad=%v)", leftover, pane.H, p.chromePad)
+	}
+	img := tt.Image()
+	bx, by := int(pane.X+pane.W/2), int(pane.Y+pane.H-leftover/2)
+	bottom := img.RGBAAt(bx, by)
+	if !nearColor(bottom, want, 12) {
+		t.Errorf("leftover spacer at (%d,%d) pane=%+v: got %v, want %v leftover=%v",
+			bx, by, pane, bottom, want, leftover)
+	}
+	lx, ly := int(pane.X+8), int(pane.Y+p.chromePad+12)
+	side := img.RGBAAt(lx, ly)
+	if !nearColor(side, want, 12) {
+		t.Errorf("left padding at (%d,%d): got %v, want %v", lx, ly, side, want)
 	}
 }
 

@@ -1,6 +1,10 @@
 package app
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
 
 func TestParseOSCColor(t *testing.T) {
 	for _, tc := range []struct {
@@ -48,6 +52,23 @@ func TestWatchProgramColors(t *testing.T) {
 	}
 	if p.surfaceDark.Load() != surfaceUnknown {
 		t.Fatalf("surface=%d, want unknown", p.surfaceDark.Load())
+	}
+}
+
+func TestTerminalPadColorFollowsOSC11AndCellFill(t *testing.T) {
+	themeBg := ui.RGB(255, 255, 255)
+	p := &Pane{}
+	if c := p.terminalPadColor(themeBg); c != themeBg {
+		t.Fatalf("default pad %v, want theme %v", c, themeBg)
+	}
+	p.watchProgramColors([]byte("\x1b]11;#141428\x07"))
+	if c := p.terminalPadColor(themeBg); c.R != 0x14 || c.G != 0x14 || c.B != 0x28 {
+		t.Fatalf("OSC 11 pad %v, want #141428", c)
+	}
+	p.watchProgramColors([]byte("\x1b]111\x07"))
+	p.watchProgramColors([]byte("\x1b[?1049h\x1b[48;2;20;20;24m\x1b[2J"))
+	if c := p.terminalPadColor(themeBg); c.R != 20 || c.G != 20 || c.B != 24 {
+		t.Fatalf("SGR fill pad %v, want 20,20,24", c)
 	}
 }
 

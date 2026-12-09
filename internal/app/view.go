@@ -46,9 +46,11 @@ const (
 	tightScrollbarTrackW          = tightScrollbarThumbW + 2*tightScrollbarInset
 	terminalExtraRightPad         = 2
 	terminalPadY                  = 4
-	// paneContentGap is the space between a pane header's buttons and the
-	// terminal grid, in DIPs, in both compact and comfortable styles.
-	paneContentGap             = 8
+	// paneContentGap is the space between the overlay header's bottom and
+	// the first terminal row, in DIPs. Comfortable's 10 DIP gap is the
+	// reference in every layout; compact used 8 and sat the grid up in
+	// the taller sidebar header.
+	paneContentGap             = 10
 	headerH                    = 33 // pane headers away from the window edge
 	compactChromeH             = 39
 	trafficLightFrameH         = 14 // AppKit's standard window button height
@@ -204,14 +206,27 @@ func paneRadius() float32 {
 	return cardR
 }
 
+// overlayHeaderH is the overlay header row a top pane actually draws.
+// Tabs on top always use headerH (33) in both pane styles. Sidebar layouts
+// use paneChromeH so the row stays on the window chrome centerline: unix
+// compact is 48 DIP, comfortable is 32 after the card inset. Windows
+// caption layouts keep headerH, matching paneHeader when window controls
+// sit in the caption. overlayChromePad follows this height so the
+// header-to-grid gap does not jump when toggling compact and comfortable.
+func overlayHeaderH() float32 {
+	if windowsChrome && config.Prefs.TabBar() != config.TabBarTop {
+		return headerH
+	}
+	return paneChromeH(true)
+}
+
 // overlayChromePad is how far the grid sits below the pane top, in DIPs.
 // The overlay header occupies this band; a full-screen program's colors
-// paint into it, and the first cells start below the buttons. Padding.Y
-// is the same on top and bottom, so paneTerminal clips the extra at the
-// bottom. Compact and comfortable share the compact header basis so the
-// gap below the header row does not jump when the pane style changes.
+// paint into it, and the first cells start paneContentGap below the header
+// row. Padding.Y is the same on top and bottom, so paneTerminal clips the
+// extra at the bottom.
 func overlayChromePad() float32 {
-	return (float32(compactChromeH)+float32(chromeBtn))/2 + paneContentGap
+	return overlayHeaderH() + paneContentGap
 }
 
 // termCellHeight is the terminal row height in DIPs, matching MyGo's
@@ -251,8 +266,8 @@ func terminalGridLeftover(bodyH, chromePad float32) float32 {
 		return 0
 	}
 	// MyGo rounds the view and padding to device pixels before fitting
-	// rows (39.5 DIP chromePad → 40px at 1x). Match that so the spacer
-	// is a whole leftover, not a half-pixel short of one more row.
+	// rows. Match that so the spacer is a whole leftover, not a
+	// half-pixel short of one more row.
 	oy := float32(math.Round(float64(chromePad)))
 	inner := float32(math.Round(float64(bodyH+extra))) - 2*oy
 	if inner < cellH {
@@ -873,12 +888,22 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 			}
 			// Clip extraBottom inside the terminal's box so the leftover
 			// spacer below it is not covered by the overflowing view.
-			ui.Column(c).Fill().MinHeight(0).Children(func() {
-				ui.Box(c).Grow(1).MinHeight(0).Clip().Children(func() {
+			// Fill both with the live terminal background (OSC 11 / cell
+			// extend) so leftover and padding match the TUI, not the pane.
+			pad := p.terminalPadColor(ui.Color{})
+			ui.Column(c).Fill().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+				clip := ui.Box(c).Grow(1).MinHeight(0).FillWidth().Clip()
+				if pad.A > 0 {
+					clip.Background(pad)
+				}
+				clip.Children(func() {
 					a.paneTerminal(c, t, p, palette, lift, 0)
 				})
 				if leftover > 0.5 {
-					ui.Box(c).Height(leftover).Shrink(0)
+					space := ui.Box(c).Height(leftover).FillWidth().Shrink(0)
+					if pad.A > 0 {
+						space.Background(pad)
+					}
 				}
 			})
 		})
