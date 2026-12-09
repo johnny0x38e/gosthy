@@ -266,6 +266,7 @@ func (a *App) setTabBar(pos string) {
 	config.Prefs.TabBarPosition = pos
 	syncMainTrafficLights(a.win)
 	a.checkPreferenceMenu("tab-bar:" + pos)
+	a.reattachTerminals()
 	a.savePreferences()
 }
 
