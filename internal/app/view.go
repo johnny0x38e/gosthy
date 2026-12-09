@@ -46,11 +46,11 @@ const (
 	tightScrollbarTrackW          = tightScrollbarThumbW + 2*tightScrollbarInset
 	terminalExtraRightPad         = 2
 	terminalPadY                  = 4
-	// paneContentGap is the space between the overlay header's bottom and
-	// the first terminal row, in DIPs. Comfortable's 10 DIP gap is the
-	// reference in every layout; compact used 8 and sat the grid up in
-	// the taller sidebar header.
-	paneContentGap             = 10
+	// paneContentGap is the space between the bottom of the pane header's
+	// buttons and the first terminal row, in DIPs. It is measured from the
+	// buttons, not the header row, because the 24 DIP buttons are centered
+	// in rows of different heights.
+	paneContentGap             = 6
 	headerH                    = 33 // pane headers away from the window edge
 	compactChromeH             = 39
 	trafficLightFrameH         = 14 // AppKit's standard window button height
@@ -222,11 +222,12 @@ func overlayHeaderH() float32 {
 
 // overlayChromePad is how far the grid sits below the pane top, in DIPs.
 // The overlay header occupies this band; a full-screen program's colors
-// paint into it, and the first cells start paneContentGap below the header
-// row. Padding.Y is the same on top and bottom, so paneTerminal clips the
+// paint into it, and the first cells start paneContentGap below the bottom
+// of the header's buttons, which are centered in the header row.
+// Padding.Y is the same on top and bottom, so paneTerminal clips the
 // extra at the bottom.
 func overlayChromePad() float32 {
-	return overlayHeaderH() + paneContentGap
+	return (overlayHeaderH()+chromeBtn)/2 + paneContentGap
 }
 
 func paneInset() float32 {
