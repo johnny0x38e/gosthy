@@ -297,7 +297,12 @@ func TestHorizontalTabStripSizes(t *testing.T) {
 
 func TestGroupedFolderChipHeight(t *testing.T) {
 	old := config.Prefs
-	t.Cleanup(func() { config.Prefs = old })
+	previous := windowsChrome
+	t.Cleanup(func() {
+		config.Prefs = old
+		windowsChrome = previous
+	})
+	windowsChrome = false
 	config.Prefs = config.Settings{
 		FontSize:          config.DefaultFontSize,
 		TabBarPosition:    config.TabBarTop,
@@ -312,12 +317,33 @@ func TestGroupedFolderChipHeight(t *testing.T) {
 	if !ok {
 		t.Fatal("missing folder chip")
 	}
-	if abs(chip.Bounds.H-folderChipH) > 0.5 {
-		t.Errorf("folder chip %+v, want height %v", chip.Bounds, folderChipH)
+	if abs(chip.Bounds.H-folderChipH()) > 0.5 {
+		t.Errorf("folder chip %+v, want height %v", chip.Bounds, folderChipH())
 	}
 	track, ok := tt.AccessByRole(ui.RoleTabList, "Tabs")
-	if !ok || abs(track.Bounds.H-float32(tabH+4)) > 0.5 {
-		t.Errorf("grouped track %+v, want height %v", track.Bounds, tabH+4)
+	if !ok || abs(track.Bounds.H-tabTrackH()) > 0.5 {
+		t.Errorf("grouped track %+v, want height %v", track.Bounds, tabTrackH())
+	}
+}
+
+func TestHorizontalTabStripPlatformMetrics(t *testing.T) {
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+
+	windowsChrome = true
+	got := htabMetrics()
+	if got.item != 24 || tabTrackH() != 28 || got.chip != 20 || got.label != 13 ||
+		got.tileW != paneTileW || got.tileH != paneTileH || got.sep != 14 {
+		t.Errorf("Windows htab %+v track=%v, want item=24 track=28 chip=20 label=13 tiles=%vx%v sep=14",
+			got, tabTrackH(), paneTileW, paneTileH)
+	}
+
+	windowsChrome = false
+	got = htabMetrics()
+	if got.item != 28 || tabTrackH() != 32 || got.chip != 22 || got.label != 13.5 ||
+		got.tileW != tileW || got.tileH != tileH || got.sep != 16 {
+		t.Errorf("macOS/Linux htab %+v track=%v, want item=28 track=32 chip=22 label=13.5 tiles=%vx%v sep=16",
+			got, tabTrackH(), tileW, tileH)
 	}
 }
 
@@ -327,16 +353,16 @@ func assertTabStripSizes(t *testing.T, tt *ui.Tester, a *App, label string) {
 	if !ok {
 		t.Fatalf("%s: missing tab strip", label)
 	}
-	if abs(track.Bounds.H-float32(tabH+4)) > 0.5 {
-		t.Errorf("%s: track %+v, want height %v", label, track.Bounds, tabH+4)
+	if abs(track.Bounds.H-tabTrackH()) > 0.5 {
+		t.Errorf("%s: track %+v, want height %v", label, track.Bounds, tabTrackH())
 	}
 	name, detail := a.tab().label()
 	tab, ok := tt.AccessByRole(ui.RoleTab, name+" "+detail)
 	if !ok {
 		t.Fatalf("%s: missing tab %q", label, name+" "+detail)
 	}
-	if abs(tab.Bounds.H-tabH) > 0.5 {
-		t.Errorf("%s: tab %+v, want height %v", label, tab.Bounds, tabH)
+	if abs(tab.Bounds.H-tabH()) > 0.5 {
+		t.Errorf("%s: tab %+v, want height %v", label, tab.Bounds, tabH())
 	}
 	settings, ok := tt.Find("Settings")
 	if !ok || abs(settings.H-chromeBtn) > 0.5 {

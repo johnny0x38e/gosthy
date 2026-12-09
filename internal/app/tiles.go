@@ -8,25 +8,24 @@ import (
 )
 
 const (
-	tileW        = 18
-	tileH        = 16
-	tileStep     = 5 // how far each tile behind peeks out
-	tileGlyph    = 11
-	paneTileW    = 16
-	paneTileH    = 14
-	tabTileStep  = 4 // peek of stacked tiles in the horizontal tab strip
-	tabTileGlyph = 10
+	tileW     = 18
+	tileH     = 16
+	tileStep  = 5 // how far each tile behind peeks out
+	tileGlyph = 11
+	paneTileW = 16
+	paneTileH = 14
 )
 
 // tiles draws the tiles of a tab's programs: the focused pane's in front,
-// the others peeking out behind it. The sidebar keeps the 18×16 tiles;
-// the horizontal tab strip uses the smaller pane tiles.
+// the others peeking out behind it. The sidebar always uses the 18×16
+// tiles; the horizontal tab strip follows htabMetrics.
 func (a *App) tiles(c *ui.Context, k *theme.Colors, t *Tab) {
 	a.programTiles(c, k, t, tileW, tileH, tileStep, tileGlyph)
 }
 
 func (a *App) tabTiles(c *ui.Context, k *theme.Colors, t *Tab) {
-	a.programTiles(c, k, t, paneTileW, paneTileH, tabTileStep, tabTileGlyph)
+	m := htabMetrics()
+	a.programTiles(c, k, t, m.tileW, m.tileH, m.peek, m.glyph)
 }
 
 func (a *App) programTiles(c *ui.Context, k *theme.Colors, t *Tab, tw, th, step, glyph float32) {

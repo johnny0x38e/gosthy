@@ -16,12 +16,36 @@ import (
 )
 
 const (
-	tabH         = 24
-	tabSepH      = 14
-	tabLabelSize = 13
-	tabMaxW      = 214
-	tabMinW      = 120
+	tabMaxW = 214
+	tabMinW = 120
 )
+
+// htab is the horizontal tab strip (tabs on top or bottom). Windows
+// follows the 36 DIP caption row; macOS and Linux keep the original
+// 52 DIP strip. The sidebar does not use these sizes.
+type htab struct {
+	item, sep, label, chip    float32
+	tileW, tileH, peek, glyph float32
+}
+
+func htabMetrics() htab {
+	if windowsChrome { // runtime.GOOS == "windows"
+		return htab{
+			item: 24, sep: 14, label: 13, chip: 20,
+			tileW: paneTileW, tileH: paneTileH, peek: 4, glyph: 10,
+		}
+	}
+	return htab{
+		item: 28, sep: 16, label: 13.5, chip: 22,
+		tileW: tileW, tileH: tileH, peek: tileStep, glyph: tileGlyph,
+	}
+}
+
+func tabH() float32         { return htabMetrics().item }
+func tabTrackH() float32    { return tabH() + 4 }
+func tabSepH() float32      { return htabMetrics().sep }
+func tabLabelSize() float32 { return htabMetrics().label }
+func folderChipH() float32  { return htabMetrics().chip }
 
 // tabStrip draws the tabs, in a track as wide as they are, which shrinks
 // with them when the title bar has no room for them all. The track is part
@@ -37,14 +61,14 @@ func (a *App) tabStrip(c *ui.Context, k *theme.Colors) {
 		widths[i] = tabWidth(c, t)
 		total += widths[i]
 	}
-	track := ui.Row(c).Basis(total).Shrink(1).MinWidth(0).Height(tabH+4).Padding(2).Radius((tabH+4)/2).
+	track := ui.Row(c).Basis(total).Shrink(1).MinWidth(0).Height(tabTrackH()).Padding(2).Radius(tabTrackH()/2).
 		Background(k.Track).Border(0.5, k.TrackBorder).AlignItems(ui.Center).ClipX().
 		DragWindow().Role(ui.RoleTabList).Label(locales.In(c.Locale()).Tabs())
 	tabs := slices.Clone(a.tabs)
 	track.Children(func() {
 		for i, t := range tabs {
 			if i > 0 {
-				sep := ui.Box(c).Size(1, tabSepH).Shrink(0)
+				sep := ui.Box(c).Size(1, tabSepH()).Shrink(0)
 				if i != a.active && i-1 != a.active {
 					sep.Background(k.TabSep)
 				}
@@ -60,15 +84,17 @@ func (a *App) tabStrip(c *ui.Context, k *theme.Colors) {
 func tabWidth(c *ui.Context, t *Tab) float32 {
 	name, detail := t.label()
 	w, _ := c.MeasureText(0, tabLabel(name, detail, ui.Color{}, ui.Color{})...)
-	tiles := paneTileW + tabTileStep*float32(min(len(t.panes())-1, 2)) + 2
+	m := htabMetrics()
+	tiles := m.tileW + m.peek*float32(min(len(t.panes())-1, 2)) + 2
 	return min(max(6+tiles+9+w+9+18+10, tabMinW), tabMaxW)
 }
 
 // tabLabel is the label of a tab: the name and, fainter, the detail.
 func tabLabel(name, detail string, nameColor, detailColor ui.Color) []ui.Span {
+	size := tabLabelSize()
 	return []ui.Span{
-		{Text: name, Size: tabLabelSize, Weight: 500, Color: nameColor},
-		{Text: " " + detail, Size: tabLabelSize, Weight: 400, Color: detailColor},
+		{Text: name, Size: size, Weight: 500, Color: nameColor},
+		{Text: " " + detail, Size: size, Weight: 400, Color: detailColor},
 	}
 }
 
@@ -121,12 +147,12 @@ const titleFree = 56
 // tabItem draws a tab: the tiles of its panes' programs and its label.
 func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float32) {
 	active := i == a.active
-	e := ui.Row(c.Key(t.ID)).Height(tabH).Basis(width).Shrink(1).MinWidth(64).
-		Padding(0, 10, 0, 6).Gap(9).AlignItems(ui.Center).Radius(tabH / 2).Role(ui.RoleTab).AccessSelected(active)
+	e := ui.Row(c.Key(t.ID)).Height(tabH()).Basis(width).Shrink(1).MinWidth(64).
+		Padding(0, 10, 0, 6).Gap(9).AlignItems(ui.Center).Radius(tabH() / 2).Role(ui.RoleTab).AccessSelected(active)
 	name, detail := t.label()
 	e.Label(name + " " + detail)
 	if active {
-		tabSelection(c, e, k, tabH/2)
+		tabSelection(c, e, k, tabH()/2)
 	} else if e.Hovered() {
 		e.Background(k.Hover)
 	}

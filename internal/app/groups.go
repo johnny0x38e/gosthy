@@ -17,7 +17,6 @@ import (
 
 const (
 	folderHeaderH    = 24
-	folderChipH      = 20
 	folderChipMargin = 2
 )
 
@@ -245,13 +244,13 @@ func (a *App) groupedTabStrip(c *ui.Context, k *theme.Colors) {
 		}
 	}
 
-	track := ui.Row(c).Basis(total).Shrink(1).MinWidth(0).Height(tabH+4).Padding(2).Radius((tabH+4)/2).
+	track := ui.Row(c).Basis(total).Shrink(1).MinWidth(0).Height(tabTrackH()).Padding(2).Radius(tabTrackH()/2).
 		Background(k.Track).Border(0.5, k.TrackBorder).AlignItems(ui.Center).ClipX().
 		DragWindow().Role(ui.RoleTabList).Label(messages.Tabs())
 	track.Children(func() {
 		for gi, g := range groups {
 			if gi > 0 {
-				ui.Box(c).Size(1, tabSepH).Margin(0, 2, 0, 2).Background(k.TabSep).Shrink(0)
+				ui.Box(c).Size(1, tabSepH()).Margin(0, 2, 0, 2).Background(k.TabSep).Shrink(0)
 			}
 			a.folderTabChip(c, k, g, chipWidths[gi])
 			if g.Collapsed {
@@ -259,7 +258,7 @@ func (a *App) groupedTabStrip(c *ui.Context, k *theme.Colors) {
 			}
 			for ti, item := range g.Tabs {
 				if ti > 0 {
-					sep := ui.Box(c).Size(1, tabSepH).Shrink(0)
+					sep := ui.Box(c).Size(1, tabSepH()).Shrink(0)
 					if item.Index != a.active && g.Tabs[ti-1].Index != a.active {
 						sep.Background(k.TabSep)
 					}
@@ -272,9 +271,9 @@ func (a *App) groupedTabStrip(c *ui.Context, k *theme.Colors) {
 
 func (a *App) folderTabChip(c *ui.Context, k *theme.Colors, g folderGroup, width float32) {
 	chip := ui.Row(c.Key("tab-folder-"+g.Key)).
-		Height(folderChipH).Basis(width).Shrink(0).
+		Height(folderChipH()).Basis(width).Shrink(0).
 		Padding(0, 7, 0, 7).Margin(0, folderChipMargin, 0, folderChipMargin).Gap(4).
-		AlignItems(ui.Center).Radius(folderChipH / 2).
+		AlignItems(ui.Center).Radius(folderChipH() / 2).
 		Cursor(ui.CursorPointer).
 		Role(ui.RoleButton).Label(g.Label).Tooltip(g.Tooltip)
 
