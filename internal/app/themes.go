@@ -68,6 +68,10 @@ func (a *App) windowColors(c *ui.Context) *theme.Colors {
 	k.TextMuted = fg.Mix(bg, 0.25)
 	k.TextFaint = fg.Mix(bg, 0.36)
 	k.IconMuted = fg.Mix(bg, 0.35)
+	k.Icon = k.IconMuted
+	if !palette.Dark() {
+		k.Icon = fg.Mix(bg, 0.18)
+	}
 	k.CardBorder, k.CardBorderFocused = fg.Alpha(0.08), fg.Alpha(0.14)
 	k.Panel = bg.Mix(fg, 0.035)
 	k.PanelBorder = fg.Alpha(0.16)

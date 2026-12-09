@@ -21,8 +21,11 @@ type Colors struct {
 	CardBorder, CardBorderFocused ui.Color
 	Shadow, ShadowFocused         ui.Color
 
-	Text, TextMuted, TextFaint, IconMuted ui.Color
-	Hover, Pressed                        ui.Color
+	Text, TextMuted, TextFaint ui.Color
+	// Icon is chrome, sidebar, and tab-strip action glyphs. IconMuted is
+	// pane-header actions and other secondary glyphs.
+	Icon, IconMuted ui.Color
+	Hover, Pressed  ui.Color
 
 	Track, TrackBorder, TabActive, TabBorder, TabSep ui.Color
 	// PaneDivider is the 1 DIP line between flush compact panes. It is
@@ -57,6 +60,7 @@ var lightColors = Colors{
 	Text:      ui.Hex("#1d1d1f"),
 	TextMuted: ui.Hex("#636366"),
 	TextFaint: ui.Hex("#8e8e93"),
+	Icon:      ui.Hex("#3c3c43"),
 	IconMuted: ui.Hex("#8a8a8f"),
 	Hover:     ui.RGBA(0, 0, 0, 0.055),
 	Pressed:   ui.RGBA(0, 0, 0, 0.1),
@@ -90,6 +94,7 @@ var darkColors = Colors{
 	Text:      ui.Hex("#f2f2f7"),
 	TextMuted: ui.Hex("#aeaeb2"),
 	TextFaint: ui.Hex("#8e8e93"),
+	Icon:      ui.Hex("#98989d"),
 	IconMuted: ui.Hex("#98989d"),
 	Hover:     ui.RGBA(255, 255, 255, 0.07),
 	Pressed:   ui.RGBA(255, 255, 255, 0.12),

@@ -441,7 +441,7 @@ func (a *App) eyeButton(c *ui.Context, k *theme.Colors, key string, active bool)
 	}
 	b.Transition(ui.ElementTransition{Colors: true, Duration: 120 * time.Millisecond})
 
-	col := k.IconMuted
+	col := k.Icon
 	if active || b.Hovered() {
 		col = k.Text
 	}
