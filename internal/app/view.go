@@ -229,53 +229,6 @@ func overlayChromePad() float32 {
 	return overlayHeaderH() + paneContentGap
 }
 
-// termCellHeight is the terminal row height in DIPs, matching MyGo's
-// grid: ceil((ascent+descent+lineGap)*lineHeight - 0.05) at 1x.
-func termCellHeight() float32 {
-	f := theme.TermFont
-	size := f.Size
-	if size <= 0 {
-		size = 13
-	}
-	lh := f.LineHeight
-	if lh <= 0 {
-		lh = 1
-	}
-	m := ui.Font{
-		Family:   f.Family,
-		Size:     size,
-		Weight:   f.Weight,
-		Features: strings.Join(f.Features, ", "),
-	}.Metrics()
-	h := (m.Ascent + m.Descent + m.LineGap) * lh
-	return float32(math.Ceil(float64(h - 0.05)))
-}
-
-// terminalGridLeftover is the unused height after fitting whole cell rows
-// into a pane body with overlay chromePad. MyGo assigns that remainder to
-// the bottom of the grid, so it showed as extra inner padding that changed
-// with pane height (single vs split). The pane card keeps it as a spacer
-// under the terminal so the grid's own bottom padding stays terminalPadY.
-func terminalGridLeftover(bodyH, chromePad float32) float32 {
-	extra := chromePad - terminalPadY
-	if extra < 0 {
-		extra = 0
-	}
-	cellH := termCellHeight()
-	if cellH < 1 || bodyH < 1 {
-		return 0
-	}
-	// MyGo rounds the view and padding to device pixels before fitting
-	// rows. Match that so the spacer is a whole leftover, not a
-	// half-pixel short of one more row.
-	oy := float32(math.Round(float64(chromePad)))
-	inner := float32(math.Round(float64(bodyH+extra))) - 2*oy
-	if inner < cellH {
-		return 0
-	}
-	return inner - cellH*float32(int(inner/cellH))
-}
-
 func paneInset() float32 {
 	if compactPanes() {
 		return 0
@@ -870,7 +823,6 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 			a.paneHeader(c, headerK, t, p, focused, hovered, atTop, lead, rightmost)
 		}
 		body := ui.Box(c).Grow(1).MinHeight(0)
-		bodyH := body.Bounds().H
 		body.Children(func() {
 			lift := float32(0)
 			if !overlay {
@@ -882,30 +834,7 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 				// below the buttons.
 				lift = max((header-float32(chromeBtn))/2+terminalPadY-paneContentGap, 0)
 			}
-			leftover := float32(0)
-			if overlay {
-				leftover = terminalGridLeftover(bodyH, p.chromePad)
-			}
-			// Clip extraBottom inside the terminal's box so the leftover
-			// spacer below it is not covered by the overflowing view.
-			// Fill both with the live terminal background (OSC 11 / cell
-			// extend) so leftover and padding match the TUI, not the pane.
-			pad := p.terminalPadColor(ui.Color{})
-			ui.Column(c).Fill().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-				clip := ui.Box(c).Grow(1).MinHeight(0).FillWidth().Clip()
-				if pad.A > 0 {
-					clip.Background(pad)
-				}
-				clip.Children(func() {
-					a.paneTerminal(c, t, p, palette, lift, 0)
-				})
-				if leftover > 0.5 {
-					space := ui.Box(c).Height(leftover).FillWidth().Shrink(0)
-					if pad.A > 0 {
-						space.Background(pad)
-					}
-				}
-			})
+			a.paneTerminal(c, t, p, palette, lift, 0)
 		})
 		if overlay {
 			a.paneHeader(c, headerK, t, p, focused, hovered, atTop, lead, rightmost)

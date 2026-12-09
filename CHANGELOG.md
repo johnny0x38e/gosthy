@@ -16,7 +16,7 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - Put sidebar header actions in this order on every platform: toggle, activity, new session, mirrored when the sidebar is on the right.
 - On compact panes, draw 1 DIP divider lines in the same color as the sidebar split. Windows: under the caption across the workspace (full width when the sidebar is collapsed or tabs sit at the top or bottom), and along the top of the bottom tab bar. macOS and Linux: under the top tab row, and along the top of the bottom tab bar. Comfortable style is unchanged.
 - On Windows, the horizontal tab strip (tabs on top or bottom) matches the 36 DIP caption row: 28 DIP track, 24 DIP tabs, 16×14 program tiles, 20 DIP folder chips, 13 pt labels. macOS and Linux use a 48 DIP chrome row in every layout (sidebar left/right/collapsed, tabs top/bottom, compact and comfortable), with the original 32 DIP track, 28 DIP tabs, 18×16 tiles, 22 DIP folder chips, and 13.5 pt labels centered on y=24. Sidebar tiles stay 18×16 on every platform. The default light window background is #ffffff. Light-mode chrome, sidebar, and tab-strip action icons use #3c3c43; pane-header actions stay #8a8a8f. Dark mode is unchanged.
-- Sidebar host and session rows keep the compact 6 DIP host drop in comfortable style too, so switching pane style does not move them. The gap under the pane header is comfortable's 10 DIP in every layout: sidebar compact was using the taller 48 DIP chrome row with a shared 39.5 DIP grid inset, which pulled the first line up into the header. Leftover-row spacer and terminal padding fill the live program background (OSC 11, else an alt-screen cell fill), so a dark TUI in a light window does not show a light strip at the pane bottom. Whole-cell leftover height is parked under the terminal so bottom inner padding stays 4 DIP plus at most one unused row, split or not. Chrome and sidebar-header tooltips open below the button (bottom tab bar: above) and stay clear of traffic lights and caption buttons.
+- Sidebar host and session rows keep the compact 6 DIP host drop in comfortable style too, so switching pane style does not move them. The gap under the pane header is comfortable's 10 DIP in every layout: sidebar compact was using the taller 48 DIP chrome row with a shared 39.5 DIP grid inset, which pulled the first line up into the header. Chrome and sidebar-header tooltips open below the button (bottom tab bar: above) and stay clear of traffic lights and caption buttons.
 
 ### 简体中文
 
@@ -24,7 +24,7 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - 所有平台的侧栏标题按钮顺序改为：折叠、活动、新建会话；侧栏在右侧时左右镜像。
 - 紧凑窗格下，用与侧栏分割线相同的 1 DIP 分隔线。Windows：画在标题栏下方的工作区顶边（侧栏收起或标签在顶部/底部时铺满整宽），以及底部标签栏的顶边。macOS 和 Linux：画在顶部标签行下边，以及底部标签栏顶边。舒适样式不变。
 - Windows 横向标签栏（顶部或底部）与 36 DIP 标题行对齐：28 DIP 轨道、24 DIP 标签、16×14 程序磁贴、20 DIP 文件夹芯片、13 pt 文字。macOS 和 Linux 在所有布局（侧栏左/右/收起、标签顶部/底部、紧凑与舒适）使用 48 DIP 标题行，原来的 32 DIP 轨道、28 DIP 标签、18×16 磁贴、22 DIP 文件夹芯片、13.5 pt 文字垂直居中于 y=24。所有平台的侧栏磁贴仍为 18×16。默认浅色窗口背景为 #ffffff。浅色模式下标题栏、侧栏和标签栏操作图标为 #3c3c43；窗格标题按钮保持 #8a8a8f。深色模式不变。
-- 侧栏主机行与会话列表在舒适样式下也使用紧凑的 6 DIP 间距，切换窗格样式时不再上下跳动。窗格标题与首行终端内容的间距统一为舒适样式的 10 DIP：侧栏紧凑模式原先用 48 DIP 标题行配共享的 39.5 DIP 网格边距，首行会顶进标题。整行余数垫块和终端内边距使用程序当前背景（OSC 11，否则全屏单元格填充），浅色窗口里的深色 TUI 底边不再露出一条浅色缝。整行网格的余数放在终端下方，底边内边距保持 4 DIP 加至多一行余量，分屏与否相同。标题栏和侧栏标题按钮的提示在按钮下方打开（底部标签栏则在上方），并避开红绿灯与标题按钮。
+- 侧栏主机行与会话列表在舒适样式下也使用紧凑的 6 DIP 间距，切换窗格样式时不再上下跳动。窗格标题与首行终端内容的间距统一为舒适样式的 10 DIP：侧栏紧凑模式原先用 48 DIP 标题行配共享的 39.5 DIP 网格边距，首行会顶进标题。标题栏和侧栏标题按钮的提示在按钮下方打开（底部标签栏则在上方），并避开红绿灯与标题按钮。
 
 ## [v0.2.2] - 2026-12-08
 
