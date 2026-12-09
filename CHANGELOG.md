@@ -10,6 +10,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.2.3] - 2026-12-09
+
 ### English
 
 - Set the defaults for new settings: 20% glass transparency, 50% unfocused pane opacity, a 272 px sidebar, and 20% background image opacity. Background images start sharp and apply to the whole window.
