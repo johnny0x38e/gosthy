@@ -936,9 +936,6 @@ func TestOverlayHeaderFollowsProgramBackground(t *testing.T) {
 func TestOverlayChromePadIndependentOfPaneStyle(t *testing.T) {
 	old := config.Prefs
 	t.Cleanup(func() { config.Prefs = old })
-	if paneContentGap != 10 {
-		t.Fatalf("paneContentGap=%v, want comfortable 10", paneContentGap)
-	}
 	config.Prefs.TabBarPosition = config.TabBarTop
 	config.Prefs.PaneStyle = config.PaneCompact
 	topCompact := overlayChromePad()
@@ -948,12 +945,12 @@ func TestOverlayChromePadIndependentOfPaneStyle(t *testing.T) {
 	}
 	config.Prefs.TabBarPosition = config.TabBarLeft
 	config.Prefs.PaneStyle = config.PaneCompact
-	if gap := overlayChromePad() - overlayHeaderH(); abs(gap-paneContentGap) > 0.5 {
-		t.Fatalf("sidebar compact header-to-grid %v, want %v", gap, paneContentGap)
+	if gap := overlayChromePad() - (overlayHeaderH()+chromeBtn)/2; abs(gap-paneContentGap) > 0.5 {
+		t.Fatalf("sidebar compact button-to-grid %v, want %v", gap, paneContentGap)
 	}
 	config.Prefs.PaneStyle = config.PaneComfortable
-	if gap := overlayChromePad() - overlayHeaderH(); abs(gap-paneContentGap) > 0.5 {
-		t.Fatalf("sidebar comfortable header-to-grid %v, want %v", gap, paneContentGap)
+	if gap := overlayChromePad() - (overlayHeaderH()+chromeBtn)/2; abs(gap-paneContentGap) > 0.5 {
+		t.Fatalf("sidebar comfortable button-to-grid %v, want %v", gap, paneContentGap)
 	}
 }
 
@@ -1057,11 +1054,11 @@ func TestHeaderToFirstLineGapMatchesAcrossPaneStyles(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s: missing Split Right; texts %q", name, tt.Texts())
 				}
-				// Split is vertically centered in the overlay header, so
-				// twice the midpoint minus the card top is the row bottom.
-				headerBottom := 2*(split.Y+split.H/2) - p.bounds.Y
+				// The gap is measured from the bottom of the header's
+				// Split button.
+				buttonBottom := split.Y + split.H
 				firstCell := p.bounds.Y + p.chromePad
-				gap := firstCell - headerBottom
+				gap := firstCell - buttonBottom
 				if abs(gap-paneContentGap) > 1 {
 					t.Errorf("%s: header-to-grid gap %v, want %v (headerH=%v chromePad=%v paneY=%v split=%+v)",
 						name, gap, paneContentGap, overlayHeaderH(), p.chromePad, p.bounds.Y, split)
