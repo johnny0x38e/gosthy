@@ -24,7 +24,13 @@ const (
 	windowsTitleH             = 36 // Windows caption row and bottom tab strip
 	windowsComfortableChromeH = 52 // Windows pane-header math; caption stays 36
 	cardR                     = 12 // the panes' corners in comfortable style
-	glassShadowBlur           = 3  // blur of a glass pane card's shadow, under half of gap
+	// linuxWindowR rounds the window's corners on Linux, where the window
+	// manager decorates neither a hidden title bar nor a transparent window
+	// and MyGo cuts the content to the radius itself. macOS and Windows 11
+	// round the window themselves, and keep their square corners on Windows
+	// 10, so the radius is Linux's alone.
+	linuxWindowR    = 12
+	glassShadowBlur = 3 // blur of a glass pane card's shadow, under half of gap
 
 	// Compact panes are flush and flat: a 1 DIP divider is their only
 	// edge, with no gap, rounding, border, or shadow, so a glass pane's

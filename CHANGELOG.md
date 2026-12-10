@@ -13,10 +13,12 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 ### English
 
 - Settings rows whose value differs from a first run now show a restore button after the setting's name. Clicking it puts that one preference back to its default, so a single changed switch, number, percentage, choice, or theme can be undone without resetting anything else. Window bounds, the lock state, imported themes, and shortcuts (which keep their own restore controls) are untouched.
+- Linux windows have rounded corners again. The window cuts its own content to a 12 DIP radius, since its window manager decorates neither a hidden title bar nor a transparent window, and goes square while maximized or in full screen. GTK no longer draws its client-side shadow and border around the window.
 
 ### 简体中文
 
 - 设置项的值与首次启动不同时，会在设置名称后面显示一枚还原按钮。点击只把这一项恢复为默认值，因此单独改过的开关、数值、百分比、选项或主题不必连带重置其它设置。窗口位置与大小、锁定状态、已导入的主题和快捷键（它们有自己的还原入口）不受影响。
+- Linux 窗口恢复圆角。窗口管理器既不装饰隐藏标题栏的窗口，也不装饰透明窗口，因此窗口自己把内容裁到 12 DIP 的圆角；最大化或全屏时恢复直角。GTK 不再在窗口外围绘制它自己的阴影和描边。
 
 ## [v0.2.3] - 2026-12-09
 

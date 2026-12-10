@@ -154,8 +154,13 @@ func setWindowTitleBar(opts *mygo.WindowOptions, macChromeHeight float32) {
 		opts.TitleBarHeight = windowsTitleH
 	case "linux":
 		// Hidden title bar with TitleBarHeight 48: GTK overlay buttons
-		// center in the 48 DIP chrome row.
+		// center in the 48 DIP chrome row. The window manager decorates
+		// neither window, so each one is transparent and cuts its own
+		// corners; MyGo squares them again while maximized or full
+		// screen. macOS and Windows round their windows themselves.
 		opts.TitleBarHeight = titleH
+		opts.Transparent = true
+		opts.CornerRadius = linuxWindowR
 	}
 }
 
