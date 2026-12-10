@@ -812,6 +812,32 @@ func TestSettingsSheetIgnoresPaneStyle(t *testing.T) {
 	}
 }
 
+func TestSettingsSheetEdges(t *testing.T) {
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs.Material = config.MaterialClassic
+	a := &App{}
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.settingsSheet(c, theme.ColorsFor(c.Theme().Dark), settingsStyle())
+	}, 520, 680)
+	for _, dark := range []bool{false, true} {
+		tt.SetDark(dark)
+		tt.Frame()
+		img := tt.Image()
+		for _, edge := range []struct{ x, y, insideX, insideY int }{
+			{300, 0, 300, 3}, {519, 250, 516, 250}, {300, 679, 300, 676},
+		} {
+			got, inside := img.RGBAAt(edge.x, edge.y), img.RGBAAt(edge.insideX, edge.insideY)
+			if !nearColor(got, inside, 2) {
+				t.Errorf("dark=%v: unexpected sheet edge at (%d,%d): %v, inside %v", dark, edge.x, edge.y, got, inside)
+			}
+		}
+		if got, inside := img.RGBAAt(0, 250), img.RGBAAt(3, 250); nearColor(got, inside, 2) {
+			t.Errorf("dark=%v: missing sidebar divider: edge %v, inside %v", dark, got, inside)
+		}
+	}
+}
+
 func TestSidebarTooltipFollowsAppearance(t *testing.T) {
 	_, tt := newTestApp(t)
 	config.Prefs.TabBarPosition = config.TabBarLeft

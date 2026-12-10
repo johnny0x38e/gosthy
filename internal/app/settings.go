@@ -655,18 +655,10 @@ func (a *App) settingsSheet(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	}
 	sheet := ui.Column(c.Key("settings-sheet")).Fill().Clip().Radius(m.sheetRadius).
 		Role(ui.RoleMain).Label(label)
-	active := c.WindowActive()
-	stylePaneCard(
-		sheet,
-		k,
-		k.Panel,
-		m.sheetRadius,
-		glassStrength(c, config.Prefs.Glass()),
-		active,
-		active,
-		nil,
-		ui.Color{},
-	)
+	paintPaneSurface(sheet, k.Panel, m.sheetRadius, glassStrength(c, config.Prefs.Glass()), nil)
+	sheet.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: 1, H: r.H}, k.PaneDivider, 0)
+	})
 	sheet.Children(func() {
 		a.settingsHeader(c, k, m)
 		var scrollKey any = a.settingsPage
