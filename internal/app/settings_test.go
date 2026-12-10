@@ -1295,3 +1295,109 @@ func TestSettingsNotesSitWithTheirGroup(t *testing.T) {
 		)
 	}
 }
+
+// TestSettingsRestoreDefaultIcon checks the per-row control that restores
+// one preference: it draws right after the row's label, and only while the
+// value differs from a first run's.
+func TestSettingsRestoreDefaultIcon(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Defaults()
+
+	a := &App{settingsPage: settingsInterfacePage}
+	view := ui.NewTester(a.settingsView, 720, 1200)
+	restore := func(name string) (ui.Rect, bool) { return view.Find("Restore " + name + " to its default") }
+
+	if box, ok := restore("Mode"); ok {
+		t.Fatalf("a preference at its default offered a restore control at %v", box)
+	}
+	config.Prefs.Appearance = "dark"
+	view.Frame()
+	box, ok := restore("Mode")
+	if !ok {
+		t.Fatalf("changed appearance has no restore control: %v", view.Texts())
+	}
+	label, ok := view.Find("Mode")
+	if !ok {
+		t.Fatal("missing Mode label")
+	}
+	if gap := box.X - (label.X + label.W); gap < 0 || gap > 8 {
+		t.Fatalf("restore control sits %.1f from the label, want 0-8", gap)
+	}
+	if abs(midY(box)-midY(label)) > 1 {
+		t.Fatalf("restore control is not centered with its label: %.1f vs %.1f", midY(box), midY(label))
+	}
+}
+
+// TestSettingsRestoreSwitches covers rows whose value is a switch, and the
+// percentage a slider shows.
+func TestSettingsRestoreSwitches(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Defaults()
+	config.Prefs.Material = config.MaterialGlass
+	config.Prefs.ActivityIndicators = false
+	config.Prefs.GlassIntensity = 60
+
+	a := &App{settingsPage: settingsInterfacePage}
+	view := ui.NewTester(a.settingsView, 720, 1200)
+	if _, ok := view.Find("Restore Program Activity Indicators to its default"); !ok {
+		t.Fatalf("disabled indicator has no restore control: %v", view.Texts())
+	}
+	if err := view.Click("Restore Program Activity Indicators to its default"); err != nil {
+		t.Fatal(err)
+	}
+	if !config.Prefs.ActivityIndicators {
+		t.Fatal("restore did not turn the activity indicators back on")
+	}
+	view.Frame()
+	if _, ok := view.Find("Restore Program Activity Indicators to its default"); ok {
+		t.Fatal("restore control stayed after the switch returned to its default")
+	}
+	if err := view.Click("Restore Glass transparency to its default"); err != nil {
+		t.Fatal(err)
+	}
+	if config.Prefs.GlassIntensity != config.DefaultGlassIntensity {
+		t.Fatalf("glass transparency restored to %.0f, want %d",
+			config.Prefs.GlassIntensity, config.DefaultGlassIntensity)
+	}
+}
+
+// TestSettingsRestoreTerminalFont restores a preference that the setters
+// apply to the open terminals, not just to settings.json.
+func TestSettingsRestoreTerminalFont(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous, font := config.Prefs, theme.TermFont
+	t.Cleanup(func() { config.Prefs, theme.TermFont = previous, font })
+	config.Prefs = config.Defaults()
+	config.Prefs.FontSize = 18
+	theme.TermFont.Size = 18
+
+	a := &App{settingsPage: settingsTerminalPage}
+	view := ui.NewTester(a.settingsView, 720, 1400)
+	if err := view.Click("Restore Font size to its default"); err != nil {
+		t.Fatal(err)
+	}
+	if config.Prefs.FontSize != config.DefaultFontSize || theme.TermFont.Size != config.DefaultFontSize {
+		t.Fatalf("font size restored to setting %.1f and font %.1f, want %.0f",
+			config.Prefs.FontSize, theme.TermFont.Size, config.DefaultFontSize)
+	}
+}
+
+// TestSettingsRestoreDefaultLabels speaks the label in the window's locale.
+func TestSettingsRestoreDefaultLabels(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Defaults()
+	config.Prefs.Appearance = "dark"
+
+	a := &App{settingsPage: settingsInterfacePage}
+	view := ui.NewTester(a.settingsView, 720, 1200)
+	view.SetLocale("zh-Hans")
+	if _, ok := view.Find("将「模式」还原为默认值"); !ok {
+		t.Fatalf("no Chinese restore label: %v", view.Texts())
+	}
+}

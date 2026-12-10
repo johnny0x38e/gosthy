@@ -42,20 +42,23 @@ func (a *App) uninstallAgentHook(agent integrations.AgentSpec) {
 
 func (a *App) integrationsSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	messages := locales.In(c.Locale())
+	def := config.Defaults()
 	if a.hookStatuses == nil {
 		a.refreshHookStatuses()
 	}
 
 	settingsSection(c, k, m, messages.SessionNaming(), "integrations-naming", func() {
-		settingsRow(c, k, m, "agent-auto-rename", messages.AgentAutoRename(), true, func() {
-			ui.Switch(c.Key("agent-auto-rename"), &config.Prefs.AgentAutoRename).
-				Label(messages.AgentAutoRename()).
-				Tooltip(messages.AgentAutoRenameDetail()).
-				OnChange(a.savePreferences)
-		}, func() {
-			config.Prefs.AgentAutoRename = !config.Prefs.AgentAutoRename
-			a.savePreferences()
-		})
+		settingsRowReset(c, k, m, "agent-auto-rename", messages.AgentAutoRename(), true,
+			prefReset(a, config.Prefs.AgentAutoRename, def.AgentAutoRename, &config.Prefs.AgentAutoRename),
+			func() {
+				ui.Switch(c.Key("agent-auto-rename"), &config.Prefs.AgentAutoRename).
+					Label(messages.AgentAutoRename()).
+					Tooltip(messages.AgentAutoRenameDetail()).
+					OnChange(a.savePreferences)
+			}, func() {
+				config.Prefs.AgentAutoRename = !config.Prefs.AgentAutoRename
+				a.savePreferences()
+			})
 	})
 	settingsNote(c, k, m, messages.AgentAutoRenameDetail())
 

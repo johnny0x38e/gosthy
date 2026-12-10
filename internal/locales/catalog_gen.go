@@ -504,6 +504,26 @@ func (msgs Messages) RestoreShortcut() string {
 	return Catalog.Format(msgs.locale, "restoreShortcut", nil)
 }
 
+// RestoreDefault says "Restore Default"
+// in the language the app shows.
+func RestoreDefault() string { return In(i18n.Locale()).RestoreDefault() }
+
+// RestoreDefault says "Restore Default"
+// in the language of msgs.
+func (msgs Messages) RestoreDefault() string {
+	return Catalog.Format(msgs.locale, "restoreDefault", nil)
+}
+
+// RestoreDefaultFor says "Restore {setting} to its default"
+// in the language the app shows.
+func RestoreDefaultFor(setting string) string { return In(i18n.Locale()).RestoreDefaultFor(setting) }
+
+// RestoreDefaultFor says "Restore {setting} to its default"
+// in the language of msgs.
+func (msgs Messages) RestoreDefaultFor(setting string) string {
+	return Catalog.Format(msgs.locale, "restoreDefaultFor", map[string]any{"setting": setting})
+}
+
 // ShortcutNeedsModifier says "Use a modifier with the key, or press a function key."
 // in the language the app shows.
 func ShortcutNeedsModifier() string { return In(i18n.Locale()).ShortcutNeedsModifier() }

@@ -527,6 +527,7 @@ type settingsMetrics struct {
 	controlH, controlFont, controlRadius float32
 	segmentH, segmentPad, segmentFont    float32
 	stepW, valueW                        float32
+	resetH, resetIcon                    float32
 
 	previewPad, noteFont float32
 }
@@ -541,7 +542,7 @@ func settingsStyle() settingsMetrics {
 		aboutPad: 22, aboutGap: 16, aboutIcon: 80, aboutNameFont: 22, aboutBadgeH: 20,
 		controlH: 28, controlFont: 13, controlRadius: 7,
 		segmentH: 22, segmentPad: 9, segmentFont: 12,
-		stepW: 22, valueW: 64, previewPad: 14, noteFont: 12,
+		stepW: 22, valueW: 64, previewPad: 14, noteFont: 12, resetH: 18, resetIcon: 11,
 	}
 }
 
@@ -732,166 +733,231 @@ func (a *App) settingsHeader(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 
 func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	messages := locales.In(c.Locale())
+	def := config.Defaults()
 	windowGlass := config.Prefs.Glass()
 	settingsSection(c, k, m, messages.Appearance(), "appearance", func() {
-		settingsRow(c, k, m, "mode", messages.Mode(), false, func() {
-			settingsChoice(
-				c,
-				k,
-				m,
-				messages.Appearance(),
-				config.Prefs.Appearance,
-				a.setAppearance,
-				settingOption{
-					messages.System(),
-					"",
-				},
-				settingOption{messages.Light(), "light"},
-				settingOption{messages.Dark(), "dark"},
-			)
-		})
-		settingsRow(c, k, m, "window-material", messages.WindowMaterial(), false, func() {
-			settingsChoice(
-				c,
-				k,
-				m,
-				messages.WindowMaterial(),
-				config.NormalizeMaterial(config.Prefs.Material),
-				a.setMaterial,
-				settingOption{
-					messages.Classic(),
-					config.MaterialClassic,
-				},
-				settingOption{messages.Glass(), config.MaterialGlass},
-			)
-		})
-		if windowGlass {
-			settingsRow(c, k, m, "pane-material", messages.PaneMaterial(), false, func() {
+		settingsRowReset(c, k, m, "mode", messages.Mode(), false,
+			settingResetFor(config.Prefs.Appearance, def.Appearance, func() { a.setAppearance(def.Appearance) }),
+			func() {
 				settingsChoice(
 					c,
 					k,
 					m,
-					messages.PaneMaterial(),
-					config.Prefs.PaneMaterial,
-					a.setPaneMaterial,
-					settingOption{messages.MatchWindow(), ""},
-					settingOption{messages.Classic(), config.MaterialClassic},
+					messages.Appearance(),
+					config.Prefs.Appearance,
+					a.setAppearance,
+					settingOption{
+						messages.System(),
+						"",
+					},
+					settingOption{messages.Light(), "light"},
+					settingOption{messages.Dark(), "dark"},
+				)
+			})
+		settingsRowReset(c, k, m, "window-material", messages.WindowMaterial(), false,
+			settingResetFor(config.Prefs.Material, def.Material, func() { a.setMaterial(def.Material) }),
+			func() {
+				settingsChoice(
+					c,
+					k,
+					m,
+					messages.WindowMaterial(),
+					config.NormalizeMaterial(config.Prefs.Material),
+					a.setMaterial,
+					settingOption{
+						messages.Classic(),
+						config.MaterialClassic,
+					},
 					settingOption{messages.Glass(), config.MaterialGlass},
 				)
 			})
-			settingsRow(c, k, m, "glass-intensity", messages.GlassIntensity(), false, func() {
-				settingsPercentSlider(
-					c, k, m, "glass-intensity", messages.GlassIntensity(),
-					&config.Prefs.GlassIntensity, 0, 100, 1, config.Prefs.GlassIntensity, a.savePreferences,
-				)
-			})
-		}
-		settingsRow(c, k, m, "unfocused-pane-opacity", messages.UnfocusedPaneOpacity(), false, func() {
-			settingsPercentSlider(
-				c, k, m, "unfocused-pane-opacity", messages.UnfocusedPaneOpacity(),
-				&config.Prefs.UnfocusedPaneOpacity, 0, 1, 0.01,
-				config.Prefs.UnfocusedPaneOpacity*100, a.savePreferences,
+		if windowGlass {
+			settingsRowReset(
+				c,
+				k,
+				m,
+				"pane-material",
+				messages.PaneMaterial(),
+				false,
+				settingResetFor(
+					config.Prefs.PaneMaterial,
+					def.PaneMaterial,
+					func() { a.setPaneMaterial(def.PaneMaterial) },
+				),
+				func() {
+					settingsChoice(
+						c,
+						k,
+						m,
+						messages.PaneMaterial(),
+						config.Prefs.PaneMaterial,
+						a.setPaneMaterial,
+						settingOption{messages.MatchWindow(), ""},
+						settingOption{messages.Classic(), config.MaterialClassic},
+						settingOption{messages.Glass(), config.MaterialGlass},
+					)
+				},
 			)
-		})
-		settingsRow(c, k, m, "activity-indicators", messages.ActivityIndicators(), true, func() {
-			ui.Switch(c.Key("activity-indicators"), &config.Prefs.ActivityIndicators).
-				Label(messages.ActivityIndicators()).
-				Tooltip(messages.ActivityIndicatorsDetail()).
-				OnChange(a.savePreferences)
-		}, func() {
-			config.Prefs.ActivityIndicators = !config.Prefs.ActivityIndicators
-			a.savePreferences()
-		})
+			settingsRowReset(c, k, m, "glass-intensity", messages.GlassIntensity(), false,
+				prefReset(a, config.Prefs.GlassIntensity, def.GlassIntensity, &config.Prefs.GlassIntensity),
+				func() {
+					settingsPercentSlider(
+						c, k, m, "glass-intensity", messages.GlassIntensity(),
+						&config.Prefs.GlassIntensity, 0, 100, 1, config.Prefs.GlassIntensity, a.savePreferences,
+					)
+				})
+		}
+		settingsRowReset(
+			c,
+			k,
+			m,
+			"unfocused-pane-opacity",
+			messages.UnfocusedPaneOpacity(),
+			false,
+			prefReset(
+				a,
+				config.Prefs.UnfocusedPaneOpacity,
+				def.UnfocusedPaneOpacity,
+				&config.Prefs.UnfocusedPaneOpacity,
+			),
+			func() {
+				settingsPercentSlider(
+					c, k, m, "unfocused-pane-opacity", messages.UnfocusedPaneOpacity(),
+					&config.Prefs.UnfocusedPaneOpacity, 0, 1, 0.01,
+					config.Prefs.UnfocusedPaneOpacity*100, a.savePreferences,
+				)
+			},
+		)
+		settingsRowReset(c, k, m, "activity-indicators", messages.ActivityIndicators(), true,
+			prefReset(a, config.Prefs.ActivityIndicators, def.ActivityIndicators, &config.Prefs.ActivityIndicators),
+			func() {
+				ui.Switch(c.Key("activity-indicators"), &config.Prefs.ActivityIndicators).
+					Label(messages.ActivityIndicators()).
+					Tooltip(messages.ActivityIndicatorsDetail()).
+					OnChange(a.savePreferences)
+			}, func() {
+				config.Prefs.ActivityIndicators = !config.Prefs.ActivityIndicators
+				a.savePreferences()
+			})
 	})
 	settingsSection(c, k, m, messages.Layout(), "layout", func() {
-		settingsRow(c, k, m, "tab-bar-position", messages.TabBarPosition(), false, func() {
-			settingsChoice(
-				c,
-				k,
-				m,
-				messages.TabBarPosition(),
-				config.Prefs.TabBar(),
-				a.setTabBar,
-				settingOption{messages.Top(), config.TabBarTop},
-				settingOption{messages.Left(), config.TabBarLeft},
-				settingOption{
-					messages.Right(),
-					config.TabBarRight,
-				},
-				settingOption{messages.Bottom(), config.TabBarBottom},
-			)
-		})
-		settingsRow(c, k, m, "group-tabs-by-folder", messages.GroupTabsByFolder(), false, func() {
-			ui.Switch(c.Key("group-tabs-by-folder"), &config.Prefs.GroupTabsByFolder).
-				Label(messages.GroupTabsByFolder()).
-				Tooltip(messages.GroupTabsByFolderDetail()).
-				OnChange(a.savePreferences)
-		}, func() {
-			config.Prefs.GroupTabsByFolder = !config.Prefs.GroupTabsByFolder
-			a.savePreferences()
-		})
-		settingsRow(c, k, m, "pane-style", messages.PaneStyle(), false, func() {
-			settingsChoice(
-				c,
-				k,
-				m,
-				messages.PaneStyle(),
-				config.Prefs.Density(),
-				a.setPaneStyle,
-				settingOption{
-					messages.Comfortable(),
-					config.PaneComfortable,
-				},
-				settingOption{messages.Compact(), config.PaneCompact},
-			)
-		})
-		settingsRow(c, k, m, "default-split-direction", messages.DefaultSplitDirection(), false, func() {
-			settingsChoice(c, k, m, messages.DefaultSplitDirection(), config.Prefs.SplitDir(), a.setSplitDirection,
-				settingOption{messages.Right(), config.SplitRight}, settingOption{messages.Down(), config.SplitDown})
-		})
+		settingsRowReset(c, k, m, "tab-bar-position", messages.TabBarPosition(), false,
+			settingResetFor(config.Prefs.TabBar(), def.TabBar(), func() { a.setTabBar(def.TabBar()) }),
+			func() {
+				settingsChoice(
+					c,
+					k,
+					m,
+					messages.TabBarPosition(),
+					config.Prefs.TabBar(),
+					a.setTabBar,
+					settingOption{messages.Top(), config.TabBarTop},
+					settingOption{messages.Left(), config.TabBarLeft},
+					settingOption{
+						messages.Right(),
+						config.TabBarRight,
+					},
+					settingOption{messages.Bottom(), config.TabBarBottom},
+				)
+			})
+		settingsRowReset(c, k, m, "group-tabs-by-folder", messages.GroupTabsByFolder(), false,
+			prefReset(a, config.Prefs.GroupTabsByFolder, def.GroupTabsByFolder, &config.Prefs.GroupTabsByFolder),
+			func() {
+				ui.Switch(c.Key("group-tabs-by-folder"), &config.Prefs.GroupTabsByFolder).
+					Label(messages.GroupTabsByFolder()).
+					Tooltip(messages.GroupTabsByFolderDetail()).
+					OnChange(a.savePreferences)
+			}, func() {
+				config.Prefs.GroupTabsByFolder = !config.Prefs.GroupTabsByFolder
+				a.savePreferences()
+			})
+		settingsRowReset(c, k, m, "pane-style", messages.PaneStyle(), false,
+			settingResetFor(config.Prefs.Density(), def.Density(), func() { a.setPaneStyle(def.Density()) }),
+			func() {
+				settingsChoice(
+					c,
+					k,
+					m,
+					messages.PaneStyle(),
+					config.Prefs.Density(),
+					a.setPaneStyle,
+					settingOption{
+						messages.Comfortable(),
+						config.PaneComfortable,
+					},
+					settingOption{messages.Compact(), config.PaneCompact},
+				)
+			})
+		settingsRowReset(c, k, m, "default-split-direction", messages.DefaultSplitDirection(), false,
+			settingResetFor(config.Prefs.SplitDir(), def.SplitDir(), func() { a.setSplitDirection(def.SplitDir()) }),
+			func() {
+				settingsChoice(
+					c,
+					k,
+					m,
+					messages.DefaultSplitDirection(),
+					config.Prefs.SplitDir(),
+					a.setSplitDirection,
+					settingOption{
+						messages.Right(),
+						config.SplitRight,
+					},
+					settingOption{messages.Down(), config.SplitDown},
+				)
+			})
 		sidebarLast := config.Prefs.VerticalTabs()
-		settingsRow(c, k, m, "equalize-on-split", messages.EqualizeOnSplit(), !sidebarLast, func() {
-			ui.Switch(c.Key("equalize-split"), &config.Prefs.SplitEqualize).
-				Label(messages.EqualizeOnSplit()).OnChange(a.savePreferences)
-		}, func() {
-			config.Prefs.SplitEqualize = !config.Prefs.SplitEqualize
-			a.savePreferences()
-		})
+		settingsRowReset(c, k, m, "equalize-on-split", messages.EqualizeOnSplit(), !sidebarLast,
+			prefReset(a, config.Prefs.SplitEqualize, def.SplitEqualize, &config.Prefs.SplitEqualize),
+			func() {
+				ui.Switch(c.Key("equalize-split"), &config.Prefs.SplitEqualize).
+					Label(messages.EqualizeOnSplit()).OnChange(a.savePreferences)
+			}, func() {
+				config.Prefs.SplitEqualize = !config.Prefs.SplitEqualize
+				a.savePreferences()
+			})
 		if sidebarLast {
 			width := sidebarWidth()
-			settingsRow(c, k, m, "sidebar-width", messages.SidebarWidth(), true, func() {
-				settingsNumber(c, k, m, messages.SidebarWidthName(), fmt.Sprintf("%.0f px", width),
-					width > config.SidebarMinW, width < config.SidebarMaxW, func(delta float32) {
-						a.setSidebarWidth(width + 8*delta)
-						a.savePreferences()
-					})
-			})
+			settingsRowReset(c, k, m, "sidebar-width", messages.SidebarWidth(), true,
+				prefReset(a, width, def.SidebarWidth, &config.Prefs.SidebarWidth),
+				func() {
+					settingsNumber(c, k, m, messages.SidebarWidthName(), fmt.Sprintf("%.0f px", width),
+						width > config.SidebarMinW, width < config.SidebarMaxW, func(delta float32) {
+							a.setSidebarWidth(width + 8*delta)
+							a.savePreferences()
+						})
+				})
 		}
 	})
 	a.backgroundImageSettings(c, k, m)
 	settingsSection(c, k, m, messages.Language(), "language", func() {
-		settingsRow(c, k, m, "language", messages.Language(), true, func() {
-			settingsChoice(
-				c, k, m, messages.Language(), a.chosenLocale, func(locale string) {
-					a.chosenLocale = locale
-					mygo.App.SetLocale(locale)
-				},
-				settingOption{messages.System(), ""},
-				settingOption{messages.English(), "en"},
-				settingOption{messages.SimplifiedChinese(), "zh-Hans"},
-			)
-		})
+		settingsRowReset(c, k, m, "language", messages.Language(), true,
+			settingResetFor(a.chosenLocale, "", func() { mygo.App.SetLocale("") }),
+			func() {
+				settingsChoice(
+					c, k, m, messages.Language(), a.chosenLocale, func(locale string) {
+						a.chosenLocale = locale
+						mygo.App.SetLocale(locale)
+					},
+					settingOption{messages.System(), ""},
+					settingOption{messages.English(), "en"},
+					settingOption{messages.SimplifiedChinese(), "zh-Hans"},
+				)
+			})
 	})
 	if runtime.GOOS == "darwin" {
 		settingsSection(c, k, m, messages.Rendering(), "rendering", func() {
-			settingsRow(c, k, m, "font-smoothing", messages.FontSmoothing(), true, func() {
-				ui.Switch(c.Key("font-smoothing"), &config.Prefs.FontSmoothing).
-					Label(messages.FontSmoothing()).
-					Tooltip(messages.FontSmoothingDetail()).
-					OnChange(a.savePreferences)
-			}, func() {
-				a.setFontSmoothing(!config.Prefs.FontSmoothing)
-			})
+			settingsRowReset(c, k, m, "font-smoothing", messages.FontSmoothing(), true,
+				settingResetFor(config.Prefs.FontSmoothing, def.FontSmoothing, func() {
+					a.setFontSmoothing(def.FontSmoothing)
+				}),
+				func() {
+					ui.Switch(c.Key("font-smoothing"), &config.Prefs.FontSmoothing).
+						Label(messages.FontSmoothing()).
+						Tooltip(messages.FontSmoothingDetail()).
+						OnChange(a.savePreferences)
+				}, func() {
+					a.setFontSmoothing(!config.Prefs.FontSmoothing)
+				})
 		})
 		settingsNote(c, k, m, messages.FontSmoothingDetail())
 	}
@@ -899,36 +965,49 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 
 func (a *App) backgroundImageSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	messages := locales.In(c.Locale())
+	def := config.Defaults()
 	settingsSection(c, k, m, messages.BackgroundImage(), "background-image", func() {
 		settingsRow(c, k, m, "background-image", messages.Image(), false, func() {
 			a.backgroundImageControl(c, k, m)
 		})
-		settingsRow(c, k, m, "background-image-fit", messages.BackgroundImageFit(), false, func() {
-			settingsChoice(
-				c, k, m, messages.BackgroundImageFit(), config.Prefs.BackgroundFit(), a.setBackgroundImageFit,
-				settingOption{messages.BackgroundImageCover(), config.BackgroundImageCover},
-				settingOption{messages.BackgroundImageContain(), config.BackgroundImageContain},
-				settingOption{messages.BackgroundImageStretch(), config.BackgroundImageStretch},
-				settingOption{messages.BackgroundImageCenter(), config.BackgroundImageCenter},
-			)
-		})
-		settingsRow(c, k, m, "background-image-opacity", messages.BackgroundImageOpacity(), false, func() {
-			settingsPercentSlider(
-				c, k, m, "background-image-opacity", messages.BackgroundImageOpacity(),
-				&config.Prefs.BackgroundImageOpacity, 0, 1, 0.01,
-				config.Prefs.BackgroundImageOpacity*100, a.savePreferences,
-			)
-		})
+		settingsRowReset(c, k, m, "background-image-fit", messages.BackgroundImageFit(), false,
+			settingResetFor(config.Prefs.BackgroundFit(), def.BackgroundFit(), func() {
+				a.setBackgroundImageFit(def.BackgroundImageFit)
+			}),
+			func() {
+				settingsChoice(
+					c, k, m, messages.BackgroundImageFit(), config.Prefs.BackgroundFit(), a.setBackgroundImageFit,
+					settingOption{messages.BackgroundImageCover(), config.BackgroundImageCover},
+					settingOption{messages.BackgroundImageContain(), config.BackgroundImageContain},
+					settingOption{messages.BackgroundImageStretch(), config.BackgroundImageStretch},
+					settingOption{messages.BackgroundImageCenter(), config.BackgroundImageCenter},
+				)
+			})
+		settingsRowReset(c, k, m, "background-image-opacity", messages.BackgroundImageOpacity(), false,
+			prefReset(a, config.Prefs.BackgroundImageOpacity, def.BackgroundImageOpacity,
+				&config.Prefs.BackgroundImageOpacity),
+			func() {
+				settingsPercentSlider(
+					c, k, m, "background-image-opacity", messages.BackgroundImageOpacity(),
+					&config.Prefs.BackgroundImageOpacity, 0, 1, 0.01,
+					config.Prefs.BackgroundImageOpacity*100, a.savePreferences,
+				)
+			})
 		if strings.TrimSpace(config.Prefs.BackgroundImage) != "" {
 			a.backgroundBlurRow(c, k, m)
 		}
-		settingsRow(c, k, m, "background-image-scope", messages.BackgroundImageScope(), true, func() {
-			settingsChoice(
-				c, k, m, messages.BackgroundImageScope(), config.Prefs.BackgroundScope(), a.setBackgroundImageScope,
-				settingOption{messages.BackgroundImageWindow(), config.BackgroundImageWindow},
-				settingOption{messages.BackgroundImagePanes(), config.BackgroundImagePanes},
-			)
-		})
+		settingsRowReset(c, k, m, "background-image-scope", messages.BackgroundImageScope(), true,
+			settingResetFor(config.Prefs.BackgroundScope(), def.BackgroundScope(), func() {
+				a.setBackgroundImageScope(def.BackgroundImageScope)
+			}),
+			func() {
+				settingsChoice(
+					c, k, m, messages.BackgroundImageScope(), config.Prefs.BackgroundScope(),
+					a.setBackgroundImageScope,
+					settingOption{messages.BackgroundImageWindow(), config.BackgroundImageWindow},
+					settingOption{messages.BackgroundImagePanes(), config.BackgroundImagePanes},
+				)
+			})
 	})
 	settingsNote(c, k, m, messages.BackgroundImageDetail())
 }
@@ -973,10 +1052,15 @@ func (a *App) backgroundImageControl(c *ui.Context, k *theme.Colors, m settingsM
 
 func (a *App) backgroundBlurRow(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	messages := locales.In(c.Locale())
+	def := config.Defaults()
 	tip := messages.BackgroundBlurDetail()
 	ui.Row(c.Key("background-blur")).FillWidth().Height(m.rowH).Padding(0, m.rowPad).Gap(m.rowGap).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-		ui.Text(c, messages.BackgroundBlur()).FontSize(m.rowFont).TextColor(k.Text).Tooltip(tip)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, messages.BackgroundBlur()).FontSize(m.rowFont).TextColor(k.Text).Tooltip(tip)
+			settingsResetButton(c, k, m, messages.BackgroundBlur(), prefReset(a,
+				config.Prefs.BackgroundBlur, def.BackgroundBlur, &config.Prefs.BackgroundBlur))
+		})
 		ui.Row(c).Gap(m.rowGap).AlignItems(ui.Center).Children(func() {
 			ui.Slider(c.Key("background-blur"), &config.Prefs.BackgroundBlur, 0, 100).
 				Step(1).Width(132).Label(messages.BackgroundBlur()).
@@ -991,169 +1075,239 @@ func (a *App) backgroundBlurRow(c *ui.Context, k *theme.Colors, m settingsMetric
 
 func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	messages := locales.In(c.Locale())
+	def := config.Defaults()
 	if a.settingsFont == "" {
 		a.settingsFont = theme.NormalizeTermFamily(config.Prefs.TermFontFamily)
 	}
 	settingsSection(c, k, m, messages.Typography(), "typography", func() {
-		settingsRow(c, k, m, "font-family", messages.FontFamily(), false, func() {
-			fonts := []string{theme.TermFamilyLyth, theme.TermFamilySystem}
-			for _, font := range a.systemFonts {
-				if !theme.EmbeddedTermFamily(font.Name) {
-					fonts = append(fonts, font.Name)
+		settingsRowReset(c, k, m, "font-family", messages.FontFamily(), false,
+			settingResetFor(config.Prefs.TermFontFamily, def.TermFontFamily, func() {
+				a.setTermFontFamily(def.TermFontFamily)
+			}),
+			func() {
+				fonts := []string{theme.TermFamilyLyth, theme.TermFamilySystem}
+				for _, font := range a.systemFonts {
+					if !theme.EmbeddedTermFamily(font.Name) {
+						fonts = append(fonts, font.Name)
+					}
 				}
-			}
-			combo := ui.Combobox(c.Key("terminal-font"), &a.settingsFont, fonts)
-			styleSettingsCombobox(c, k, m, combo).Width(220).
-				Label(messages.ChooseFontFamily()).OnChange(func() { a.setTermFontFamily(a.settingsFont) })
-		})
-		settingsRow(c, k, m, "font-style", messages.FontStyle(), false, func() {
-			settingsChoice(
-				c, k, m, messages.FontStyle(), theme.FontStyle(theme.TermFont.Weight),
-				func(style string) { a.setFontWeight(theme.FontStyleWeight(style)) },
-				settingOption{messages.WeightLight(), theme.TermStyleLight},
-				settingOption{messages.WeightRegular(), theme.TermStyleRegular},
-				settingOption{messages.WeightMedium(), theme.TermStyleMedium},
-				settingOption{messages.WeightBold(), theme.TermStyleBold},
-			)
-		})
-		settingsRow(c, k, m, "font-weight", messages.FontWeight(), false, func() {
-			weight := theme.TermFont.Weight
-			settingsNumber(c, k, m, messages.FontWeightName(), fmt.Sprintf("%d", weight),
-				weight > config.MinTermFontWeight, weight < config.MaxTermFontWeight,
-				func(delta float32) { a.setFontWeight(weight + 100*int(delta)) })
-		})
-		settingsRow(c, k, m, "font-size", messages.FontSize(), false, func() {
-			size := theme.TermFont.Size
-			settingsNumber(c, k, m, messages.FontSizeName(), fmt.Sprintf("%g pt", size),
-				size > 8, size < 32, func(delta float32) {
-					next := float32(math.Round(float64(size+0.1*delta)*10) / 10)
-					a.setFontSize(next)
-				})
-		})
-		settingsRow(c, k, m, "line-height", messages.LineHeight(), false, func() {
-			height := theme.TermFont.LineHeight
-			settingsNumber(c, k, m, messages.LineHeightName(), fmt.Sprintf("%.2f×", height),
-				height > 0.75, height < 2, func(delta float32) {
-					next := float32(math.Round(float64(height+0.01*delta)*100) / 100)
-					a.setLineHeight(next)
-				})
-		})
+				combo := ui.Combobox(c.Key("terminal-font"), &a.settingsFont, fonts)
+				styleSettingsCombobox(c, k, m, combo).Width(220).
+					Label(messages.ChooseFontFamily()).OnChange(func() { a.setTermFontFamily(a.settingsFont) })
+			})
+		settingsRowReset(c, k, m, "font-style", messages.FontStyle(), false,
+			settingResetFor(theme.FontStyle(theme.TermFont.Weight), theme.FontStyle(def.TermFontWeight),
+				func() { a.setFontWeight(def.TermFontWeight) }),
+			func() {
+				settingsChoice(
+					c, k, m, messages.FontStyle(), theme.FontStyle(theme.TermFont.Weight),
+					func(style string) { a.setFontWeight(theme.FontStyleWeight(style)) },
+					settingOption{messages.WeightLight(), theme.TermStyleLight},
+					settingOption{messages.WeightRegular(), theme.TermStyleRegular},
+					settingOption{messages.WeightMedium(), theme.TermStyleMedium},
+					settingOption{messages.WeightBold(), theme.TermStyleBold},
+				)
+			})
+		settingsRowReset(c, k, m, "font-weight", messages.FontWeight(), false,
+			settingResetFor(theme.TermFont.Weight, def.TermFontWeight, func() { a.setFontWeight(def.TermFontWeight) }),
+			func() {
+				weight := theme.TermFont.Weight
+				settingsNumber(c, k, m, messages.FontWeightName(), fmt.Sprintf("%d", weight),
+					weight > config.MinTermFontWeight, weight < config.MaxTermFontWeight,
+					func(delta float32) { a.setFontWeight(weight + 100*int(delta)) })
+			})
+		settingsRowReset(c, k, m, "font-size", messages.FontSize(), false,
+			settingResetFor(theme.TermFont.Size, def.FontSize, func() { a.setFontSize(def.FontSize) }),
+			func() {
+				size := theme.TermFont.Size
+				settingsNumber(c, k, m, messages.FontSizeName(), fmt.Sprintf("%g pt", size),
+					size > 8, size < 32, func(delta float32) {
+						next := float32(math.Round(float64(size+0.1*delta)*10) / 10)
+						a.setFontSize(next)
+					})
+			})
+		settingsRowReset(c, k, m, "line-height", messages.LineHeight(), false,
+			settingResetFor(theme.TermFont.LineHeight, def.LineHeight, func() { a.setLineHeight(def.LineHeight) }),
+			func() {
+				height := theme.TermFont.LineHeight
+				settingsNumber(c, k, m, messages.LineHeightName(), fmt.Sprintf("%.2f×", height),
+					height > 0.75, height < 2, func(delta float32) {
+						next := float32(math.Round(float64(height+0.01*delta)*100) / 100)
+						a.setLineHeight(next)
+					})
+			})
 		if runtime.GOOS == "darwin" {
-			settingsRow(c, k, m, "term-font-thicken", messages.TermFontThicken(), false, func() {
-				ui.Switch(c.Key("term-font-thicken"), &config.Prefs.TermFontThicken).
-					Label(messages.TermFontThicken()).
-					Tooltip(messages.TermFontThickenDetail()).
-					OnChange(func() { a.setTermFontThicken(config.Prefs.TermFontThicken) })
-			}, func() {
-				a.setTermFontThicken(!config.Prefs.TermFontThicken)
-			})
+			settingsRowReset(c, k, m, "term-font-thicken", messages.TermFontThicken(), false,
+				settingResetFor(config.Prefs.TermFontThicken, def.TermFontThicken, func() {
+					a.setTermFontThicken(def.TermFontThicken)
+				}),
+				func() {
+					ui.Switch(c.Key("term-font-thicken"), &config.Prefs.TermFontThicken).
+						Label(messages.TermFontThicken()).
+						Tooltip(messages.TermFontThickenDetail()).
+						OnChange(func() { a.setTermFontThicken(config.Prefs.TermFontThicken) })
+				}, func() {
+					a.setTermFontThicken(!config.Prefs.TermFontThicken)
+				})
 		}
-		settingsRow(c, k, m, "cursor", messages.Cursor(), false, func() {
-			settingsChoice(
-				c,
-				k,
-				m,
-				messages.Cursor(),
+		settingsRowReset(
+			c,
+			k,
+			m,
+			"cursor",
+			messages.Cursor(),
+			false,
+			settingResetFor(
 				theme.NormalizeTermCursor(config.Prefs.TermCursor),
-				a.setTermCursor,
-				settingOption{messages.Block(), theme.TermCursorBlock},
-				settingOption{messages.Bar(), theme.TermCursorBar},
-				settingOption{messages.Underline(), theme.TermCursorUnderline},
-			)
-		})
-		settingsRow(c, k, m, "cursor-blink", messages.CursorBlinking(), false, func() {
-			ui.Switch(c.Key("cursor-blink"), &config.Prefs.TermCursorBlink).
-				Label(messages.CursorBlinking()).OnChange(func() {
-				a.applyCursorShape()
-				a.savePreferences()
+				theme.NormalizeTermCursor(def.TermCursor),
+				func() { a.setTermCursor(def.TermCursor) },
+			),
+			func() {
+				settingsChoice(
+					c,
+					k,
+					m,
+					messages.Cursor(),
+					theme.NormalizeTermCursor(config.Prefs.TermCursor),
+					a.setTermCursor,
+					settingOption{messages.Block(), theme.TermCursorBlock},
+					settingOption{messages.Bar(), theme.TermCursorBar},
+					settingOption{messages.Underline(), theme.TermCursorUnderline},
+				)
+			},
+		)
+		settingsRowReset(c, k, m, "cursor-blink", messages.CursorBlinking(), false,
+			settingResetFor(config.Prefs.TermCursorBlink, def.TermCursorBlink, func() {
+				a.setTermCursorBlink(def.TermCursorBlink)
+			}),
+			func() {
+				ui.Switch(c.Key("cursor-blink"), &config.Prefs.TermCursorBlink).
+					Label(messages.CursorBlinking()).OnChange(func() {
+					a.applyCursorShape()
+					a.savePreferences()
+				})
+			}, func() {
+				a.setTermCursorBlink(!config.Prefs.TermCursorBlink)
 			})
-		}, func() {
-			a.setTermCursorBlink(!config.Prefs.TermCursorBlink)
-		})
-		settingsRow(c, k, m, "scrollbars", messages.ScrollbarVisibility(), false, func() {
-			settingsChoice(
-				c,
-				k,
-				m,
-				messages.ScrollbarVisibility(),
-				config.Prefs.Scrollbar(),
-				a.setScrollbar,
-				settingOption{messages.ScrollbarWhileScrolling(), config.ScrollbarWhileScrolling},
-				settingOption{messages.ScrollbarOnHover(), config.ScrollbarOnHover},
-				settingOption{messages.ScrollbarAlways(), config.ScrollbarAlways},
-			)
-		})
-		settingsRow(c, k, m, "scrollback", messages.Scrollback(), true, func() {
-			a.scrollbackSelect(c, k, m)
-		})
+		settingsRowReset(c, k, m, "scrollbars", messages.ScrollbarVisibility(), false,
+			settingResetFor(config.Prefs.Scrollbar(), def.Scrollbar(), func() { a.setScrollbar(def.ScrollbarMode) }),
+			func() {
+				settingsChoice(
+					c,
+					k,
+					m,
+					messages.ScrollbarVisibility(),
+					config.Prefs.Scrollbar(),
+					a.setScrollbar,
+					settingOption{messages.ScrollbarWhileScrolling(), config.ScrollbarWhileScrolling},
+					settingOption{messages.ScrollbarOnHover(), config.ScrollbarOnHover},
+					settingOption{messages.ScrollbarAlways(), config.ScrollbarAlways},
+				)
+			})
+		settingsRowReset(c, k, m, "scrollback", messages.Scrollback(), true,
+			settingResetFor(config.Prefs.ScrollbackMB(), def.ScrollbackMB(), func() {
+				a.setTermScrollback(def.ScrollbackMB())
+			}),
+			func() {
+				a.scrollbackSelect(c, k, m)
+			})
 	})
 	a.settingsCalt = theme.FontFeatureOn(config.Prefs.TermFontFeatures, "calt")
 	a.settingsLiga = theme.FontFeatureOn(config.Prefs.TermFontFeatures, "liga")
 	a.settingsDlig = theme.FontFeatureOn(config.Prefs.TermFontFeatures, "dlig")
 	settingsSection(c, k, m, messages.FontFeatures(), "font-features", func() {
-		settingsRow(c, k, m, "font-calt", messages.ContextualAlternates(), false, func() {
-			ui.Switch(c.Key("font-calt"), &a.settingsCalt).
-				Label(messages.ContextualAlternates()).
-				Tooltip(messages.ContextualAlternatesDetail()).
-				OnChange(func() { a.setFontFeature("calt", a.settingsCalt) })
-		}, func() {
-			a.setFontFeature("calt", !a.settingsCalt)
-		})
-		settingsRow(c, k, m, "font-liga", messages.StandardLigatures(), false, func() {
-			ui.Switch(c.Key("font-liga"), &a.settingsLiga).
-				Label(messages.StandardLigatures()).
-				Tooltip(messages.StandardLigaturesDetail()).
-				OnChange(func() { a.setFontFeature("liga", a.settingsLiga) })
-		}, func() {
-			a.setFontFeature("liga", !a.settingsLiga)
-		})
-		settingsRow(c, k, m, "font-dlig", messages.DiscretionaryLigatures(), true, func() {
-			ui.Switch(c.Key("font-dlig"), &a.settingsDlig).
-				Label(messages.DiscretionaryLigatures()).
-				Tooltip(messages.DiscretionaryLigaturesDetail()).
-				OnChange(func() { a.setFontFeature("dlig", a.settingsDlig) })
-		}, func() {
-			a.setFontFeature("dlig", !a.settingsDlig)
-		})
+		settingsRowReset(c, k, m, "font-calt", messages.ContextualAlternates(), false,
+			settingResetFor(a.settingsCalt, theme.FontFeatureOn(def.TermFontFeatures, "calt"), func() {
+				a.setFontFeature("calt", theme.FontFeatureOn(def.TermFontFeatures, "calt"))
+			}),
+			func() {
+				ui.Switch(c.Key("font-calt"), &a.settingsCalt).
+					Label(messages.ContextualAlternates()).
+					Tooltip(messages.ContextualAlternatesDetail()).
+					OnChange(func() { a.setFontFeature("calt", a.settingsCalt) })
+			}, func() {
+				a.setFontFeature("calt", !a.settingsCalt)
+			})
+		settingsRowReset(c, k, m, "font-liga", messages.StandardLigatures(), false,
+			settingResetFor(a.settingsLiga, theme.FontFeatureOn(def.TermFontFeatures, "liga"), func() {
+				a.setFontFeature("liga", theme.FontFeatureOn(def.TermFontFeatures, "liga"))
+			}),
+			func() {
+				ui.Switch(c.Key("font-liga"), &a.settingsLiga).
+					Label(messages.StandardLigatures()).
+					Tooltip(messages.StandardLigaturesDetail()).
+					OnChange(func() { a.setFontFeature("liga", a.settingsLiga) })
+			}, func() {
+				a.setFontFeature("liga", !a.settingsLiga)
+			})
+		settingsRowReset(c, k, m, "font-dlig", messages.DiscretionaryLigatures(), true,
+			settingResetFor(a.settingsDlig, theme.FontFeatureOn(def.TermFontFeatures, "dlig"), func() {
+				a.setFontFeature("dlig", theme.FontFeatureOn(def.TermFontFeatures, "dlig"))
+			}),
+			func() {
+				ui.Switch(c.Key("font-dlig"), &a.settingsDlig).
+					Label(messages.DiscretionaryLigatures()).
+					Tooltip(messages.DiscretionaryLigaturesDetail()).
+					OnChange(func() { a.setFontFeature("dlig", a.settingsDlig) })
+			}, func() {
+				a.setFontFeature("dlig", !a.settingsDlig)
+			})
 	})
 	a.terminalPreview(c, k, m)
 	settingsSection(c, k, m, messages.Session(), "session", func() {
-		settingsRow(c, k, m, "shell", messages.Shell(), false, func() {
-			input := settingsTextInput(c.Key("terminal-shell"), k, m, &config.Prefs.TermShell).
-				Placeholder(messages.LoginShell()).Label(messages.DefaultShell())
-			if input.Changed() {
-				a.savePreferences()
-			}
-		})
-		settingsRow(c, k, m, "working-directory", messages.WorkingDirectory(), true, func() {
-			input := settingsTextInput(c.Key("terminal-dir"), k, m, &config.Prefs.TermDir).
-				Placeholder(messages.Home()).Label(messages.WorkingDirectory())
-			if input.Changed() {
-				a.savePreferences()
-			}
-		})
+		settingsRowReset(c, k, m, "shell", messages.Shell(), false,
+			prefReset(a, config.Prefs.TermShell, def.TermShell, &config.Prefs.TermShell),
+			func() {
+				input := settingsTextInput(c.Key("terminal-shell"), k, m, &config.Prefs.TermShell).
+					Placeholder(messages.LoginShell()).Label(messages.DefaultShell())
+				if input.Changed() {
+					a.savePreferences()
+				}
+			})
+		settingsRowReset(c, k, m, "working-directory", messages.WorkingDirectory(), true,
+			prefReset(a, config.Prefs.TermDir, def.TermDir, &config.Prefs.TermDir),
+			func() {
+				input := settingsTextInput(c.Key("terminal-dir"), k, m, &config.Prefs.TermDir).
+					Placeholder(messages.Home()).Label(messages.WorkingDirectory())
+				if input.Changed() {
+					a.savePreferences()
+				}
+			})
 	})
 	settingsNote(c, k, m, messages.TerminalSessionDescription())
 	settingsSection(c, k, m, messages.Clipboard(), "clipboard", func() {
-		settingsRow(c, k, m, "copy-on-select", messages.CopyOnSelect(), false, func() {
-			ui.Switch(c.Key("copy-on-select"), &config.Prefs.CopyOnSelect).
-				Label(messages.CopyOnSelect()).OnChange(a.applyCopyOnSelect)
-		}, func() {
-			config.Prefs.CopyOnSelect = !config.Prefs.CopyOnSelect
-			a.applyCopyOnSelect()
-		})
-		settingsRow(c, k, m, "right-click", messages.RightClick(), false, func() {
-			settingsChoice(c, k, m, messages.RightClick(), config.Prefs.RightClickMode(), a.setRightClick,
-				settingOption{messages.RightClickContextMenu(), config.RightClickContext},
-				settingOption{messages.RightClickPaste(), config.RightClickPaste},
-				settingOption{messages.RightClickCopyPaste(), config.RightClickCopyPaste})
-		})
-		settingsRow(c, k, m, "clipboard-read", messages.ClipboardRead(), true, func() {
-			settingsChoice(c, k, m, messages.ClipboardRead(), config.Prefs.ClipboardReadMode(), a.setClipboardRead,
-				settingOption{messages.ClipboardReadAsk(), config.ClipboardReadAsk},
-				settingOption{messages.ClipboardReadAllow(), config.ClipboardReadAllow},
-				settingOption{messages.ClipboardReadDeny(), config.ClipboardReadDeny})
-		})
+		settingsRowReset(c, k, m, "copy-on-select", messages.CopyOnSelect(), false,
+			settingResetFor(config.Prefs.CopyOnSelect, def.CopyOnSelect, func() {
+				config.Prefs.CopyOnSelect = def.CopyOnSelect
+				a.applyCopyOnSelect()
+			}),
+			func() {
+				ui.Switch(c.Key("copy-on-select"), &config.Prefs.CopyOnSelect).
+					Label(messages.CopyOnSelect()).OnChange(a.applyCopyOnSelect)
+			}, func() {
+				config.Prefs.CopyOnSelect = !config.Prefs.CopyOnSelect
+				a.applyCopyOnSelect()
+			})
+		settingsRowReset(c, k, m, "right-click", messages.RightClick(), false,
+			settingResetFor(config.Prefs.RightClickMode(), def.RightClickMode(), func() {
+				a.setRightClick(def.RightClick)
+			}),
+			func() {
+				settingsChoice(c, k, m, messages.RightClick(), config.Prefs.RightClickMode(), a.setRightClick,
+					settingOption{messages.RightClickContextMenu(), config.RightClickContext},
+					settingOption{messages.RightClickPaste(), config.RightClickPaste},
+					settingOption{messages.RightClickCopyPaste(), config.RightClickCopyPaste})
+			})
+		settingsRowReset(c, k, m, "clipboard-read", messages.ClipboardRead(), true,
+			settingResetFor(config.Prefs.ClipboardReadMode(), def.ClipboardReadMode(), func() {
+				a.setClipboardRead(def.ClipboardRead)
+			}),
+			func() {
+				settingsChoice(c, k, m, messages.ClipboardRead(), config.Prefs.ClipboardReadMode(), a.setClipboardRead,
+					settingOption{messages.ClipboardReadAsk(), config.ClipboardReadAsk},
+					settingOption{messages.ClipboardReadAllow(), config.ClipboardReadAllow},
+					settingOption{messages.ClipboardReadDeny(), config.ClipboardReadDeny})
+			})
 	})
 }
 
@@ -1207,6 +1361,32 @@ func settingsNote(c *ui.Context, k *theme.Colors, m settingsMetrics, text string
 		Margin(-m.contentGap+m.sectionGap, 0, 0, 0)
 }
 
+// settingReset is a row's restore-default control. modified says that the
+// preference differs from the one a first run writes, which is when the row
+// shows the control; restore puts it back.
+type settingReset struct {
+	modified bool
+	restore  func()
+}
+
+// settingResetFor is a row's restore control for the value it shows. A value
+// already at its default draws no control.
+func settingResetFor[V comparable](value, def V, restore func()) settingReset {
+	if value == def {
+		return settingReset{}
+	}
+	return settingReset{modified: true, restore: restore}
+}
+
+// prefReset restores a preference whose control binds the field in
+// config.Prefs directly, which a save applies and redraws.
+func prefReset[V comparable](a *App, value, def V, field *V) settingReset {
+	return settingResetFor(value, def, func() {
+		*field = def
+		a.savePreferences()
+	})
+}
+
 // settingsRow draws a setting's label and control. A clickLabel turns the
 // label into another way to use the control, as a form's label does.
 func settingsRow(
@@ -1218,12 +1398,31 @@ func settingsRow(
 	control func(),
 	clickLabel ...func(),
 ) {
+	settingsRowReset(c, k, m, key, label, last, settingReset{}, control, clickLabel...)
+}
+
+// settingsRowReset is settingsRow with the row's restore-default control.
+// The control sits between the label and the setting's own control, which
+// keeps both where a row without one draws them.
+func settingsRowReset(
+	c *ui.Context,
+	k *theme.Colors,
+	m settingsMetrics,
+	key, label string,
+	last bool,
+	reset settingReset,
+	control func(),
+	clickLabel ...func(),
+) {
 	ui.Row(c.Key(key)).FillWidth().Height(m.rowH).Padding(0, m.rowPad).Gap(m.rowGap).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-		text := ui.Text(c, label).FontSize(m.rowFont).TextColor(k.Text)
-		if len(clickLabel) > 0 && clickLabel[0] != nil {
-			text.Cursor(ui.CursorPointer).OnClick(clickLabel[0])
-		}
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			text := ui.Text(c, label).FontSize(m.rowFont).TextColor(k.Text)
+			if len(clickLabel) > 0 && clickLabel[0] != nil {
+				text.Cursor(ui.CursorPointer).OnClick(clickLabel[0])
+			}
+			settingsResetButton(c, k, m, label, reset)
+		})
 		control()
 	})
 	if !last {
@@ -1231,6 +1430,19 @@ func settingsRow(
 			ui.Box(c).FillWidth().Height(0.5).Background(k.TabSep)
 		})
 	}
+}
+
+// settingsResetButton restores one preference to its default. It shows only
+// while the row's value differs, so a row that matches its default stays a
+// plain label.
+func settingsResetButton(c *ui.Context, k *theme.Colors, m settingsMetrics, label string, reset settingReset) {
+	if !reset.modified || reset.restore == nil {
+		return
+	}
+	messages := locales.In(c.Locale())
+	iconButtonWith(c, k, "rotate-ccw", messages.RestoreDefaultFor(label), m.resetH, m.resetIcon, k.TextFaint).
+		Tooltip(messages.RestoreDefault()).
+		OnClick(reset.restore)
 }
 
 func settingsPercentSlider(
