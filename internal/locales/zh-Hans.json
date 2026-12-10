@@ -22,6 +22,7 @@
   "serverRestartTitle": "会话服务器需要重启",
   "serverRestartDetail": "{reason}重启会结束所有正在运行的终端会话，退出可保留这些会话。",
   "quit": "退出",
+  "builtFromVersion": "基于 {version}",
   "serverFromAnotherBuild": "正在运行的服务端由另一个 Gosthy 构建启动。",
   "endSessionsAndRestart": "结束会话并重启",
   "serverRestartPending": "正在运行的服务器由另一个 Gosthy 版本启动，重启服务器后才会使用当前版本；重启会结束所有正在运行的终端会话。",

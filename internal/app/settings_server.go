@@ -123,7 +123,7 @@ func (a *App) serverSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, session.ProcessName).FontSize(14.5).FontWeight(600).TextColor(k.Text).
 						SingleLine().Ellipsis("…").MinWidth(0)
-					versionBadge(c, k, m, runningServerVersionLabel(a.hello.BuildVersion))
+					versionBadge(c, k, m, runningServerVersionLabel(a.hello.BuildVersion), "")
 				})
 				ui.Text(c, a.serverUptimeText(messages, now)).
 					FontSize(m.noteFont).TextColor(k.TextMuted).SingleLine().Ellipsis("…")

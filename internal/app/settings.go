@@ -53,10 +53,16 @@ func (a *App) setTermPalette(dark bool, name string) {
 
 func (a *App) setTermFontFamily(name string) {
 	name = theme.NormalizeTermFamily(name)
-	if config.Prefs.TermFontFamily == name {
+	stored := name
+	// The embedded font is the default: keep it as no name, the way a first
+	// run writes it, so choosing the default stays the default.
+	if name == theme.NormalizeTermFamily("") {
+		stored = ""
+	}
+	if config.Prefs.TermFontFamily == stored {
 		return
 	}
-	config.Prefs.TermFontFamily = name
+	config.Prefs.TermFontFamily = stored
 	a.settingsFont = name
 	theme.TermFont.Family = theme.TermFamily(name)
 	a.applyTerminalFont()
@@ -1081,9 +1087,10 @@ func (a *App) typographySettings(c *ui.Context, k *theme.Colors, m settingsMetri
 	}
 	settingsSection(c, k, m, messages.Typography(), "typography", func() {
 		settingsRowReset(c, k, m, "font-family", messages.FontFamily(), false,
-			settingResetFor(config.Prefs.TermFontFamily, def.TermFontFamily, func() {
-				a.setTermFontFamily(def.TermFontFamily)
-			}),
+			settingResetFor(theme.NormalizeTermFamily(config.Prefs.TermFontFamily),
+				theme.NormalizeTermFamily(def.TermFontFamily), func() {
+					a.setTermFontFamily(def.TermFontFamily)
+				}),
 			func() {
 				fonts := []string{theme.TermFamilyLyth, theme.TermFamilySystem}
 				for _, font := range a.systemFonts {

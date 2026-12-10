@@ -38,19 +38,14 @@ func decodeAppIcon(name string) *ui.Bitmap {
 	return picture
 }
 
-// appVersion is the version About shows. A build that is not packaged has
-// none, and shows dev; a development build marks the number it shares with
-// the release, as the session server marks its own.
+// appVersion is the version About shows. A development build is "dev" whichever
+// way it was built, as the session server reports itself.
 func (a *App) appVersion() string {
 	version := strings.TrimSpace(a.updates.version)
-	switch {
-	case version == "":
+	if version == "" || mygo.IsDev() {
 		return "dev"
-	case mygo.IsDev():
-		return version + "-dev"
-	default:
-		return version
 	}
+	return version
 }
 
 // versionLabel prefixes a release tag, as the version reads as one.
@@ -85,7 +80,7 @@ func (a *App) aboutSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "Gosthy").FontSize(m.aboutNameFont).FontWeight(600).TextColor(k.Text)
-					versionBadge(c, k, m, versionLabel(a.appVersion()))
+					versionBadge(c, k, m, versionLabel(a.appVersion()), a.versionTooltip(messages))
 				})
 				ui.Text(c, messages.AboutEngine()).FontSize(m.rowFont).TextColor(k.TextMuted).MinWidth(0)
 			})
@@ -94,12 +89,26 @@ func (a *App) aboutSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	a.aboutRepository(c, k, m, messages)
 }
 
-func versionBadge(c *ui.Context, k *theme.Colors, m settingsMetrics, version string) {
+// versionTooltip names the release a development build links, which its
+// "dev" badge no longer shows.
+func (a *App) versionTooltip(messages locales.Messages) string {
+	version := strings.TrimSpace(a.updates.version)
+	if !mygo.IsDev() || version == "" {
+		return ""
+	}
+	return messages.BuiltFromVersion(version)
+}
+
+func versionBadge(c *ui.Context, k *theme.Colors, m settingsMetrics, version, tooltip string) {
 	if version == "" {
 		return
 	}
-	ui.Row(c).Height(m.aboutBadgeH).Padding(0, 8).Radius(m.aboutBadgeH / 2).
-		Background(k.TabActive).AlignItems(ui.Center).Shrink(0).Children(func() {
+	badge := ui.Row(c).Height(m.aboutBadgeH).Padding(0, 8).Radius(m.aboutBadgeH / 2).
+		Background(k.TabActive).AlignItems(ui.Center).Shrink(0)
+	if tooltip != "" {
+		badge.Tooltip(tooltip)
+	}
+	badge.Children(func() {
 		ui.Text(c, version).FontSize(m.noteFont).FontWeight(500).TextColor(k.TextMuted)
 	})
 }
