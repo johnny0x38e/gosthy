@@ -302,6 +302,7 @@ func (s *Server) do(req Request) (any, error) {
 		return Hello{
 			Version:      ProtocolVersion,
 			BuildVersion: sessionVersion(),
+			Dev:          mygo.IsDev(),
 			PID:          os.Getpid(),
 			Started:      s.started,
 			Host:         host,
