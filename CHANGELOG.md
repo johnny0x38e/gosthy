@@ -10,6 +10,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.2.5] - 2026-12-10
+
 ### English
 
 - The Font family row no longer offers its restore button while the embedded font, the default, is in use. Choosing that font again stores no name, as a first run does.
