@@ -10,6 +10,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.2.4] - 2026-12-10
+
 ### English
 
 - Settings rows whose value differs from a first run now show a restore button after the setting's name. Clicking it puts that one preference back to its default, so a single changed switch, number, percentage, choice, or theme can be undone without resetting anything else. Window bounds, the lock state, imported themes, and shortcuts (which keep their own restore controls) are untouched.
