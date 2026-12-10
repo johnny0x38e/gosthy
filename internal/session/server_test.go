@@ -177,12 +177,14 @@ func TestPrepareDirs(t *testing.T) {
 }
 
 // TestSessionEnvVersion checks that shells report the version of the build
-// that runs them, rather than a value that goes stale at each release.
+// that runs them, rather than a value that goes stale at each release. A
+// development build marks that version; TestSessionVersionMarksDevelopment
+// covers the mark itself.
 func TestSessionEnvVersion(t *testing.T) {
 	t.Cleanup(func() { mygo.App.SetVersion("") })
 	mygo.App.SetVersion("9.8.7")
-	if got := envValue(sessionEnv("id", nil), "TERM_PROGRAM_VERSION"); got != "9.8.7" {
-		t.Errorf("TERM_PROGRAM_VERSION = %q, want the build's version", got)
+	if got, want := envValue(sessionEnv("id", nil), "TERM_PROGRAM_VERSION"), sessionVersion(); got != want {
+		t.Errorf("TERM_PROGRAM_VERSION = %q, want the build's version %q", got, want)
 	}
 }
 
