@@ -1,7 +1,10 @@
 package app
 
 import (
+	"runtime"
 	"testing"
+
+	"github.com/egoist/mygo"
 
 	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/session"
@@ -41,5 +44,27 @@ func TestServerRestartPlan(t *testing.T) {
 		if got := serverRestartPlan(tc.h, messages, tc.dev); got != tc.want {
 			t.Errorf("%s: plan %+v, want %+v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// TestWindowCornerOptions keeps corner cutting Linux's: its window manager
+// leaves an undecorated window square, while macOS and Windows round the
+// window themselves (Windows 10 keeps it square).
+func TestWindowCornerOptions(t *testing.T) {
+	opts := mygo.WindowOptions{}
+	setWindowTitleBar(&opts, titleH)
+	if runtime.GOOS != "linux" {
+		if opts.Transparent || opts.CornerRadius != 0 {
+			t.Fatalf("%s window asked for its own corners: transparent=%v radius=%d",
+				runtime.GOOS, opts.Transparent, opts.CornerRadius)
+		}
+		return
+	}
+	if !opts.Transparent || opts.CornerRadius != linuxWindowR {
+		t.Fatalf("linux window corners: transparent=%v radius=%d, want %d",
+			opts.Transparent, opts.CornerRadius, linuxWindowR)
+	}
+	if opts.TitleBarHeight != titleH {
+		t.Fatalf("linux title bar height %d, want %d", opts.TitleBarHeight, titleH)
 	}
 }
