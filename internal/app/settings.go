@@ -555,7 +555,7 @@ func settingsStyle() settingsMetrics {
 func (a *App) settingsView(c *ui.Context) {
 	k := a.windowColors(c)
 	m := settingsStyle()
-	styleWindowBackground(c, a.settingsWin, k.Bg, config.Prefs.Glass(), nil, nil)
+	styleWindowBackground(c, a.settingsWin, k.Bg, k.CardBorder, config.Prefs.Glass(), nil, nil)
 	if runtime.GOOS == "windows" && a.settingsWin != nil && a.shortcutRecording == nil {
 		win := a.settingsWin
 		closeKey := cmdClosePane.binding()

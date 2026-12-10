@@ -204,7 +204,7 @@ func (a *App) checkIdleLock() {
 // name, on the window's own opaque color.
 func (a *App) lockScreen(c *ui.Context, k *theme.Colors, win *mygo.Window) {
 	messages := locales.In(c.Locale())
-	styleWindowBackground(c, win, k.Bg, false, nil, nil)
+	styleWindowBackground(c, win, k.Bg, k.CardBorder, false, nil, nil)
 	unavailable := systemAuth() != nil
 	ui.Column(c.Key("lock-screen")).Fill().Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B)).
 		ObserveInput(a.noteInput).Children(func() {

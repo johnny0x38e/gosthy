@@ -30,7 +30,8 @@ const (
 	// round the window themselves, and keep their square corners on Windows
 	// 10, so the radius is Linux's alone.
 	linuxWindowR    = 12
-	glassShadowBlur = 3 // blur of a glass pane card's shadow, under half of gap
+	windowEdgeWidth = 0.5 // the window's own edge on Linux, as GTK's was
+	glassShadowBlur = 3   // blur of a glass pane card's shadow, under half of gap
 
 	// Compact panes are flush and flat: a 1 DIP divider is their only
 	// edge, with no gap, rounding, border, or shadow, so a glass pane's
@@ -123,8 +124,8 @@ func (a *App) view(c *ui.Context) {
 		return
 	}
 	// Pane-only glass needs a translucent root; the classic chrome paints over it.
-	styleWindowBackground(c, a.win, k.Bg, config.Prefs.Glass() || paneOnlyGlass(c), a.windowBackgroundPicture(),
-		&a.paneHoles)
+	styleWindowBackground(c, a.win, k.Bg, k.CardBorder, config.Prefs.Glass() || paneOnlyGlass(c),
+		a.windowBackgroundPicture(), &a.paneHoles)
 	ui.Column(c).Fill().ObserveInput(a.noteInput).Children(func() {
 		a.layout(c, k)
 		a.compactDividers(c, k)
@@ -992,7 +993,8 @@ type paneHole struct {
 // are the cards' bounds from the last layout, a frame behind while a pane
 // resizes.
 func styleWindowBackground(
-	c *ui.Context, win *mygo.Window, background ui.Color, glass bool, picture *backgroundPaint, holes *[]paneHole,
+	c *ui.Context, win *mygo.Window, background, border ui.Color, glass bool, picture *backgroundPaint,
+	holes *[]paneHole,
 ) {
 	root := c.Root()
 	background = ui.RGB(background.R, background.G, background.B)
@@ -1003,6 +1005,7 @@ func styleWindowBackground(
 		if picture != nil {
 			root.Draw(func(p *ui.Painter, r ui.Rect) { picture.paint(p, r, 0) })
 		}
+		windowEdge(c, win, border)
 		return
 	}
 	radius := float32(0)
@@ -1022,6 +1025,25 @@ func styleWindowBackground(
 	if radius > 0 {
 		glassEdge(root, radius, strength)
 	}
+	windowEdge(c, win, border)
+}
+
+// windowEdge draws Linux's window edge, which GTK drew until a transparent
+// window stopped being decorated. Without it the corners' curve fades into a
+// wallpaper of the same tone. macOS and Windows draw edges of their own.
+// Maximized and full-screen windows are square, as their corners are.
+func windowEdge(c *ui.Context, win *mygo.Window, border ui.Color) {
+	if runtime.GOOS != "linux" || win != nil && (win.IsMaximized() || win.IsFullScreen()) {
+		return
+	}
+	paintWindowEdge(c, border)
+}
+
+// paintWindowEdge strokes the window's edge along the corners MyGo cuts.
+func paintWindowEdge(c *ui.Context, border ui.Color) {
+	c.Root().DrawOver(func(p *ui.Painter, r ui.Rect) {
+		p.Stroke(r, border, float32(linuxWindowR), windowEdgeWidth)
+	})
 }
 
 // paintToneAround fills r, rounded by radius, with tone, leaving out holes.
