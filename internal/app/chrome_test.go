@@ -825,7 +825,7 @@ func TestSettingsSheetEdges(t *testing.T) {
 		tt.Frame()
 		img := tt.Image()
 		for _, edge := range []struct{ x, y, insideX, insideY int }{
-			{300, 0, 300, 3}, {519, 250, 516, 250}, {300, 679, 300, 676},
+			{300, 0, 300, 3}, {519, 250, 516, 250}, {10, 679, 10, 676},
 		} {
 			got, inside := img.RGBAAt(edge.x, edge.y), img.RGBAAt(edge.insideX, edge.insideY)
 			if !nearColor(got, inside, 2) {
