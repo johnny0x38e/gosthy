@@ -160,12 +160,19 @@ func newSession(id string, o CreateOptions) (*session, error) {
 
 // sessionVersion is the version sessions report as TERM_PROGRAM_VERSION: the
 // build that runs the server, which `mygo build` and `mygo dev` link from
-// mygo.json. Only `go run . -server` has none.
+// mygo.json. `mygo dev` keeps that number, so a development build marks it:
+// a server started from source must not read as the release it shares it
+// with. Only `go run . -server` has no version at all.
 func sessionVersion() string {
-	if v := mygo.App.Version(); v != "" {
+	v := mygo.App.Version()
+	switch {
+	case v == "":
+		return "dev"
+	case mygo.IsDev():
+		return v + "-dev"
+	default:
 		return v
 	}
-	return "dev"
 }
 
 // sessionEnv returns the environment of a session's shell: the server's,

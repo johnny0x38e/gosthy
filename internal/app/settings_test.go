@@ -113,6 +113,24 @@ func TestVersionLabel(t *testing.T) {
 	}
 }
 
+// TestAppVersionMarksDevelopment keeps About and the server page from
+// reading like the release a development build shares its number with.
+func TestAppVersionMarksDevelopment(t *testing.T) {
+	a := &App{updates: updateState{version: "0.2.3"}}
+	t.Setenv("MYGO_ENV", "")
+	if got := versionLabel(a.appVersion()); got != "v0.2.3-dev" {
+		t.Fatalf("development label %q, want v0.2.3-dev", got)
+	}
+	t.Setenv("MYGO_ENV", "production")
+	if got := versionLabel(a.appVersion()); got != "v0.2.3" {
+		t.Fatalf("released label %q, want v0.2.3", got)
+	}
+	a.updates.version = ""
+	if got := versionLabel(a.appVersion()); got != "dev" {
+		t.Fatalf("unpackaged label %q, want dev", got)
+	}
+}
+
 func TestSettingsKeyboardShortcuts(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	old := config.Prefs

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/assets"
@@ -38,12 +39,18 @@ func decodeAppIcon(name string) *ui.Bitmap {
 }
 
 // appVersion is the version About shows. A build that is not packaged has
-// none, and shows dev.
+// none, and shows dev; a development build marks the number it shares with
+// the release, as the session server marks its own.
 func (a *App) appVersion() string {
-	if version := strings.TrimSpace(a.updates.version); version != "" {
+	version := strings.TrimSpace(a.updates.version)
+	switch {
+	case version == "":
+		return "dev"
+	case mygo.IsDev():
+		return version + "-dev"
+	default:
 		return version
 	}
-	return "dev"
 }
 
 // versionLabel prefixes a release tag, as the version reads as one.
