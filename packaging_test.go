@@ -187,7 +187,7 @@ func TestStateDir(t *testing.T) {
 	}
 	t.Setenv("GOSTHY_DIR", "")
 	t.Setenv("MYGO_ENV", "")
-	useStateDir()
+	useStateDir(false)
 	if got, want := os.Getenv("GOSTHY_DIR"), filepath.Join(base, "Gosthy Dev"); got != want {
 		t.Fatalf("development state directory %q, want %q", got, want)
 	}
@@ -196,15 +196,59 @@ func TestStateDir(t *testing.T) {
 	}
 	t.Setenv("GOSTHY_DIR", "")
 	t.Setenv("MYGO_ENV", "production")
-	useStateDir()
+	useStateDir(false)
 	if got, want := os.Getenv("GOSTHY_DIR"), filepath.Join(base, "Gosthy"); got != want {
 		t.Fatalf("released state directory %q, want %q", got, want)
 	}
 	scratch := filepath.Join(base, "Gosthy Scratch")
 	t.Setenv("GOSTHY_DIR", scratch)
-	useStateDir()
+	useStateDir(false)
 	if got := os.Getenv("GOSTHY_DIR"); got != scratch {
 		t.Fatalf("GOSTHY_DIR %q was replaced with %q", scratch, got)
+	}
+}
+
+// TestDevStateDirNeverUsesRelease checks that a development build given the
+// installed app's directory, as a shell or an older session exports it, keeps
+// the development one instead. A hook callback is the exception: it must reach
+// the server of the session that ran it, whichever build the hook runs.
+func TestDevStateDirNeverUsesRelease(t *testing.T) {
+	t.Cleanup(func() { mygo.App.SetPath(mygo.PathUserData, "") })
+	base, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := filepath.Join(base, "Gosthy")
+	dev := filepath.Join(base, "Gosthy Dev")
+	t.Setenv("MYGO_ENV", "")
+
+	t.Setenv("GOSTHY_DIR", release)
+	useStateDir(false)
+	if got := os.Getenv("GOSTHY_DIR"); got != dev {
+		t.Fatalf("development build kept the release directory %q", got)
+	}
+	if got, err := mygo.App.Path(mygo.PathUserData); err != nil || got != dev {
+		t.Fatalf("MyGo's user data %q (%v), want %q", got, err, dev)
+	}
+
+	t.Setenv("GOSTHY_DIR", release)
+	useStateDir(true)
+	if got := os.Getenv("GOSTHY_DIR"); got != release {
+		t.Fatalf("hook left its session's directory: %q", got)
+	}
+
+	scratch := t.TempDir()
+	t.Setenv("GOSTHY_DIR", scratch)
+	useStateDir(false)
+	if got := os.Getenv("GOSTHY_DIR"); got != scratch {
+		t.Fatalf("development build replaced a directory of the user's own with %q", got)
+	}
+
+	t.Setenv("MYGO_ENV", "production")
+	t.Setenv("GOSTHY_DIR", release)
+	useStateDir(false)
+	if got := os.Getenv("GOSTHY_DIR"); got != release {
+		t.Fatalf("release build left its own directory: %q", got)
 	}
 }
 

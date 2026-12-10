@@ -32,10 +32,11 @@ import (
 const appName = "Gosthy"
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "-hook" {
+	hook := len(os.Args) > 1 && os.Args[1] == "-hook"
+	if hook {
 		useHookStateDir()
 	}
-	useStateDir()
+	useStateDir(hook)
 	// -server runs the session server; -hook handles AI agent hook callbacks;
 	// other arguments are AppKit's, as -NSWindowResizeTime, which it reads itself.
 	if len(os.Args) > 1 {
@@ -60,8 +61,19 @@ func main() {
 // session server, unless the environment names one. The app, the server it
 // starts, a server started by hand, and hook callbacks all read it, so they
 // find the same socket and the same named server binary.
-func useStateDir() {
+//
+// A development build given the installed app's directory takes the development
+// one instead, even when a shell or a session exported it: running from source
+// there restarts the release's server and ends the release app's sessions, and
+// a server it starts would then serve the release from a development binary.
+// A hook callback keeps the directory its own session exported (hook).
+func useStateDir(hook bool) {
 	dir := os.Getenv("GOSTHY_DIR")
+	if !hook && dir != "" && mygo.IsDev() {
+		if base, err := os.UserConfigDir(); err == nil && sameDir(dir, filepath.Join(base, appName)) {
+			dir = ""
+		}
+	}
 	if dir == "" {
 		base, err := os.UserConfigDir()
 		if err != nil {
@@ -80,6 +92,17 @@ func useStateDir() {
 	// outside a packaged build follows the executable's name, not the app's.
 	// One directory for both keeps a development run out of the release's.
 	mygo.App.SetPath(mygo.PathUserData, dir)
+}
+
+// sameDir reports whether two paths name one directory, following links when
+// both exist.
+func sameDir(a, b string) bool {
+	aInfo, aErr := os.Stat(a)
+	bInfo, bErr := os.Stat(b)
+	if aErr == nil && bErr == nil {
+		return os.SameFile(aInfo, bInfo)
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
 }
 
 // useHookStateDir points a hook callback at the instance whose session ran
