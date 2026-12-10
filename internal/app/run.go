@@ -48,7 +48,7 @@ func Run() error {
 		a.chosenLocale = mygo.App.ChosenLocale()
 		a.updateLocale(mygo.App.Locale())
 		a.updates.version = mygo.App.Version()
-		log.Printf("Gosthy %s started (locale %s)", a.updates.version, a.chosenLocale)
+		log.Printf("Gosthy %s started (locale %s)", a.appVersion(), a.chosenLocale)
 		a.open()
 	})
 	mygo.App.OnActivate(func(hasVisibleWindows bool) {
