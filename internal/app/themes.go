@@ -112,14 +112,20 @@ func (a *App) themesSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 	messages := locales.In(c.Locale())
 	a.themeModeSettings(c, k, m, false)
 	a.themeModeSettings(c, k, m, true)
+	def := config.Defaults()
 	settingsSection(c, k, m, messages.Application(), "application-theme", func() {
-		settingsRow(c, k, m, "follow-terminal-theme", messages.UseTerminalColorsThroughoutGosthy(), true, func() {
-			ui.Switch(c.Key("follow-terminal-theme"), &config.Prefs.FollowTerminalTheme).
-				Label(messages.UseTerminalColorsThroughoutGosthy()).OnChange(a.saveWindowTheme)
-		}, func() {
-			config.Prefs.FollowTerminalTheme = !config.Prefs.FollowTerminalTheme
-			a.saveWindowTheme()
-		})
+		settingsRowReset(c, k, m, "follow-terminal-theme", messages.UseTerminalColorsThroughoutGosthy(), true,
+			settingResetFor(config.Prefs.FollowTerminalTheme, def.FollowTerminalTheme, func() {
+				config.Prefs.FollowTerminalTheme = def.FollowTerminalTheme
+				a.saveWindowTheme()
+			}),
+			func() {
+				ui.Switch(c.Key("follow-terminal-theme"), &config.Prefs.FollowTerminalTheme).
+					Label(messages.UseTerminalColorsThroughoutGosthy()).OnChange(a.saveWindowTheme)
+			}, func() {
+				config.Prefs.FollowTerminalTheme = !config.Prefs.FollowTerminalTheme
+				a.saveWindowTheme()
+			})
 	})
 	settingsSection(c, k, m, messages.ImportTheme(), "theme-import", func() {
 		dark := c.Theme().Dark
@@ -223,6 +229,11 @@ func (a *App) themeModeSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 	ui.Column(c.Key(dark)).FillWidth().Gap(m.sectionGap).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, label).FontSize(15).Bold().TextColor(k.Text)
+			if name := a.paletteName(dark); name != "" && name != defaultName {
+				settingsResetButton(c, k, m, label, settingReset{modified: true, restore: func() {
+					a.setTermPalette(dark, "")
+				}})
+			}
 			if c.Theme().Dark == dark {
 				ui.Text(c, messages.Active()).FontSize(11).TextColor(k.TextMuted)
 			}

@@ -45,6 +45,8 @@
   "editShortcut": "{command} shortcut, {shortcut}",
   "clearShortcut": "Clear Shortcut",
   "restoreShortcut": "Use Default",
+  "restoreDefault": "Restore Default",
+  "restoreDefaultFor": "Restore {setting} to its default",
   "shortcutNeedsModifier": "Use a modifier with the key, or press a function key.",
   "shortcutReserved": "This shortcut is reserved for the system or terminal.",
   "shortcutConflict": "This shortcut is already used by {command}.",

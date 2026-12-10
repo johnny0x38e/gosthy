@@ -10,6 +10,14 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+### English
+
+- Settings rows whose value differs from a first run now show a restore button after the setting's name. Clicking it puts that one preference back to its default, so a single changed switch, number, percentage, choice, or theme can be undone without resetting anything else. Window bounds, the lock state, imported themes, and shortcuts (which keep their own restore controls) are untouched.
+
+### 简体中文
+
+- 设置项的值与首次启动不同时，会在设置名称后面显示一枚还原按钮。点击只把这一项恢复为默认值，因此单独改过的开关、数值、百分比、选项或主题不必连带重置其它设置。窗口位置与大小、锁定状态、已导入的主题和快捷键（它们有自己的还原入口）不受影响。
+
 ## [v0.2.3] - 2026-12-09
 
 ### English

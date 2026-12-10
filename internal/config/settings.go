@@ -221,41 +221,29 @@ func Load() {
 	ApplyAppearance()
 }
 
-func loadSettings() Settings {
-	defaults := Settings{
+// Defaults is the settings of a first run: what settings.json holds before
+// the user changes anything. A settings row compares its field with it to
+// decide whether the preference differs from its default.
+func Defaults() Settings {
+	settings := Settings{
 		GlassIntensity: DefaultGlassIntensity, UnfocusedPaneOpacity: DefaultUnfocusedPaneOpacity,
 		ActivityIndicators: true, AgentAutoRename: true, SystemNotifications: true, DockBadge: true,
 		NotifyOnlyWhenUnfocused: true, NotifyAttention: true, NotifyDone: true, TerminalNotifications: true,
 		TermCursorBlink: true, TermFontWeight: DefaultTermFontWeight,
 		FontSmoothing: true, BackgroundImageOpacity: DefaultBackgroundImageOpacity,
 	}
-	settings := defaults
+	settings.normalize()
+	return settings
+}
+
+func loadSettings() Settings {
+	settings := Defaults()
 	if b, readErr := os.ReadFile(Path()); readErr == nil {
 		if err := json.Unmarshal(b, &settings); err != nil {
-			settings = defaults
+			settings = Defaults()
 		}
 	}
-	settings.applyTypographyDefaults()
-	if settings.SidebarWidth != 0 && (settings.SidebarWidth < SidebarMinW || settings.SidebarWidth > SidebarMaxW) {
-		settings.SidebarWidth = SidebarDefaultW
-	}
-	settings.TabBarPosition = NormalizeTabBar(settings.TabBarPosition)
-	settings.PaneStyle = NormalizePaneStyle(settings.PaneStyle)
-	settings.ScrollbarMode = NormalizeScrollbarMode(settings.ScrollbarMode)
-	settings.ClipboardRead = NormalizeClipboardRead(settings.ClipboardRead)
-	settings.SplitDirection = NormalizeSplitDirection(settings.SplitDirection)
-	settings.Material = NormalizeMaterial(settings.Material)
-	settings.PaneMaterial = NormalizePaneMaterial(settings.PaneMaterial)
-	if settings.Material != MaterialGlass && settings.PaneMaterial == MaterialGlass {
-		settings.PaneMaterial = ""
-	}
-	settings.GlassIntensity = min(max(settings.GlassIntensity, 0), 100)
-	settings.BackgroundBlur = min(max(settings.BackgroundBlur, 0), 100)
-	settings.UnfocusedPaneOpacity = min(max(settings.UnfocusedPaneOpacity, 0), 1)
-	settings.BackgroundImageFit = NormalizeBackgroundFit(settings.BackgroundImageFit)
-	settings.BackgroundImageScope = NormalizeBackgroundScope(settings.BackgroundImageScope)
-	settings.BackgroundImageOpacity = min(max(settings.BackgroundImageOpacity, 0), 1)
-	settings.LockAfterMinutes = min(max(settings.LockAfterMinutes, 0), MaxLockAfterMinutes)
+	settings.normalize()
 	if settings.TermPalette != "Follow appearance" {
 		if settings.TermPaletteLight == "" {
 			settings.TermPaletteLight = settings.TermPalette
@@ -266,6 +254,34 @@ func loadSettings() Settings {
 	}
 	settings.TermPalette = ""
 	return settings
+}
+
+// normalize fills the typography defaults and replaces values that are out
+// of range with the ones a first run writes, so a value taken from Defaults
+// is always one a load accepts.
+func (s *Settings) normalize() {
+	s.applyTypographyDefaults()
+	if s.SidebarWidth != 0 && (s.SidebarWidth < SidebarMinW || s.SidebarWidth > SidebarMaxW) {
+		s.SidebarWidth = SidebarDefaultW
+	}
+
+	s.TabBarPosition = NormalizeTabBar(s.TabBarPosition)
+	s.PaneStyle = NormalizePaneStyle(s.PaneStyle)
+	s.ScrollbarMode = NormalizeScrollbarMode(s.ScrollbarMode)
+	s.ClipboardRead = NormalizeClipboardRead(s.ClipboardRead)
+	s.SplitDirection = NormalizeSplitDirection(s.SplitDirection)
+	s.Material = NormalizeMaterial(s.Material)
+	s.PaneMaterial = NormalizePaneMaterial(s.PaneMaterial)
+	if s.Material != MaterialGlass && s.PaneMaterial == MaterialGlass {
+		s.PaneMaterial = ""
+	}
+	s.GlassIntensity = min(max(s.GlassIntensity, 0), 100)
+	s.BackgroundBlur = min(max(s.BackgroundBlur, 0), 100)
+	s.UnfocusedPaneOpacity = min(max(s.UnfocusedPaneOpacity, 0), 1)
+	s.BackgroundImageFit = NormalizeBackgroundFit(s.BackgroundImageFit)
+	s.BackgroundImageScope = NormalizeBackgroundScope(s.BackgroundImageScope)
+	s.BackgroundImageOpacity = min(max(s.BackgroundImageOpacity, 0), 1)
+	s.LockAfterMinutes = min(max(s.LockAfterMinutes, 0), MaxLockAfterMinutes)
 }
 
 // WindowStore keeps MyGo's window states in settings.json, beside the app's

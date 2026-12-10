@@ -262,7 +262,18 @@ func (a *App) unlockButton(c *ui.Context, k *theme.Colors, win *mygo.Window, una
 // privacySettings is Settings → Privacy.
 func (a *App) privacySettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	messages := locales.In(c.Locale())
+	def := config.Defaults()
 	unavailable := systemAuth() != nil
+	// A preference the platform cannot apply offers no restore control either.
+	lockAfterReset, lockOnSystemLockReset := settingReset{}, settingReset{}
+	if !unavailable {
+		lockAfterReset = settingResetFor(config.Prefs.LockAfterMinutes, def.LockAfterMinutes, func() {
+			config.Prefs.LockAfterMinutes = def.LockAfterMinutes
+			a.lockAfterChanged()
+		})
+		lockOnSystemLockReset = prefReset(a, config.Prefs.LockOnSystemLock, def.LockOnSystemLock,
+			&config.Prefs.LockOnSystemLock)
+	}
 	settingsSection(c, k, m, messages.AppLock(), "privacy-lock", func() {
 		settingsRow(c, k, m, "lock-now", messages.LockNow(), false, func() {
 			button := ui.Button(c.Key("lock-now"), messages.Lock()).
@@ -274,20 +285,22 @@ func (a *App) privacySettings(c *ui.Context, k *theme.Colors, m settingsMetrics)
 				button.Background(k.Pressed)
 			}
 		})
-		settingsRow(c, k, m, "lock-after", messages.LockAfterInactivity(), false, func() {
-			a.lockAfterSelect(c, k, m, unavailable)
-		})
-		settingsRow(c, k, m, "lock-on-system-lock", messages.LockOnSystemLock(), true, func() {
-			ui.Switch(c.Key("lock-on-system-lock"), &config.Prefs.LockOnSystemLock).
-				Label(messages.LockOnSystemLock()).
-				Disabled(unavailable).
-				OnChange(a.savePreferences)
-		}, func() {
-			if !unavailable {
-				config.Prefs.LockOnSystemLock = !config.Prefs.LockOnSystemLock
-				a.savePreferences()
-			}
-		})
+		settingsRowReset(c, k, m, "lock-after", messages.LockAfterInactivity(), false, lockAfterReset,
+			func() {
+				a.lockAfterSelect(c, k, m, unavailable)
+			})
+		settingsRowReset(c, k, m, "lock-on-system-lock", messages.LockOnSystemLock(), true, lockOnSystemLockReset,
+			func() {
+				ui.Switch(c.Key("lock-on-system-lock"), &config.Prefs.LockOnSystemLock).
+					Label(messages.LockOnSystemLock()).
+					Disabled(unavailable).
+					OnChange(a.savePreferences)
+			}, func() {
+				if !unavailable {
+					config.Prefs.LockOnSystemLock = !config.Prefs.LockOnSystemLock
+					a.savePreferences()
+				}
+			})
 	})
 	note := messages.AppLockDetail() + " " + lockMethod(messages)
 	if unavailable {

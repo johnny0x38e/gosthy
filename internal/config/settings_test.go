@@ -536,6 +536,40 @@ func TestGroupTabsByFolderPersists(t *testing.T) {
 	}
 }
 
+// TestDefaultsMatchFirstRun keeps the values Settings compares against, and
+// a row's restore control uses, the same as the ones a first run loads.
+func TestDefaultsMatchFirstRun(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	first := loadSettings()
+	want := Defaults()
+	if !reflect.DeepEqual(first, want) {
+		t.Fatalf("first run settings differ from Defaults:\n got %+v\nwant %+v", first, want)
+	}
+	if again := Defaults(); !reflect.DeepEqual(again, want) {
+		t.Fatalf("Defaults is not stable:\n got %+v\nwant %+v", again, want)
+	}
+	if want.FontSize != DefaultFontSize || want.LineHeight != DefaultLineHeight {
+		t.Errorf("typography defaults not filled: %+v", want)
+	}
+	if want.Material != MaterialClassic || want.SplitDir() != SplitRight ||
+		want.ClipboardReadMode() != ClipboardReadAsk {
+		t.Errorf("normalized defaults not filled: %+v", want)
+	}
+}
+
+// TestDefaultsSurviveLoad checks that saving defaults and loading them again
+// keeps Settings equal to Defaults, which the restore controls rely on.
+func TestDefaultsSurviveLoad(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+	Prefs = Defaults()
+	Save()
+	if loaded := loadSettings(); !reflect.DeepEqual(loaded, Defaults()) {
+		t.Fatalf("saved defaults did not load back: %+v", loaded)
+	}
+}
+
 func TestAppLockPreferences(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	old := Prefs
