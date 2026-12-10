@@ -8,22 +8,23 @@ import (
 	"github.com/egoist/mygo"
 )
 
-// TestSessionVersionMarksDevelopment checks that a build from source tells
-// its version apart from the release it shares the number with, and that a
+// TestSessionVersionReportsDevelopment checks that a build from source calls
+// itself dev whether or not mygo dev linked the release's number, and that a
 // packaged build keeps the number alone.
-func TestSessionVersionMarksDevelopment(t *testing.T) {
+func TestSessionVersionReportsDevelopment(t *testing.T) {
 	previous := mygo.App.Version()
 	t.Cleanup(func() { mygo.App.SetVersion(previous) })
 	mygo.App.SetVersion("0.2.3")
 
 	t.Setenv("MYGO_ENV", "")
-	if got := sessionVersion(); got != "0.2.3-dev" {
-		t.Fatalf("development version %q, want 0.2.3-dev", got)
+	if got := sessionVersion(); got != "dev" {
+		t.Fatalf("development version %q, want dev", got)
 	}
 	t.Setenv("MYGO_ENV", "production")
 	if got := sessionVersion(); got != "0.2.3" {
 		t.Fatalf("released version %q, want 0.2.3", got)
 	}
+	t.Setenv("MYGO_ENV", "")
 	mygo.App.SetVersion("")
 	if got := sessionVersion(); got != "dev" {
 		t.Fatalf("unpackaged version %q, want dev", got)

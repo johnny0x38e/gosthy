@@ -270,6 +270,16 @@ func (msgs Messages) Quit() string {
 	return Catalog.Format(msgs.locale, "quit", nil)
 }
 
+// BuiltFromVersion says "Built from {version}"
+// in the language the app shows.
+func BuiltFromVersion(version string) string { return In(i18n.Locale()).BuiltFromVersion(version) }
+
+// BuiltFromVersion says "Built from {version}"
+// in the language of msgs.
+func (msgs Messages) BuiltFromVersion(version string) string {
+	return Catalog.Format(msgs.locale, "builtFromVersion", map[string]any{"version": version})
+}
+
 // ServerFromAnotherBuild says "The running server was started by another build of Gosthy."
 // in the language the app shows.
 func ServerFromAnotherBuild() string { return In(i18n.Locale()).ServerFromAnotherBuild() }

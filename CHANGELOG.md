@@ -10,6 +10,16 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+### English
+
+- The Font family row no longer offers its restore button while the embedded font, the default, is in use. Choosing that font again stores no name, as a first run does.
+- Linux windows keep a hairline edge inside their rounded corners. A transparent window is no longer decorated by GTK, and without the line the corners' curve faded into a wallpaper of the same tone. macOS and Windows are unchanged.
+
+### 简体中文
+
+- 使用内置字体（默认值）时，字体行不再显示还原按钮；再次选择该字体也不会在 settings.json 里留下名字。
+- Linux 窗口在圆角内侧保留一条细边。透明窗口不再由 GTK 装饰，缺少这条线时圆角的曲线会和同色壁纸糊在一起。macOS 和 Windows 不变。
+
 ## [v0.2.4] - 2026-12-10
 
 ### English

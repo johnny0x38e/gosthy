@@ -101,6 +101,26 @@ func TestSettingsAbout(t *testing.T) {
 	}
 }
 
+// TestVersionTooltip names the release a development build links, which its
+// "dev" badge no longer shows.
+func TestVersionTooltip(t *testing.T) {
+	a := &App{updates: updateState{version: "0.2.4"}}
+	messages := locales.In("en")
+	t.Setenv("MYGO_ENV", "")
+	if got := a.versionTooltip(messages); got != "Built from 0.2.4" {
+		t.Fatalf("development tooltip %q", got)
+	}
+	t.Setenv("MYGO_ENV", "production")
+	if got := a.versionTooltip(messages); got != "" {
+		t.Fatalf("released tooltip %q, want none", got)
+	}
+	t.Setenv("MYGO_ENV", "")
+	a.updates.version = ""
+	if got := a.versionTooltip(messages); got != "" {
+		t.Fatalf("unversioned development tooltip %q, want none", got)
+	}
+}
+
 func TestVersionLabel(t *testing.T) {
 	for version, want := range map[string]string{
 		"0.1.10":  "v0.1.10",
@@ -113,18 +133,19 @@ func TestVersionLabel(t *testing.T) {
 	}
 }
 
-// TestAppVersionMarksDevelopment keeps About and the server page from
-// reading like the release a development build shares its number with.
-func TestAppVersionMarksDevelopment(t *testing.T) {
+// TestAppVersionReportsDevelopment checks that About and the server page call
+// a development build dev, whether or not mygo dev linked a release number.
+func TestAppVersionReportsDevelopment(t *testing.T) {
 	a := &App{updates: updateState{version: "0.2.3"}}
 	t.Setenv("MYGO_ENV", "")
-	if got := versionLabel(a.appVersion()); got != "v0.2.3-dev" {
-		t.Fatalf("development label %q, want v0.2.3-dev", got)
+	if got := versionLabel(a.appVersion()); got != "dev" {
+		t.Fatalf("development label %q, want dev", got)
 	}
 	t.Setenv("MYGO_ENV", "production")
 	if got := versionLabel(a.appVersion()); got != "v0.2.3" {
 		t.Fatalf("released label %q, want v0.2.3", got)
 	}
+	t.Setenv("MYGO_ENV", "")
 	a.updates.version = ""
 	if got := versionLabel(a.appVersion()); got != "dev" {
 		t.Fatalf("unpackaged label %q, want dev", got)
@@ -367,8 +388,10 @@ func TestTerminalSetters(t *testing.T) {
 		t.Fatalf("font family %q, terminal font %+v", config.Prefs.TermFontFamily, theme.TermFont)
 	}
 	a.setTermFontFamily("")
-	if config.Prefs.TermFontFamily != theme.TermFamilyLyth {
-		t.Fatalf("default font family %q, want LythMonoTerm Nerd Font", config.Prefs.TermFontFamily)
+	// The embedded font is the default, which a first run keeps as no name.
+	if config.Prefs.TermFontFamily != "" ||
+		theme.TermFont.Family != theme.TermFamily(theme.TermFamilyLyth) {
+		t.Fatalf("default font family %q, terminal font %+v", config.Prefs.TermFontFamily, theme.TermFont)
 	}
 	a.setTermCursor("BAR")
 	if config.Prefs.TermCursor != theme.TermCursorBar {
@@ -1401,6 +1424,34 @@ func TestSettingsRestoreTerminalFont(t *testing.T) {
 	if config.Prefs.FontSize != config.DefaultFontSize || theme.TermFont.Size != config.DefaultFontSize {
 		t.Fatalf("font size restored to setting %.1f and font %.1f, want %.0f",
 			config.Prefs.FontSize, theme.TermFont.Size, config.DefaultFontSize)
+	}
+}
+
+// TestSettingsFontFamilyDefault checks the row that names the embedded font:
+// a settings file that spells the default out is still the default, and
+// choosing it again stores no name.
+func TestSettingsFontFamilyDefault(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous, font := config.Prefs, theme.TermFont
+	t.Cleanup(func() { config.Prefs, theme.TermFont = previous, font })
+	config.Prefs = config.Defaults()
+	config.Prefs.TermFontFamily = theme.TermFamilyLyth
+
+	a := &App{settingsPage: settingsTerminalPage}
+	view := ui.NewTester(a.settingsView, 720, 1400)
+	if _, ok := view.Find("Restore Font family to its default"); ok {
+		t.Fatalf("the embedded font is the default but offered a restore control: %v", view.Texts())
+	}
+
+	a.setTermFontFamily(theme.TermFamilyLyth)
+	if config.Prefs.TermFontFamily != "" {
+		t.Fatalf("the embedded font stored %q, want no name", config.Prefs.TermFontFamily)
+	}
+
+	config.Prefs.TermFontFamily = "Menlo"
+	view.Frame()
+	if _, ok := view.Find("Restore Font family to its default"); !ok {
+		t.Fatalf("another font has no restore control: %v", view.Texts())
 	}
 }
 
