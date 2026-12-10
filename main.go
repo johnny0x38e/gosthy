@@ -5,18 +5,34 @@
 //
 //	go tool mygo dev    the app, rebuilt as the code changes
 //	go run . -server    the session server alone, in the foreground
+//
+// A development build keeps its state in "Gosthy Dev" beside the installed
+// app's "Gosthy" directory, and the server with it, so running from source
+// never meets the release app's lock, socket, or sessions. GOSTHY_DIR names
+// another directory still.
 package main
 
 import (
 	"log"
 	"os"
+	"path/filepath"
+
+	"github.com/egoist/mygo"
 
 	"github.com/johnny0x38e/gosthy/internal/app"
 	"github.com/johnny0x38e/gosthy/internal/integrations"
 	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
+// appName is the released application's name, as mygo.json names it. The
+// state directory is built from it and not from mygo.App.Name(), which
+// outside `mygo build` is the name of the executable: `go run .` builds one
+// called gosthy, whose directory is the installed app's on a case-insensitive
+// file system.
+const appName = "Gosthy"
+
 func main() {
+	useStateDir()
 	// -server runs the session server; -hook handles AI agent hook callbacks;
 	// other arguments are AppKit's, as -NSWindowResizeTime, which it reads itself.
 	if len(os.Args) > 1 {
@@ -35,4 +51,30 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// useStateDir points GOSTHY_DIR at the directory this build shares with its
+// session server, unless the environment names one. The app, the server it
+// starts, a server started by hand, and hook callbacks all read it, so they
+// find the same socket and the same named server binary.
+func useStateDir() {
+	dir := os.Getenv("GOSTHY_DIR")
+	if dir == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			return
+		}
+		name := appName
+		if mygo.IsDev() {
+			name += " Dev"
+		}
+		dir = filepath.Join(base, name)
+		if setErr := os.Setenv("GOSTHY_DIR", dir); setErr != nil {
+			log.Printf("setting GOSTHY_DIR: %v", setErr)
+		}
+	}
+	// MyGo keeps the language and the updater's state in PathUserData, which
+	// outside a packaged build follows the executable's name, not the app's.
+	// One directory for both keeps a development run out of the release's.
+	mygo.App.SetPath(mygo.PathUserData, dir)
 }
