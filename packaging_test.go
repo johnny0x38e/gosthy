@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
+
 	"github.com/johnny0x38e/gosthy/internal/session"
 )
 
@@ -37,8 +39,8 @@ func TestMygoIdentity(t *testing.T) {
 	if err := json.Unmarshal(b, &c); err != nil {
 		t.Fatal(err)
 	}
-	if c.Name != "Gosthy" {
-		t.Errorf("name %q, want Gosthy (Gosthy.app)", c.Name)
+	if c.Name != appName {
+		t.Errorf("name %q, want %q, the name the state directory is built from", c.Name, appName)
 	}
 	if c.Slug != "gosthy" {
 		t.Errorf("slug %q, want gosthy", c.Slug)
@@ -172,4 +174,36 @@ func TestPackagedApp(t *testing.T) {
 		return err == nil && len(list) == 1 && list[0].Attached == 1 &&
 			list[0].ID == original.ID && list[0].PID == original.PID
 	})
+}
+
+// TestStateDir checks that a development build keeps its state in a " Dev"
+// directory of its own. Sharing the installed app's would let it restart the
+// release server and replace the server binary beside it.
+func TestStateDir(t *testing.T) {
+	t.Cleanup(func() { mygo.App.SetPath(mygo.PathUserData, "") })
+	base, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOSTHY_DIR", "")
+	t.Setenv("MYGO_ENV", "")
+	useStateDir()
+	if got, want := os.Getenv("GOSTHY_DIR"), filepath.Join(base, "Gosthy Dev"); got != want {
+		t.Fatalf("development state directory %q, want %q", got, want)
+	}
+	if got, err := mygo.App.Path(mygo.PathUserData); err != nil || got != os.Getenv("GOSTHY_DIR") {
+		t.Fatalf("MyGo's user data %q (%v) left outside %q", got, err, os.Getenv("GOSTHY_DIR"))
+	}
+	t.Setenv("GOSTHY_DIR", "")
+	t.Setenv("MYGO_ENV", "production")
+	useStateDir()
+	if got, want := os.Getenv("GOSTHY_DIR"), filepath.Join(base, "Gosthy"); got != want {
+		t.Fatalf("released state directory %q, want %q", got, want)
+	}
+	scratch := filepath.Join(base, "Gosthy Scratch")
+	t.Setenv("GOSTHY_DIR", scratch)
+	useStateDir()
+	if got := os.Getenv("GOSTHY_DIR"); got != scratch {
+		t.Fatalf("GOSTHY_DIR %q was replaced with %q", scratch, got)
+	}
 }

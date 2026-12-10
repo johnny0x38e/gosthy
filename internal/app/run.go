@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
 	"path/filepath"
 	"runtime"
 	"time"
@@ -20,16 +19,9 @@ import (
 )
 
 // Run starts the Gosthy window. The session server is started separately
-// by the root main when given -server.
+// by the root main when given -server, which also points GOSTHY_DIR at the
+// directory both of them share.
 func Run() error {
-	// The state of the sessions lives in the app's data directory, which
-	// the server it starts takes from GOSTHY_DIR: "Gosthy", or "Gosthy Dev"
-	// under mygo dev, which keeps the installed app's sessions apart.
-	if os.Getenv("GOSTHY_DIR") == "" {
-		if dir, err := mygo.App.Path(mygo.PathUserData); err == nil {
-			ignore(os.Setenv("GOSTHY_DIR", dir))
-		}
-	}
 	if err := session.PrepareDirs(); err != nil {
 		log.Printf("preparing app directories: %v", err)
 	}
