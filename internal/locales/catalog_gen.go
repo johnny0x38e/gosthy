@@ -270,6 +270,16 @@ func (msgs Messages) Quit() string {
 	return Catalog.Format(msgs.locale, "quit", nil)
 }
 
+// ServerFromAnotherBuild says "The running server was started by another build of Gosthy."
+// in the language the app shows.
+func ServerFromAnotherBuild() string { return In(i18n.Locale()).ServerFromAnotherBuild() }
+
+// ServerFromAnotherBuild says "The running server was started by another build of Gosthy."
+// in the language of msgs.
+func (msgs Messages) ServerFromAnotherBuild() string {
+	return Catalog.Format(msgs.locale, "serverFromAnotherBuild", nil)
+}
+
 // EndSessionsAndRestart says "End Sessions and Restart"
 // in the language the app shows.
 func EndSessionsAndRestart() string { return In(i18n.Locale()).EndSessionsAndRestart() }

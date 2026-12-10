@@ -582,20 +582,24 @@ func TestRestartSessionServer(t *testing.T) {
 	if digest == "" {
 		t.Fatal("could not read test executable")
 	}
-	fresh := session.Hello{Exe: exe, ExeTime: at, ExeDigest: digest}
+	fresh := session.Hello{Version: session.ProtocolVersion, Exe: exe, ExeTime: at, ExeDigest: digest}
 	stale := fresh
 	stale.ExeDigest = strings.Repeat("0", len(digest))
-	if restartSessionServer(fresh, "", false) {
+	stale.Dev = true
+	messages := locales.In("en")
+	if plan := serverRestartPlan(fresh, messages, false); plan.needed {
 		t.Fatal("a release build restarted a matching server")
 	}
-	if !restartSessionServer(fresh, "protocol", false) {
-		t.Fatal("a protocol mismatch did not restart the server")
+	old := fresh
+	old.Version = session.ProtocolVersion - 1
+	if plan := serverRestartPlan(old, messages, false); !plan.needed || !plan.ask {
+		t.Fatalf("a protocol mismatch did not ask to restart the server: %+v", plan)
 	}
-	if restartSessionServer(stale, "", false) {
+	if plan := serverRestartPlan(stale, messages, false); plan.needed {
 		t.Fatal("a release build restarted a server from another build")
 	}
-	if !restartSessionServer(stale, "", true) {
-		t.Fatal("a development build kept a server from another build")
+	if plan := serverRestartPlan(stale, messages, true); !plan.needed || plan.ask {
+		t.Fatalf("a development build did not replace its own server: %+v", plan)
 	}
 }
 

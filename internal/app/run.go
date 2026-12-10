@@ -170,15 +170,15 @@ func connectServer(locale string) (*session.Client, session.Hello, error) {
 		return nil, session.Hello{}, fmt.Errorf("Checking the session server: %w", err)
 	}
 	messages := locales.In(locale)
-	reason := serverProtocolMismatch(hello, messages)
-	if !restartSessionServer(hello, reason, mygo.IsDev()) {
+	restart := serverRestartPlan(hello, messages, mygo.IsDev())
+	if !restart.needed {
 		return client, hello, nil
 	}
-	if reason != "" {
+	if restart.ask {
 		result, dialogErr := mygo.Dialog.Message(mygo.MessageOptions{
 			Type:               mygo.MessageWarning,
 			Message:            messages.ServerRestartTitle(),
-			Detail:             messages.ServerRestartDetail(reason),
+			Detail:             messages.ServerRestartDetail(restart.reason),
 			Buttons:            []string{messages.Quit(), messages.EndSessionsAndRestart()},
 			DestructiveButtons: []int{1},
 		})
@@ -214,13 +214,38 @@ func serverProtocolMismatch(h session.Hello, messages locales.Messages) string {
 	return ""
 }
 
-// restartSessionServer reports whether the app restarts the running server
-// instead of attaching to it. A protocol mismatch always needs a restart; a
-// development build also restarts a server from the build before it, so its
-// changes apply. A release build keeps a server from before an update, with
-// its sessions, until the user restarts it in the settings.
-func restartSessionServer(h session.Hello, protocolReason string, dev bool) bool {
-	return protocolReason != "" || dev && staleServer(h)
+// serverRestart is what the app does with the server it found running.
+type serverRestart struct {
+	// needed replaces the server instead of attaching to it.
+	needed bool
+	// ask shows the reason and lets the user quit instead; a development
+	// build replaces its own server without one.
+	ask    bool
+	reason string
+}
+
+// serverRestartPlan decides whether to restart the running server, and
+// whether the user has to agree first. A protocol mismatch always needs a
+// restart, and a development build also replaces a server from the build
+// before it, so its changes apply. A release build keeps a server from before
+// an update, with its sessions, until the user restarts it in the settings.
+//
+// A development build replaces its own server silently, but never the one a
+// release started: that would end the release app's sessions behind the user,
+// as `mygo dev` launched from a release window used to do. A server too old to
+// report Dev is treated as the release's, so that mistake costs a dialog
+// rather than a session.
+func serverRestartPlan(h session.Hello, messages locales.Messages, dev bool) serverRestart {
+	if reason := serverProtocolMismatch(h, messages); reason != "" {
+		return serverRestart{needed: true, ask: true, reason: reason}
+	}
+	if !dev || !staleServer(h) {
+		return serverRestart{}
+	}
+	if h.Dev {
+		return serverRestart{needed: true}
+	}
+	return serverRestart{needed: true, ask: true, reason: messages.ServerFromAnotherBuild()}
 }
 
 // saveNow sends the layout to the server and waits for it to be kept.

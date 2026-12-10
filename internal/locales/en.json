@@ -22,6 +22,7 @@
   "serverRestartTitle": "The session server needs to restart",
   "serverRestartDetail": "{reason} Restarting ends all running terminal sessions. Quit to leave them running.",
   "quit": "Quit",
+  "serverFromAnotherBuild": "The running server was started by another build of Gosthy.",
   "endSessionsAndRestart": "End Sessions and Restart",
   "serverRestartPending": "The running server was started by another Gosthy version. Restart it to use this version; restarting ends all running terminal sessions.",
   "serverUptime": "pid {pid, number, ::group-off} · up {uptime}",

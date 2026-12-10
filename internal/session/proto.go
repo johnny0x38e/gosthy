@@ -133,10 +133,13 @@ type Hello struct {
 	Version int `json:"version"`
 	// BuildVersion is the Gosthy version of the running server process.
 	// Empty when an older server cannot report it.
-	BuildVersion string    `json:"buildVersion,omitempty"`
-	PID          int       `json:"pid"`
-	Started      time.Time `json:"started"`
-	Host         HostInfo  `json:"host"`
+	BuildVersion string `json:"buildVersion,omitempty"`
+	// Dev marks a server built from source, as `mygo dev` and `go run` do.
+	// Empty on a release build and on a server too old to report it.
+	Dev     bool      `json:"dev,omitempty"`
+	PID     int       `json:"pid"`
+	Started time.Time `json:"started"`
+	Host    HostInfo  `json:"host"`
 	// Exe, ExeTime and ExeDigest describe the executable at server startup.
 	Exe       string    `json:"exe,omitempty"`
 	ExeTime   time.Time `json:"exeTime,omitzero"`
