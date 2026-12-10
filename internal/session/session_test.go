@@ -1,3 +1,5 @@
+//go:build darwin || linux || windows
+
 package session
 
 import (
@@ -25,5 +27,21 @@ func TestSessionVersionMarksDevelopment(t *testing.T) {
 	mygo.App.SetVersion("")
 	if got := sessionVersion(); got != "dev" {
 		t.Fatalf("unpackaged version %q, want dev", got)
+	}
+}
+
+// TestSessionEnvStateDir checks what a shell may learn about the instance it
+// runs in: a directory of its own for hook callbacks, and never the app's own
+// GOSTHY_DIR, which a program started there would use to take the instance
+// over.
+func TestSessionEnvStateDir(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", "/state/dev")
+	t.Setenv("GOSTHY_STATE_DIR", "/stale/from/the/server")
+	env := sessionEnv("id", nil)
+	if got := envValue(env, "GOSTHY_STATE_DIR"); got != "/state/dev" {
+		t.Errorf("GOSTHY_STATE_DIR = %q, want the server's directory", got)
+	}
+	if got := envValue(env, "GOSTHY_DIR"); got != "" {
+		t.Errorf("session exported GOSTHY_DIR = %q", got)
 	}
 }

@@ -32,6 +32,9 @@ import (
 const appName = "Gosthy"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "-hook" {
+		useHookStateDir()
+	}
 	useStateDir()
 	// -server runs the session server; -hook handles AI agent hook callbacks;
 	// other arguments are AppKit's, as -NSWindowResizeTime, which it reads itself.
@@ -77,4 +80,21 @@ func useStateDir() {
 	// outside a packaged build follows the executable's name, not the app's.
 	// One directory for both keeps a development run out of the release's.
 	mygo.App.SetPath(mygo.PathUserData, dir)
+}
+
+// useHookStateDir points a hook callback at the instance whose session ran
+// it: the state directory that session's shell exports. Sessions started
+// before GOSTHY_STATE_DIR existed export GOSTHY_DIR instead, which wins when
+// both are there.
+func useHookStateDir() {
+	if os.Getenv("GOSTHY_DIR") != "" {
+		return
+	}
+	dir := os.Getenv("GOSTHY_STATE_DIR")
+	if dir == "" {
+		return
+	}
+	if err := os.Setenv("GOSTHY_DIR", dir); err != nil {
+		log.Printf("setting GOSTHY_DIR: %v", err)
+	}
 }

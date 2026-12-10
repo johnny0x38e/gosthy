@@ -207,3 +207,28 @@ func TestStateDir(t *testing.T) {
 		t.Fatalf("GOSTHY_DIR %q was replaced with %q", scratch, got)
 	}
 }
+
+// TestHookStateDir checks how a hook callback finds the instance whose session
+// ran it, including a session started before GOSTHY_STATE_DIR existed.
+func TestHookStateDir(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", "")
+	t.Setenv("GOSTHY_STATE_DIR", "/state/dev")
+	useHookStateDir()
+	if got := os.Getenv("GOSTHY_DIR"); got != "/state/dev" {
+		t.Fatalf("hook GOSTHY_DIR = %q, want the session's directory", got)
+	}
+
+	t.Setenv("GOSTHY_DIR", "/state/older-session")
+	t.Setenv("GOSTHY_STATE_DIR", "/state/dev")
+	useHookStateDir()
+	if got := os.Getenv("GOSTHY_DIR"); got != "/state/older-session" {
+		t.Fatalf("hook replaced the session's own GOSTHY_DIR with %q", got)
+	}
+
+	t.Setenv("GOSTHY_DIR", "")
+	t.Setenv("GOSTHY_STATE_DIR", "")
+	useHookStateDir()
+	if got := os.Getenv("GOSTHY_DIR"); got != "" {
+		t.Fatalf("hook outside a session chose %q", got)
+	}
+}
