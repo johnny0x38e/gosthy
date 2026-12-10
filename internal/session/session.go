@@ -202,8 +202,12 @@ func sessionEnv(id string, extra []string) []string {
 		"TERM_PROGRAM_VERSION="+sessionVersion(),
 		"GOSTHY_SESSION="+id,
 	)
+	// GOSTHY_STATE_DIR names the instance whose session this is, which a hook
+	// callback needs to reach its server. GOSTHY_DIR is the app's own choice:
+	// exporting it would let a program started here, `mygo dev` for one,
+	// inherit another instance's directory and take its sessions over.
 	if dir := os.Getenv("GOSTHY_DIR"); dir != "" {
-		env = append(env, "GOSTHY_DIR="+dir)
+		env = append(env, "GOSTHY_STATE_DIR="+dir)
 	}
 	if !hasLang {
 		env = append(env, "LANG=en_US.UTF-8")
