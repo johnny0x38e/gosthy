@@ -1123,17 +1123,12 @@ func stylePaneCard(
 		shadow = k.ShadowFocused
 	}
 	// Opaque comfortable cards draw no border line; their shadow sets them
-	// apart from the window. Glass cards get the soft rim of the material
-	// instead, and the square Settings sheet keeps its edge when it is
-	// opaque and its window is active.
+	// apart from the window. Glass cards get the soft rim of the material.
 	glassRim := radius > 0 && strength > 0
-	sheetEdge := radius == 0 && strength == 0 && focused
-	if glassRim || sheetEdge || veil.A > 0 {
+	if glassRim || veil.A > 0 {
 		card.DrawOver(func(p *ui.Painter, r ui.Rect) {
 			if glassRim {
 				paintGlassSurfaceEdge(p, r, radius, strength)
-			} else if sheetEdge {
-				p.Stroke(r, k.CardBorderFocused, radius, 0.5)
 			}
 			if veil.A > 0 {
 				p.Fill(r, veil, radius)
