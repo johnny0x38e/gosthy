@@ -130,7 +130,7 @@ func (a *App) setTermCursorBlink(blink bool) {
 // reattaches, so the cursor keeps both.
 func (a *App) applyCursorShape() {
 	shape := theme.CursorShape(theme.TermCursor(config.Prefs.TermCursor), config.Prefs.TermCursorBlink)
-	sequence := []byte(fmt.Sprintf("\x1b[%d q", shape))
+	sequence := fmt.Appendf(nil, "\x1b[%d q", shape)
 	for _, tab := range a.tabs {
 		for _, pane := range tab.panes() {
 			if pane.stream != nil {

@@ -168,8 +168,7 @@ func BenchmarkWatchProgramColors(b *testing.B) {
 	p := &Pane{}
 	b.SetBytes(int64(len(chunk)))
 	b.ReportAllocs()
-	b.ResetTimer()
-	for range b.N {
+	for b.Loop() {
 		p.watchProgramColors(chunk)
 	}
 }
