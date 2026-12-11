@@ -20,22 +20,13 @@ const (
 	tabMinW = 120
 )
 
-// htab is the horizontal tab strip (tabs on top or bottom). Windows
-// follows the 36 DIP caption row; macOS and Linux keep the original
-// track/tab/tile/chip sizes, centered in the 48 DIP chrome row. The
-// sidebar does not use these sizes.
+// htab holds the sizes of the horizontal tab strip.
 type htab struct {
 	item, sep, label, chip    float32
 	tileW, tileH, peek, glyph float32
 }
 
 func htabMetrics() htab {
-	if windowsChrome { // runtime.GOOS == "windows"
-		return htab{
-			item: 24, sep: 14, label: 13, chip: 20,
-			tileW: paneTileW, tileH: paneTileH, peek: 4, glyph: 10,
-		}
-	}
 	return htab{
 		item: 28, sep: 16, label: 13.5, chip: 22,
 		tileW: tileW, tileH: tileH, peek: tileStep, glyph: tileGlyph,

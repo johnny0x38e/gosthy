@@ -10,6 +10,14 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+### English
+
+- Use the Linux-style 48 DIP title row on Windows, with matching tabs and settings layout. Window controls stay clear of pane and sidebar actions, including in narrow splits and sidebars.
+
+### 简体中文
+
+- Windows 改用与 Linux 一致的 48 DIP 标题行、标签和设置窗口布局。窗口控制按钮会避开窗格与侧栏操作，窄分屏和窄侧栏也可使用这些操作。
+
 ## [v0.2.6] - 2026-12-11
 
 ### English

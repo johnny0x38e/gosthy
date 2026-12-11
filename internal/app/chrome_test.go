@@ -13,7 +13,6 @@ import (
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
-// A caption above the panes leaves their buttons at the edge of the card.
 func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	previous := windowsChrome
@@ -24,7 +23,6 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	bar := ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH}
 	tt.SetSize(width, 400)
 	tt.SetTitleBar(bar)
-	// Check the menu position on a pane in a split tab.
 	a.split(false)
 	tt.Frame()
 
@@ -34,22 +32,22 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 			config.Prefs.PaneStyle = style
 			tt.Frame()
 			settleSidebar(tt)
-			// Pane bounds are sampled from the preceding layout.
 			tt.Frame()
-			title, titleOK := tt.AccessByRole(ui.RoleBanner, "Title Bar")
 			paneActions, actionsOK := tt.Find("Pane Actions")
 			pane := a.tab().Focus.bounds
-			wantH := bar.Bottom
-			if !titleOK || title.Bounds.Y != 0 || title.Bounds.H != wantH || abs(pane.Y-wantH) > 0.5 {
-				t.Errorf("%s/%s: caption %+v should end at the top of pane %+v", position, style, title.Bounds, pane)
+			wantY := paneInset()
+			if position == config.TabBarTop {
+				wantY = titleH
 			}
-			if !actionsOK || paneActions.Y < wantH || abs(paneActions.X+paneActions.W-(pane.X+pane.W-8)) > 0.5 {
-				t.Errorf("%s/%s: Pane Actions %+v should sit at the right of pane %+v",
-					position, style, paneActions, pane)
+			if abs(pane.Y-wantY) > 0.5 {
+				t.Errorf("%s/%s: pane %+v starts at %v, want %v", position, style, pane, pane.Y, wantY)
+			}
+			if !actionsOK || paneActions.Y < bar.Bottom && paneActions.X+paneActions.W > width-bar.Right {
+				t.Errorf("%s/%s: Pane Actions %+v overlap the window controls", position, style, paneActions)
 			}
 			if position == config.TabBarTop {
 				button, ok := tt.Find("Settings")
-				if !ok || abs(midY(button)-wantH/2) > 0.5 || button.X+button.W > width-bar.Right {
+				if !ok || abs(midY(button)-bar.Bottom/2) > 0.5 || button.X+button.W > width-bar.Right {
 					t.Errorf(
 						"%s/%s: settings button %+v overlaps caption buttons or leaves the title row",
 						position,
@@ -61,7 +59,7 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 			if config.Prefs.VerticalTabs() {
 				assertSidebarActionOrder(t, tt, position == config.TabBarRight)
 				toggle, ok := tt.Find("Toggle Sidebar")
-				if !ok || abs(midY(toggle)-bar.Bottom/2) > 0.5 || toggle.X+toggle.W > width-bar.Right {
+				if !ok || toggle.Y < bar.Bottom && toggle.X+toggle.W > width-bar.Right {
 					t.Errorf(
 						"%s/%s: sidebar toggle %+v overlaps caption buttons or leaves the title row",
 						position,
@@ -74,8 +72,8 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 						t.Fatal(err)
 					}
 					settleSidebar(tt)
-					if got, ok := tt.Find("Toggle Sidebar"); !ok || got != toggle || !config.Prefs.SidebarCollapsed {
-						t.Errorf("%s/%s: toggle moved or failed to collapse the sidebar", position, style)
+					if _, ok := tt.Find("Toggle Sidebar"); !ok || !config.Prefs.SidebarCollapsed {
+						t.Errorf("%s/%s: toggle missing or failed to collapse the sidebar", position, style)
 					}
 					config.Prefs.SidebarCollapsed = false
 				}
@@ -95,8 +93,33 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	settings.SetTitleBar(bar)
 	settings.Frame()
 	sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
-	if !ok || abs(sheet.Bounds.Y-bar.Bottom) > 0.5 {
-		t.Errorf("settings sheet %+v should start below the caption", sheet.Bounds)
+	if !ok || abs(sheet.Bounds.Y) > 0.5 {
+		t.Errorf("settings sheet %+v should extend to the top", sheet.Bounds)
+	}
+	heading, ok := settings.AccessByRole(ui.RoleHeading, "Interface")
+	if !ok || heading.Bounds.X+heading.Bounds.W > width-bar.Right {
+		t.Errorf("settings heading %+v overlaps the window controls", heading.Bounds)
+	}
+}
+
+func TestWindowControlsClearNarrowOverlayPane(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarBottom
+	config.Prefs.PaneStyle = config.PaneCompact
+	tt.SetSize(640, 400)
+	tt.SetTitleBar(ui.TitleBar{Height: titleH, Right: 138, Bottom: titleH})
+	a.split(false)
+	p := a.tab().Focus
+	p.chromePad = overlayChromePad()
+	for range 3 {
+		tt.Frame()
+	}
+	actions, ok := tt.Find("Pane Actions")
+	if !ok || actions.Y < titleH && actions.X+actions.W > 640-138 {
+		t.Fatalf("overlay pane actions %+v overlap the window controls", actions)
+	}
+	if p.bounds.Y >= titleH {
+		t.Errorf("pane %+v should extend beneath the title bar", p.bounds)
 	}
 }
 
@@ -122,14 +145,12 @@ func TestWindowsCompactDividers(t *testing.T) {
 		t.Fatal("comfortable Windows chrome drew a tab bar divider")
 	}
 
-	windowsChrome = false
 	config.Prefs.PaneStyle = config.PaneCompact
 	tt.Frame()
 	settleSidebar(tt)
 	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider"); ok {
-		t.Fatal("non-Windows compact sidebar chrome drew a caption divider")
+		t.Fatal("compact sidebar drew a caption divider")
 	}
-	windowsChrome = true
 
 	checkCaption := func(t *testing.T, wantX, wantW, wantY float32) {
 		t.Helper()
@@ -148,31 +169,6 @@ func TestWindowsCompactDividers(t *testing.T) {
 		}
 	}
 
-	config.Prefs.TabBarPosition = config.TabBarLeft
-	config.Prefs.SidebarCollapsed = false
-	tt.Frame()
-	settleSidebar(tt)
-	nav, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions")
-	if !ok {
-		t.Fatal("missing left sidebar")
-	}
-	checkCaption(t, nav.Bounds.W, float32(width)-nav.Bounds.W, bar.Bottom)
-
-	config.Prefs.TabBarPosition = config.TabBarRight
-	tt.Frame()
-	settleSidebar(tt)
-	nav, ok = tt.AccessByRole(ui.RoleNavigation, "Sessions")
-	if !ok {
-		t.Fatal("missing right sidebar")
-	}
-	checkCaption(t, 0, float32(width)-nav.Bounds.W, bar.Bottom)
-
-	config.Prefs.TabBarPosition = config.TabBarLeft
-	config.Prefs.SidebarCollapsed = true
-	tt.Frame()
-	settleSidebar(tt)
-	checkCaption(t, 0, width, bar.Bottom)
-
 	config.Prefs.SidebarCollapsed = false
 	config.Prefs.TabBarPosition = config.TabBarTop
 	tt.Frame()
@@ -180,13 +176,8 @@ func TestWindowsCompactDividers(t *testing.T) {
 
 	config.Prefs.TabBarPosition = config.TabBarBottom
 	tt.Frame()
-	caption, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider")
-	if !ok {
-		t.Fatal("tabs on bottom missing Caption Divider")
-	}
-	if abs(caption.Bounds.X) > 0.5 || abs(caption.Bounds.W-width) > 0.5 ||
-		abs(caption.Bounds.Y-bar.Bottom) > 0.5 || abs(caption.Bounds.H-1) > 0.5 {
-		t.Errorf("tabs on bottom Caption Divider %+v, want full width at y=%v", caption.Bounds, bar.Bottom)
+	if _, ok := tt.AccessByRole(ui.RoleSeparator, "Caption Divider"); ok {
+		t.Error("tabs on bottom drew a caption divider")
 	}
 	tabLine, ok := tt.AccessByRole(ui.RoleSeparator, "Tab Bar Divider")
 	if !ok {
@@ -393,16 +384,16 @@ func TestWindowsChromeRowsMatchCaptionHeight(t *testing.T) {
 	config.Prefs.TabBarPosition = config.TabBarLeft
 	tt.Frame()
 	settleSidebar(tt)
-	title, ok := tt.AccessByRole(ui.RoleBanner, "Title Bar")
-	if !ok || abs(title.Bounds.H-windowsTitleH) > 0.5 {
-		t.Fatalf("sidebar caption %+v, want height %v after switching from tabs on top", title.Bounds, windowsTitleH)
+	toggle, ok := tt.Find("Toggle Sidebar")
+	if !ok || abs(midY(toggle)-titleH/2) > 0.5 {
+		t.Fatalf("sidebar toggle %+v, want centered at %v", toggle, float32(titleH)/2)
 	}
 
 	config.Prefs.TabBarPosition = config.TabBarBottom
 	tt.Frame()
-	title, ok = tt.AccessByRole(ui.RoleBanner, "Title Bar")
-	if !ok || abs(title.Bounds.H-windowsTitleH) > 0.5 {
-		t.Fatalf("tabs on bottom caption %+v, want height %v", title.Bounds, windowsTitleH)
+	pane, ok := tt.Find("Pane Actions")
+	if !ok || abs(midY(pane)-titleH/2) > 0.5 {
+		t.Fatalf("pane actions %+v, want centered at %v", pane, float32(titleH)/2)
 	}
 	assertTabStripInRow(t, tt, a, float32(height)-windowsTitleH, windowsTitleH)
 
@@ -484,10 +475,10 @@ func TestHorizontalTabStripPlatformMetrics(t *testing.T) {
 
 	windowsChrome = true
 	got := htabMetrics()
-	if got.item != 24 || tabTrackH() != 28 || got.chip != 20 || got.label != 13 ||
-		got.tileW != paneTileW || got.tileH != paneTileH || got.sep != 14 {
-		t.Errorf("Windows htab %+v track=%v, want item=24 track=28 chip=20 label=13 tiles=%vx%v sep=14",
-			got, tabTrackH(), paneTileW, paneTileH)
+	if got.item != 28 || tabTrackH() != 32 || got.chip != 22 || got.label != 13.5 ||
+		got.tileW != tileW || got.tileH != tileH || got.sep != 16 {
+		t.Errorf("Windows htab %+v track=%v, want item=28 track=32 chip=22 label=13.5 tiles=%vx%v sep=16",
+			got, tabTrackH(), tileW, tileH)
 	}
 
 	windowsChrome = false
