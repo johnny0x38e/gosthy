@@ -19,11 +19,10 @@ import (
 )
 
 const (
-	gap                       = 8  // around the panes, and between stacked ones, in comfortable style
-	titleH                    = 48 // macOS/Linux title bar and bottom tab strip
-	windowsTitleH             = 36 // Windows caption row and bottom tab strip
-	windowsComfortableChromeH = 52 // Windows pane-header math; caption stays 36
-	cardR                     = 12 // the panes' corners in comfortable style
+	gap           = 8  // around the panes, and between stacked ones, in comfortable style
+	titleH        = 48 // title bar and bottom tab strip
+	windowsTitleH = titleH
+	cardR         = 12 // the panes' corners in comfortable style
 	// linuxWindowR rounds the window's corners on Linux, where the window
 	// manager decorates neither a hidden title bar nor a transparent window
 	// and MyGo cuts the content to the radius itself. macOS and Windows 11
@@ -59,7 +58,6 @@ const (
 	// in rows of different heights.
 	paneContentGap             = 6
 	headerH                    = 33 // pane headers away from the window edge
-	compactChromeH             = 39
 	trafficLightFrameH         = 14 // AppKit's standard window button height
 	trafficLightNudge  float32 = 0  // disc centering, measured from the rendered title row
 	trafficLightX              = 16
@@ -70,26 +68,8 @@ const (
 	scrollbarReveal            = 1000 * time.Millisecond
 )
 
-// mainChromeH sets the window-relative centerline of the top row.
-// macOS and Linux use titleH (48) in every layout so traffic lights,
-// host, tabs, and chrome actions share y=24. Windows pane-header math
-// stays on the previous 52/39/49 heights; the caption row is 36.
-func mainChromeH() float32 {
-	if windowsChrome {
-		position := config.Prefs.TabBar()
-		switch {
-		case position == config.TabBarTop:
-			return windowsComfortableChromeH
-		case compactPanes():
-			return compactChromeH
-		case position == config.TabBarBottom:
-			return headerH + 2*paneInset()
-		default:
-			return windowsComfortableChromeH
-		}
-	}
-	return titleH
-}
+// mainChromeH keeps the top row centered on the window controls.
+func mainChromeH() float32 { return titleH }
 
 // trafficLightY gives the top of the AppKit button frame for a title row.
 func trafficLightY(chromeHeight float32) float32 {
@@ -173,22 +153,7 @@ const copiedToastTime = 2 * time.Second
 
 var windowsChrome = runtime.GOOS == "windows"
 
-func windowsTitleHeight(c *ui.Context) float32 {
-	bar := c.TitleBar()
-	if windowsChrome && bar.Right > 0 {
-		return bar.Bottom
-	}
-	return 0
-}
-
-// chromeRowH is the top caption/title row and the bottom tab strip:
-// Windows native caption height, otherwise titleH.
-func chromeRowH(c *ui.Context) float32 {
-	if h := windowsTitleHeight(c); h > 0 {
-		return h
-	}
-	return titleH
-}
+func chromeRowH() float32 { return titleH }
 
 func windowTitleRow(c *ui.Context, height float32) ui.Element {
 	return ui.Row(c).
@@ -224,17 +189,10 @@ func paneRadius() float32 {
 
 // overlayHeaderH is the overlay header row a top pane actually draws.
 // Tabs on top always use headerH (33) in both pane styles. Sidebar layouts
-// use paneChromeH so the row stays on the window chrome centerline: unix
-// compact is 48 DIP, comfortable is 32 after the card inset. Windows
-// caption layouts keep headerH, matching paneHeader when window controls
-// sit in the caption. overlayChromePad follows this height so the
+// use paneChromeH so the row stays on the window chrome centerline.
+// overlayChromePad follows this height so the
 // header-to-grid gap does not jump when toggling compact and comfortable.
-func overlayHeaderH() float32 {
-	if windowsChrome && config.Prefs.TabBar() != config.TabBarTop {
-		return headerH
-	}
-	return paneChromeH(true)
-}
+func overlayHeaderH() float32 { return paneChromeH(true) }
 
 // overlayChromePad is how far the grid sits below the pane top, in DIPs.
 // The overlay header occupies this band; a full-screen program's colors
@@ -289,9 +247,6 @@ func (a *App) layout(c *ui.Context, k *theme.Colors) {
 		a.sidebarSlotW = 0
 	}
 	position := config.Prefs.TabBar()
-	if height := windowsTitleHeight(c); height > 0 && position != config.TabBarTop {
-		a.windowsTitleBar(c, k, height)
-	}
 	switch position {
 	case config.TabBarTop:
 		a.titleBar(c, k)
@@ -301,27 +256,6 @@ func (a *App) layout(c *ui.Context, k *theme.Colors) {
 		a.bottomTabs(c, k)
 	default:
 		a.splitLayout(c, k)
-	}
-}
-
-func (a *App) windowsTitleBar(c *ui.Context, k *theme.Colors, height float32) {
-	rightInset := c.TitleBar().Right + 8
-	row := windowTitleRow(c, height).Padding(0, rightInset, 0, 12).AlignItems(ui.Center)
-	if a.chromePaints(c) {
-		row.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
-	}
-	if config.Prefs.TabBar() == config.TabBarRight {
-		row.Justify(ui.End)
-	}
-	if config.Prefs.VerticalTabs() {
-		inset := float32(12)
-		if config.Prefs.TabBar() == config.TabBarRight {
-			inset = rightInset
-		}
-		row.Children(func() {
-			ui.Row(c).Width(max(sidebarWidth()-inset, 3*chromeBtn+2*sidebarHeaderGap)).
-				MaxWidthPercent(100).AlignItems(ui.Center).Children(func() { a.sidebarActions(c, k) })
-		})
 	}
 }
 
@@ -345,37 +279,18 @@ func (a *App) splitLayout(c *ui.Context, k *theme.Colors) {
 // compactDividers paints the 1 DIP horizontal PaneDivider lines that
 // join the sidebar split on compact panes. Comfortable style draws none.
 // Tabs on top: a full-width line under the chrome/tab row. Tabs on
-// bottom: a line along the top of the bottom tab bar, and on Windows a
-// line under the empty caption. Sidebar layouts: Windows keeps the
-// caption-to-workspace line; macOS and Linux draw none.
+// bottom: a line along the top of the bottom tab bar.
 func (a *App) compactDividers(c *ui.Context, k *theme.Colors) {
 	if !compactPanes() {
 		return
 	}
-	captionH := windowsTitleHeight(c)
-	rowH := chromeRowH(c)
+	rowH := chromeRowH()
 	position := config.Prefs.TabBar()
 	switch position {
 	case config.TabBarTop:
 		chromeHRule(c, k, "Caption Divider", 0, 0, rowH)
 	case config.TabBarBottom:
-		if captionH > 0 {
-			chromeHRule(c, k, "Caption Divider", 0, 0, captionH)
-		}
 		chromeHRule(c, k, "Tab Bar Divider", 0, 0, a.viewRect.H-rowH)
-	default:
-		if captionH == 0 {
-			return
-		}
-		left, right := float32(0), float32(0)
-		if a.sidebarVisible() {
-			if position == config.TabBarLeft {
-				left = a.sidebarSlotW
-			} else {
-				right = a.sidebarSlotW
-			}
-		}
-		chromeHRule(c, k, "Caption Divider", left, right, captionH)
 	}
 }
 
@@ -397,7 +312,7 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 	col := ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).Role(ui.RoleMain).Label(locales.In(c.Locale()).Terminal())
 	if inset > 0 {
 		position := config.Prefs.TabBar()
-		if position == config.TabBarTop || windowsTitleHeight(c) > 0 {
+		if position == config.TabBarTop {
 			top = 0
 		}
 		switch position {
@@ -439,7 +354,7 @@ const (
 )
 
 func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
-	bar := ui.Row(c).Height(chromeRowH(c)).Padding(0, 10).Gap(bottomTabRowGap).AlignItems(ui.Center).DragWindow()
+	bar := ui.Row(c).Height(chromeRowH()).Padding(0, 10).Gap(bottomTabRowGap).AlignItems(ui.Center).DragWindow()
 	if a.chromePaints(c) {
 		bar.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 	}
@@ -454,7 +369,7 @@ func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
 // titleBar draws the host, tabs and actions when tabs are at the top.
 func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 	bar := c.TitleBar()
-	row := windowTitleRow(c, chromeRowH(c)).
+	row := windowTitleRow(c, chromeRowH()).
 		Padding(0, max(bar.Right, 10), 0, chromeLeft(bar)).
 		Gap(topTabRowGap).
 		AlignItems(ui.Center)
@@ -696,9 +611,6 @@ func (a *App) node(c *ui.Context, k *theme.Colors, t *Tab, n *Node, atTop, lead,
 		if compact {
 			div.ZIndex(1).Background(k.PaneDivider)
 			header := paneChromeH(atTop)
-			if windowsTitleHeight(c) > 0 {
-				header = headerH
-			}
 			div.Children(func() {
 				hit = ui.Box(c.Key("divider-hit")).
 					Absolute().
@@ -830,6 +742,16 @@ func hideScrollbar(t *ui.Theme) {
 	t.ScrollbarStyle = s
 }
 
+// paneControlsOverlap is the part of a top pane covered by window controls.
+func paneControlsOverlap(c *ui.Context, p *Pane, atTop bool) float32 {
+	bar := c.TitleBar()
+	if !atTop || config.Prefs.TabBar() == config.TabBarTop || bar.Right == 0 || p.bounds.W <= 0 {
+		return 0
+	}
+	width, _ := c.Size()
+	return min(p.bounds.W, max(p.bounds.X+p.bounds.W-(width-bar.Right), 0))
+}
+
 // paneCard draws a pane: a card with a header over its terminal. The
 // header overlays the view so TUI colors fill the chrome band.
 func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, lead, rightmost bool) ui.Element {
@@ -861,22 +783,28 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 	// The header sits on the terminal: the view fills the card, the grid
 	// starts below the buttons, and PaddingExtend fills the chrome band.
 	overlay := p.chromePad > 0
+	headerOffset := float32(0)
+	bar := c.TitleBar()
+	if overlap := paneControlsOverlap(c, p, atTop); overlap > 0 && p.bounds.W-overlap < 96 {
+		// A narrow split can sit almost entirely under the window controls.
+		headerOffset = max(bar.Bottom-p.bounds.Y, 0)
+	}
 	headerK := k
 	if overlay {
 		headerK = a.overlayHeaderColors(c, p)
 	}
 	card.Children(func() {
+		if headerOffset > 0 {
+			ui.Box(c).Height(headerOffset).Shrink(0)
+		}
 		if !overlay {
-			a.paneHeader(c, headerK, t, p, focused, atTop, lead, rightmost)
+			a.paneHeader(c, headerK, t, p, focused, atTop, lead, rightmost, headerOffset)
 		}
 		body := ui.Box(c).Grow(1).MinHeight(0)
 		body.Children(func() {
 			lift := float32(0)
 			if !overlay {
 				header := paneChromeH(atTop)
-				if windowsTitleHeight(c) > 0 {
-					header = headerH
-				}
 				// Pull the grid into the header so the first line sits just
 				// below the buttons.
 				lift = max((header-float32(chromeBtn))/2+terminalPadY-paneContentGap, 0)
@@ -884,7 +812,7 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 			a.paneTerminal(c, t, p, palette, lift, 0)
 		})
 		if overlay {
-			a.paneHeader(c, headerK, t, p, focused, atTop, lead, rightmost)
+			a.paneHeader(c, headerK, t, p, focused, atTop, lead, rightmost, headerOffset)
 		}
 	})
 	p.bounds = card.Bounds()
@@ -1267,7 +1195,7 @@ func (a *App) paneHeader(
 	k *theme.Colors,
 	t *Tab,
 	p *Pane,
-	focused, atTop, lead, rightmost bool,
+	focused, atTop, lead, rightmost bool, headerOffset float32,
 ) {
 	name, detail := p.label()
 	prog := programs.Of(p.info.Program)
@@ -1276,23 +1204,17 @@ func (a *App) paneHeader(
 	}
 	pad := a.paneLead(c, lead)
 	position := config.Prefs.TabBar()
-	windowControlsAbove := windowsTitleHeight(c) > 0
-	showToggle := !windowControlsAbove && config.Prefs.VerticalTabs() && !a.sidebarVisible() && !a.sidebarHeaderFits(c)
+	showToggle := config.Prefs.VerticalTabs() && !a.sidebarVisible() && !a.sidebarHeaderFits(c)
 	rowH := paneChromeH(atTop)
-	if windowControlsAbove {
-		rowH = headerH
-	}
 	// A full-height drag target keeps presses from reaching the pane card.
-	dragChrome := atTop && position != config.TabBarTop && !windowControlsAbove
+	dragChrome := atTop && position != config.TabBarTop && headerOffset == 0
 	right := float32(8)
-	if dragChrome && rightmost && (position != config.TabBarRight || !a.sidebarVisible()) {
-		// The top-right pane meets the window controls: keep its
-		// buttons left of them.
-		right += c.TitleBar().Right
+	if overlap := paneControlsOverlap(c, p, atTop); dragChrome && overlap > 0 {
+		right += overlap + paneInset()
 	}
 	h := ui.Row(c).Height(rowH).Padding(0, right, 0, pad).Gap(paneHeaderGap).AlignItems(ui.Center).MinWidth(0)
 	if p.chromePad > 0 {
-		h.Absolute().Top(0).Left(0).Right(0)
+		h.Absolute().Top(headerOffset).Left(0).Right(0)
 	}
 	if dragChrome {
 		h.DragWindow()

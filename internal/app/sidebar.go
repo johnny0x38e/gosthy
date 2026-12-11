@@ -241,11 +241,7 @@ func (a *App) sidebar(c *ui.Context, k *theme.Colors) {
 	}
 	h := col.Bounds().H
 	col.Role(ui.RoleNavigation).Label(locales.In(c.Locale()).Sessions()).Children(func() {
-		var headerHeight float32
-		if windowsTitleHeight(c) == 0 {
-			headerHeight = mainChromeH()
-			a.sidebarHeader(c, k)
-		}
+		headerHeight := a.sidebarHeader(c, k)
 		ui.Column(c).Width(full).Shrink(0).MinHeight(0).
 			Padding(0, 0, padBottom, 0).Children(func() {
 			a.sidebarHost(c, k)
@@ -345,18 +341,23 @@ func (a *App) sidebarHeaderFits(c *ui.Context) bool {
 	return a.sidebarSlotW >= left+3*chromeBtn+2*sidebarHeaderGap+right-0.5
 }
 
-func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) {
+func (a *App) sidebarHeader(c *ui.Context, k *theme.Colors) float32 {
 	left, right := a.sidebarHeaderInsets(c)
+	if !a.sidebarHeaderFits(c) {
+		ui.Row(c).FillWidth().Height(mainChromeH()).DragWindow()
+		ui.Row(c).FillWidth().Height(mainChromeH()).Padding(0, sidebarPadRight(), 0, sidebarPadLeft()).
+			AlignItems(ui.Center).DragWindow().Children(func() { a.sidebarActions(c, k) })
+		return 2 * mainChromeH()
+	}
 	row := ui.Row(c).FillWidth().Height(mainChromeH()).Padding(0, right, 0, left).
 		AlignItems(ui.Center).DragWindow()
 	if config.Prefs.TabBar() == config.TabBarRight {
 		row.Justify(ui.End)
 	}
 	row.Children(func() {
-		if a.sidebarHeaderFits(c) {
-			a.sidebarActions(c, k)
-		}
+		a.sidebarActions(c, k)
 	})
+	return mainChromeH()
 }
 
 func (a *App) sidebarActions(c *ui.Context, k *theme.Colors) {

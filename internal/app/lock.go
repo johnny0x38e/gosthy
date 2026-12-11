@@ -208,9 +208,9 @@ func (a *App) lockScreen(c *ui.Context, k *theme.Colors, win *mygo.Window) {
 	unavailable := systemAuth() != nil
 	ui.Column(c.Key("lock-screen")).Fill().Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B)).
 		ObserveInput(a.noteInput).Children(func() {
-		windowTitleRow(c, chromeRowH(c))
+		windowTitleRow(c, chromeRowH())
 		ui.Column(c).Grow(1).FillWidth().MinHeight(0).AlignItems(ui.Center).Justify(ui.Center).Gap(10).
-			Padding(0, 24, chromeRowH(c), 24).Role(ui.RoleMain).Label(messages.GosthyIsLocked()).Children(func() {
+			Padding(0, 24, chromeRowH(), 24).Role(ui.RoleMain).Label(messages.GosthyIsLocked()).Children(func() {
 			ui.Box(c).Size(56, 56).Radius(28).Background(k.Hover).Center().Children(func() {
 				ui.Icon(c, programs.Icon("lock")).Size(26, 26).TextColor(k.Text)
 			})

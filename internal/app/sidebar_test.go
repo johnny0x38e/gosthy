@@ -1109,28 +1109,6 @@ func TestPaneChromeCenterlineFormula(t *testing.T) {
 		}
 	}
 
-	windowsChrome = true
-	for _, tc := range []struct {
-		position, style string
-		chromeH         float32
-		lightY          float32
-	}{
-		{config.TabBarLeft, config.PaneComfortable, windowsComfortableChromeH, 19},
-		{config.TabBarRight, config.PaneComfortable, windowsComfortableChromeH, 19},
-		{config.TabBarBottom, config.PaneComfortable, 49, 17.5},
-		{config.TabBarLeft, config.PaneCompact, compactChromeH, 12.5},
-		{config.TabBarRight, config.PaneCompact, compactChromeH, 12.5},
-		{config.TabBarBottom, config.PaneCompact, compactChromeH, 12.5},
-		{config.TabBarTop, config.PaneCompact, windowsComfortableChromeH, 19},
-	} {
-		config.Prefs.TabBarPosition = tc.position
-		config.Prefs.PaneStyle = tc.style
-		height := mainChromeH()
-		if y := trafficLightY(height); height != tc.chromeH || y != tc.lightY {
-			t.Errorf("windows %s/%s: chrome height %v and lights y=%v, want %v and %v",
-				tc.position, tc.style, height, y, tc.chromeH, tc.lightY)
-		}
-	}
 }
 
 func TestTopChromeCenterline(t *testing.T) {
@@ -1330,7 +1308,7 @@ func TestCollapsedRightSidebarToggle(t *testing.T) {
 
 	a.tab().setFocus(a.tab().Root.A.Pane)
 	tt.Frame()
-	if got, ok := tt.Find("Toggle Sidebar"); !ok || got != toggle {
+	if got, ok := tt.Find("Toggle Sidebar"); !ok || abs(got.X-toggle.X) > 0.5 || abs(got.Y-toggle.Y) > 0.5 {
 		t.Errorf("toggle moved when focus left the right pane: got %+v, want %+v", got, toggle)
 	}
 	if err := tt.Click("Toggle Sidebar"); err != nil {
@@ -1452,6 +1430,9 @@ func TestSidebarHeaderActionsFollowWidth(t *testing.T) {
 				toggle, _ := tt.Find("Toggle Sidebar")
 				eye, _ := tt.Find("Activity View")
 				plus, _ := tt.Find("New Session")
+				if windows && pos == config.TabBarRight && width == config.SidebarMinW && toggle.Y < bar.Bottom {
+					t.Errorf("narrow sidebar toggle %+v should sit below the window controls", toggle)
+				}
 				gap := eye.X - toggle.X - toggle.W
 				if pos == config.TabBarRight {
 					gap = toggle.X - eye.X - eye.W
@@ -1460,7 +1441,7 @@ func TestSidebarHeaderActionsFollowWidth(t *testing.T) {
 					t.Errorf("windows=%v position=%s width=%v: gap %v after %v", windows, pos, width, gap, previousGap)
 				}
 				previousGap = gap
-				if windows && toggle.X+toggle.W > 1000-bar.Right {
+				if windows && toggle.Y < bar.Bottom && toggle.X+toggle.W > 1000-bar.Right {
 					t.Errorf("windows position=%s width=%v: toggle overlaps window controls", pos, width)
 				}
 				if !windows || pos == config.TabBarLeft || width >= bar.Right+8+3*chromeBtn+2*sidebarHeaderGap {

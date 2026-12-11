@@ -556,7 +556,7 @@ func (a *App) settingsView(c *ui.Context) {
 	k := a.windowColors(c)
 	m := settingsStyle()
 	styleWindowBackground(c, a.settingsWin, k.Bg, k.CardBorder, config.Prefs.Glass(), nil, nil)
-	if runtime.GOOS == "windows" && a.settingsWin != nil && a.shortcutRecording == nil {
+	if windowsChrome && a.settingsWin != nil && a.shortcutRecording == nil {
 		win := a.settingsWin
 		closeKey := cmdClosePane.binding()
 		if config.Prefs.Shortcuts[cmdClosePane.ID] == "" {
@@ -574,9 +574,6 @@ func (a *App) settingsView(c *ui.Context) {
 		return
 	}
 	ui.Column(c).Fill().ObserveInput(a.noteInput).Children(func() {
-		if height := windowsTitleHeight(c); height > 0 {
-			windowTitleRow(c, height)
-		}
 		ui.Row(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
 			a.settingsSidebar(c, k, m)
 			ui.Column(c).Grow(1).FillHeight().MinWidth(0).Padding(m.outer).Children(func() {
@@ -599,13 +596,11 @@ func (a *App) settingsSidebar(c *ui.Context, k *theme.Colors, m settingsMetrics)
 	nav := ui.Column(c.Key("settings-navigation")).Width(m.sidebarW).FillHeight().Shrink(0).
 		Role(ui.RoleNavigation).Label(locales.In(c.Locale()).Settings())
 	nav.Children(func() {
-		if windowsTitleHeight(c) == 0 {
-			ui.Row(c).
-				Height(settingsChromeH(c)).
-				DragWindow().
-				Role(ui.RoleBanner).
-				Label(locales.In(c.Locale()).TitleBar())
-		}
+		ui.Row(c).
+			Height(settingsChromeH(c)).
+			DragWindow().
+			Role(ui.RoleBanner).
+			Label(locales.In(c.Locale()).TitleBar())
 		ui.Column(c).FillWidth().Padding(m.topContentOffset, m.sidebarXPad, 0, m.sidebarXPad).
 			Gap(m.navGap).Children(func() {
 			a.settingsSearchField(c, k)
@@ -713,16 +708,15 @@ func (a *App) settingsHeader(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 	if strings.TrimSpace(a.settingsQuery) != "" {
 		label = messages.SearchResults()
 	}
-	row := ui.Row(c.Key("settings-header")).Height(settingsChromeH(c)-2*m.outer).Padding(0, 10, 0, m.contentX).
-		Gap(12).AlignItems(ui.Center).Role(ui.RoleBanner).Label(messages.Settings())
-	if windowsTitleHeight(c) == 0 {
-		row.DragWindow()
-	}
+	row := ui.Row(c.Key("settings-header")).Height(settingsChromeH(c)-2*m.outer).
+		Padding(0, max(10, c.TitleBar().Right), 0, m.contentX).
+		Gap(12).AlignItems(ui.Center).DragWindow().Role(ui.RoleBanner).Label(messages.Settings())
 	row.Children(func() {
 		ui.Text(c, label).
 			FontSize(m.titleSize).
 			FontWeight(600).
 			TextColor(k.Text).
+			SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).
 			Margin(2*m.topContentOffset, 0, 0, 0).
 			Role(ui.RoleHeading).
 			Level(1)
