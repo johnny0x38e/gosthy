@@ -24,15 +24,15 @@ import (
 func TestSettingsLanguageRendering(t *testing.T) {
 	a := &App{}
 	view := ui.NewTester(a.settingsView, 720, 900)
-	if !view.HasText("Interface") || !view.HasText("Layout") || !view.HasText("Language") {
+	if !view.HasText("Appearance") || !view.HasText("Layout") || !view.HasText("Language") {
 		t.Fatalf("English settings missing labels: %v", view.Texts())
 	}
 	view.SetLocale("zh-Hans")
-	if !view.HasText("界面") || !view.HasText("布局") || !view.HasText("语言") || !view.HasText("简体中文") {
+	if !view.HasText("外观") || !view.HasText("布局") || !view.HasText("语言") || !view.HasText("简体中文") {
 		t.Fatalf("Chinese settings missing labels: %v", view.Texts())
 	}
 	view.SetLocale("en")
-	if !view.HasText("Interface") || !view.HasText("Layout") || !view.HasText("Language") {
+	if !view.HasText("Appearance") || !view.HasText("Layout") || !view.HasText("Language") {
 		t.Fatalf("settings did not return to English: %v", view.Texts())
 	}
 }
@@ -613,6 +613,62 @@ func TestStartDir(t *testing.T) {
 	}
 }
 
+// TestSettingsAppIcon picks the artwork the Dock and taskbar take from the
+// cards above Language, and follows the interface again from the first one.
+func TestSettingsAppIcon(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Defaults()
+
+	a := &App{settingsPage: settingsInterfacePage}
+	view := ui.NewTester(a.settingsView, 720, 1400)
+	click := func(name string) {
+		t.Helper()
+		if err := view.Click(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	follow := "App icon — Follow appearance"
+	light, dark := "App icon — Light", "App icon — Dark"
+	for _, card := range []string{follow, light, dark} {
+		if _, ok := view.Find(card); !ok {
+			t.Fatalf("no %q card: %v", card, view.Texts())
+		}
+	}
+	if config.NormalizeAppIcon(config.Prefs.AppIcon) != "" {
+		t.Fatalf("a first run starts on %q", config.Prefs.AppIcon)
+	}
+
+	click(dark)
+	if config.Prefs.AppIcon != config.AppIconDark {
+		t.Fatalf("app icon %q after choosing Dark", config.Prefs.AppIcon)
+	}
+	if !appIconArtworkDark(config.NormalizeAppIcon(config.Prefs.AppIcon), false) {
+		t.Error("a dark icon followed a light interface")
+	}
+	data, err := os.ReadFile(config.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved config.Settings
+	if err := json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.AppIcon != config.AppIconDark {
+		t.Errorf("saved app icon %q", saved.AppIcon)
+	}
+
+	click(light)
+	if config.Prefs.AppIcon != config.AppIconLight || appIconArtworkDark(config.Prefs.AppIcon, true) {
+		t.Fatalf("app icon %q after choosing Light", config.Prefs.AppIcon)
+	}
+	click(follow)
+	if config.Prefs.AppIcon != "" {
+		t.Fatalf("following the interface left the icon %q", config.Prefs.AppIcon)
+	}
+}
+
 func TestPaneMaterialNeedsWindowGlass(t *testing.T) {
 	a, main := newTestApp(t)
 	a.settingsPage = settingsInterfacePage
@@ -703,7 +759,7 @@ func TestSettingsUpdatesSharedPreferences(t *testing.T) {
 	click("Compact")
 	click("Down")
 	click("Equalize on split")
-	click("Interface")
+	click("Appearance")
 	if runtime.GOOS == "darwin" {
 		click("Font smoothing")
 		if config.Prefs.FontSmoothing {
@@ -1044,7 +1100,7 @@ func TestGhosttyPresetStaysInGallery(t *testing.T) {
 func TestSettingsSegmentsShorterThanNavigation(t *testing.T) {
 	a := &App{}
 	tt := ui.NewTester(a.settingsView, 720, 680)
-	nav, navOK := tt.AccessByRole(ui.RoleButton, "Interface")
+	nav, navOK := tt.AccessByRole(ui.RoleButton, "Appearance")
 	segment, segmentOK := tt.AccessByRole(ui.RoleButton, "System")
 	if !navOK || !segmentOK || nav.Bounds.H != 32 || segment.Bounds.H != 22 {
 		t.Errorf("settings navigation height %v, segment height %v; want 32 and 22", nav.Bounds.H, segment.Bounds.H)
@@ -1055,7 +1111,8 @@ func TestSettingsSegmentsShorterThanNavigation(t *testing.T) {
 	shortcuts, shortcutsOK := tt.AccessByRole(ui.RoleButton, "Shortcuts")
 	notifications, notificationsOK := tt.AccessByRole(ui.RoleButton, "Notifications")
 	if !themesOK || !terminalOK || nav.Bounds.Y >= themes.Bounds.Y || themes.Bounds.Y >= terminal.Bounds.Y {
-		t.Errorf("settings nav order: Interface=%v, Themes=%v, Terminal=%v", nav.Bounds, themes.Bounds, terminal.Bounds)
+		t.Errorf("settings nav order: Appearance=%v, Themes=%v, Terminal=%v",
+			nav.Bounds, themes.Bounds, terminal.Bounds)
 	}
 	if !integrationsOK || !shortcutsOK || !notificationsOK ||
 		terminal.Bounds.Y >= integrations.Bounds.Y ||
@@ -1088,9 +1145,9 @@ func TestSettingsServerPageUI(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing Gosthy Server item in settings sidebar; access=%v", tt.AccessAll())
 	}
-	ifaceNav, ok := tt.AccessByRole(ui.RoleButton, "Interface")
+	ifaceNav, ok := tt.AccessByRole(ui.RoleButton, "Appearance")
 	if !ok || srvNav.Bounds.Y >= ifaceNav.Bounds.Y {
-		t.Fatalf("Server card should sit above Interface: server=%+v interface=%+v", srvNav.Bounds, ifaceNav.Bounds)
+		t.Fatalf("Server card should sit above Appearance: server=%+v appearance=%+v", srvNav.Bounds, ifaceNav.Bounds)
 	}
 
 	tt.ClickAt(srvNav.Bounds.X+srvNav.Bounds.W/2, midY(srvNav.Bounds))

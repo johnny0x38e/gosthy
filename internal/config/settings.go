@@ -49,6 +49,9 @@ type Settings struct {
 	// ScrollbarMode is when terminal panes show their scroll bars:
 	// "scroll", "hover", or "always". Empty follows ScrollbarWhileScrolling.
 	ScrollbarMode string `json:"scrollbarMode,omitempty"`
+	// AppIcon picks the Dock and taskbar icon: "light", "dark", or empty to
+	// follow the interface's appearance.
+	AppIcon string `json:"appIcon,omitempty"`
 	// Material is "classic" or "glass". Empty follows MaterialClassic.
 	Material string `json:"material,omitempty"`
 	// PaneMaterial is "classic", "glass", or empty to follow Material.
@@ -195,6 +198,9 @@ const (
 	ClipboardReadAllow = "allow"
 	ClipboardReadDeny  = "deny"
 
+	AppIconLight = "light"
+	AppIconDark  = "dark"
+
 	MaterialClassic       = "classic"
 	MaterialGlass         = "glass"
 	DefaultGlassIntensity = 20
@@ -270,6 +276,7 @@ func (s *Settings) normalize() {
 		s.SidebarWidth = SidebarDefaultW
 	}
 
+	s.AppIcon = NormalizeAppIcon(s.AppIcon)
 	s.TabBarPosition = NormalizeTabBar(s.TabBarPosition)
 	s.PaneStyle = NormalizePaneStyle(s.PaneStyle)
 	s.ScrollbarMode = NormalizeScrollbarMode(s.ScrollbarMode)
@@ -442,6 +449,18 @@ func NormalizeClipboardRead(s string) string {
 }
 
 // NormalizeMaterial returns a stored material: "glass", else "classic".
+// NormalizeAppIcon is the icon choice in effect: "" when the interface's
+// appearance picks the artwork.
+func NormalizeAppIcon(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case AppIconLight:
+		return AppIconLight
+	case AppIconDark:
+		return AppIconDark
+	}
+	return ""
+}
+
 func NormalizeMaterial(s string) string {
 	if strings.EqualFold(strings.TrimSpace(s), MaterialGlass) {
 		return MaterialGlass

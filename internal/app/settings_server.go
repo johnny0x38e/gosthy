@@ -87,12 +87,7 @@ func (a *App) settingsServerNavCard(c *ui.Context, k *theme.Colors, searching bo
 		btn.Background(ui.RGBA(0, 0, 0, 0))
 	}
 	btn.Children(func() {
-		dark, light := aboutAppIcons()
-		picture := dark
-		if !c.Theme().Dark {
-			picture = light
-		}
-		ui.Image(c, picture).Size(24, 24).Shrink(0)
+		ui.Image(c, appIconFor(c)).Size(24, 24).Shrink(0)
 		ui.Text(c, session.ProcessName).FontSize(12.5).FontWeight(600).TextColor(k.Text).
 			SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
 		dot := ui.Hex("#ef4444")
@@ -113,12 +108,7 @@ func (a *App) serverSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) 
 	// Top hero card: Gosthy Server icon, live uptime, and Restart Server action.
 	settingsSection(c, k, m, "", "server-hero", func() {
 		ui.Row(c).FillWidth().Padding(14, m.rowPad).Gap(14).AlignItems(ui.Center).Children(func() {
-			dark, light := aboutAppIcons()
-			picture := dark
-			if !c.Theme().Dark {
-				picture = light
-			}
-			ui.Image(c, picture).Size(44, 44).Shrink(0)
+			ui.Image(c, appIconFor(c)).Size(44, 44).Shrink(0)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, session.ProcessName).FontSize(14.5).FontWeight(600).TextColor(k.Text).

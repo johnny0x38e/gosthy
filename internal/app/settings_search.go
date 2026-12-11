@@ -29,7 +29,8 @@ var settingsSearchItems = []settingsSearchItem{
 	{settingsServerPage, locales.Messages.RestartServerEllipsis, false, false},
 
 	{settingsInterfacePage, locales.Messages.Interface, true, false},
-	{settingsInterfacePage, locales.Messages.Appearance, false, false},
+	{settingsInterfacePage, locales.Messages.WindowAndMaterial, false, false},
+	{settingsInterfacePage, locales.Messages.AppIcon, false, false},
 	{settingsInterfacePage, locales.Messages.Mode, false, false},
 	{settingsInterfacePage, locales.Messages.WindowMaterial, false, false},
 	{settingsInterfacePage, locales.Messages.PaneMaterial, false, false},

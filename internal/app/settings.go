@@ -728,7 +728,7 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 	messages := locales.In(c.Locale())
 	def := config.Defaults()
 	windowGlass := config.Prefs.Glass()
-	settingsSection(c, k, m, messages.Appearance(), "appearance", func() {
+	settingsSection(c, k, m, messages.WindowAndMaterial(), "appearance", func() {
 		settingsRowReset(c, k, m, "mode", messages.Mode(), false,
 			settingResetFor(config.Prefs.Appearance, def.Appearance, func() { a.setAppearance(def.Appearance) }),
 			func() {
@@ -924,6 +924,14 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 		}
 	})
 	a.backgroundImageSettings(c, k, m)
+	settingsSection(c, k, m, messages.AppIcon(), "app-icon", func() {
+		ui.Row(c).FillWidth().Padding(10, m.rowPad).Gap(10).Children(func() {
+			dark, light := aboutAppIcons()
+			a.appIconCard(c, k, "", messages.FollowAppearance(), appIconSplitPreview())
+			a.appIconCard(c, k, config.AppIconLight, messages.Light(), light)
+			a.appIconCard(c, k, config.AppIconDark, messages.Dark(), dark)
+		})
+	})
 	settingsSection(c, k, m, messages.Language(), "language", func() {
 		settingsRowReset(c, k, m, "language", messages.Language(), true,
 			settingResetFor(a.chosenLocale, "", func() { mygo.App.SetLocale("") }),
@@ -1426,6 +1434,35 @@ func settingsRowReset(
 			ui.Box(c).FillWidth().Height(0.5).Background(k.TabSep)
 		})
 	}
+}
+
+// appIconCard is one artwork the Dock and taskbar can take: the picture over
+// its name, marked while chosen as the theme cards are. Another artwork gets
+// another card here.
+func (a *App) appIconCard(c *ui.Context, k *theme.Colors, value, label string, picture *ui.Bitmap) {
+	messages := locales.In(c.Locale())
+	active := config.NormalizeAppIcon(config.Prefs.AppIcon) == value
+	card := ui.Button(c.Key("app-icon-"+value), "").Label(messages.AppIcon()+" — "+label).
+		Width(104).Height(96).Shrink(0).Padding(0).Radius(10).
+		Background(k.Bg).Border(1, k.PanelBorder).AccessSelected(active).
+		OnClick(func() {
+			config.Prefs.AppIcon = value
+			a.savePreferences()
+		})
+	switch {
+	case active:
+		card.Border(2, c.Theme().Focus)
+	case card.Hovered():
+		card.Border(1, k.TextMuted)
+	}
+	card.Children(func() {
+		ui.Column(c).Fill().Padding(8).Gap(4).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+			if picture != nil {
+				ui.Image(c, picture).Size(56, 56).Shrink(0)
+			}
+			ui.Text(c, label).FontSize(11.5).TextColor(k.Text).SingleLine().Ellipsis("…")
+		})
+	})
 }
 
 // settingsResetButton restores one preference to its default. It shows only
