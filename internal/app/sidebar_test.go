@@ -518,6 +518,15 @@ func TestSidebarProcessTiles(t *testing.T) {
 	}
 }
 
+func tooltipRect(tt *ui.Tester) (ui.Rect, bool) {
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleTooltip {
+			return a.Bounds, true
+		}
+	}
+	return ui.Rect{}, false
+}
+
 func rectsOverlap(a, b ui.Rect) bool {
 	return a.W > 0 && b.W > 0 && a.H > 0 && b.H > 0 &&
 		a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H
@@ -790,6 +799,39 @@ func TestSidebarSessionCardPadding(t *testing.T) {
 		}
 		if abs(inset-sidebarPadWindow()) > 0.5 {
 			t.Errorf("%s: Settings window inset = %v, want %v", pos, inset, sidebarPadWindow())
+		}
+	}
+}
+
+// TestSessionTilesTooltipSitsBesideTheRow keeps the tooltip that names the
+// panes out from under the window controls over the sidebar's first rows.
+func TestSessionTilesTooltipSitsBesideTheRow(t *testing.T) {
+	a, tt := newTestApp(t)
+	config.Prefs.TabBarPosition = config.TabBarLeft
+	config.Prefs.SidebarCollapsed = false
+	a.split(false)
+	a.tab().Focus.info = session.SessionInfo{Shell: "zsh", Program: "zsh", Idle: true, Dir: "/tmp"}
+	tt.Frame()
+	pill, ok := sessionRow(tt)
+	if !ok {
+		t.Fatal("no session pill")
+	}
+	tt.Move(pill.Bounds.X+20, midY(pill.Bounds))
+	tt.Advance(time.Second)
+	tip, ok := tooltipRect(tt)
+	if !ok {
+		t.Fatalf("no tooltip; texts %q", tt.Texts())
+	}
+	if d := abs(midY(tip) - midY(pill.Bounds)); d > 2 {
+		t.Errorf("tooltip center %v should sit on the row %v", midY(tip), midY(pill.Bounds))
+	}
+	if tip.X < pill.Bounds.X+24 {
+		t.Errorf("tooltip x=%v starts over the tiles", tip.X)
+	}
+	if runtime.GOOS == "darwin" {
+		// The traffic lights draw above the window's content.
+		if bottom := trafficLightY(titleH) + trafficLightFrameH; tip.Y < bottom {
+			t.Errorf("tooltip top %v is under the window controls, which end at %v", tip.Y, bottom)
 		}
 	}
 }

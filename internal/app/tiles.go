@@ -55,9 +55,9 @@ func (a *App) programTiles(c *ui.Context, k *theme.Colors, t *Tab, tw, th, step,
 	box := ui.Box(c).
 		Size(tw+2+stepX*float32(len(back)), th+4+stepY*float32(len(back))).
 		Shrink(0)
-	if tip := paneStackTip(t); tip != "" {
-		box.Tooltip(tip)
-	}
+	// Beside the tiles: the controls over the sidebar's first rows would
+	// cover a tip that opens above them.
+	chromeTip(c, box, paneStackTip(t), tipBesideChrome)
 	box.Draw(func(p *ui.Painter, r ui.Rect) {
 		x0, y0 := r.X+1, r.Y+2
 		for i := len(back) - 1; i >= 0; i-- {
