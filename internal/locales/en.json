@@ -1,8 +1,6 @@
 {
   "serverProtocolMismatch": "The running server uses protocol version {running, number, ::group-off}. This build requires version {required, number, ::group-off}.",
   "unzoom": "Unzoom",
-  "expandPanes": "Expand Panes",
-  "collapsePanes": "Collapse Panes",
   "sidebarResizer": "Sidebar Width",
   "increase": "Increase {setting}",
   "decrease": "Decrease {setting}",
@@ -208,6 +206,7 @@
   "palettePanes": "Panes",
   "paletteCommands": "Commands",
   "noMatches": "No matches",
+  "focusPane": "Focus Pane",
   "newSession": "New Session",
   "renameSession": "Rename Session",
   "renameSessionEllipsis": "Rename Session…",

@@ -2,7 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"image/color"
 	"math"
 	"os"
 	"path/filepath"
@@ -63,73 +62,6 @@ func tabOf(id int, name string, panes ...*Pane) *Tab {
 	return t
 }
 
-func TestPaneTree(t *testing.T) {
-	p1 := paneWith(1, "zsh", "/tmp", true)
-	p2 := paneWith(2, "vim", "/tmp/src", false)
-	p3 := paneWith(3, "node", "/tmp/src", false)
-	left := &Node{ID: 10, Pane: p1}
-	rightA := &Node{ID: 11, Pane: p2}
-	rightB := &Node{ID: 12, Pane: p3}
-	right := &Node{ID: 13, Vertical: true, Ratio: 0.5, A: rightA, B: rightB}
-	root := &Node{ID: 14, Vertical: false, Ratio: 0.5, A: left, B: right}
-	left.Parent, right.Parent, rightA.Parent, rightB.Parent = root, root, right, right
-	p1.Node, p2.Node, p3.Node = left, rightA, rightB
-
-	got := paneTree(root)
-	if len(got) != 3 {
-		t.Fatalf("%d panes", len(got))
-	}
-	if got[0].Pane != p1 || got[0].Depth != 1 || got[0].Vertical {
-		t.Errorf("left %+v", got[0])
-	}
-	if got[1].Pane != p2 || got[1].Depth != 2 || !got[1].Vertical {
-		t.Errorf("upper right %+v", got[1])
-	}
-	if got[2].Pane != p3 || got[2].Depth != 2 || !got[2].Vertical {
-		t.Errorf("lower right %+v", got[2])
-	}
-}
-
-func TestSessionTree(t *testing.T) {
-	home, _ := os.UserHomeDir()
-	src := filepath.Join(home, "src")
-	p1 := paneWith(1, "zsh", home, true)
-	p2 := paneWith(2, "vim", src, false)
-	work := tabOf(10, "work", p1, p2)
-	other := tabOf(20, "other", paneWith(3, "bash", home, true))
-	a := &App{tabs: []*Tab{work, other}, active: 0}
-
-	tree := a.sessionTree()
-	if len(tree) != 2 {
-		t.Fatalf("%d sessions", len(tree))
-	}
-	if !tree[0].Active || tree[0].Name != "work" || !tree[0].Expanded {
-		t.Errorf("active session %+v", tree[0])
-	}
-	if tree[0].Program != "zsh" || tree[0].Dir != "~" {
-		t.Errorf("focused program %q %q", tree[0].Program, tree[0].Dir)
-	}
-	if len(tree[0].Panes) != 2 {
-		t.Fatalf("panes %d", len(tree[0].Panes))
-	}
-	if n, d := tree[0].Panes[1].Pane.running(); n != "Vim" || d != filepath.Join("~", "src") {
-		t.Errorf("vim pane %q %q", n, d)
-	}
-	if tree[1].Active || tree[1].Expanded || len(tree[1].Panes) != 0 {
-		t.Errorf("single-pane session %+v", tree[1])
-	}
-
-	a.toggleSessionFold(work)
-	tree = a.sessionTree()
-	if tree[0].Expanded || len(tree[0].Panes) != 0 {
-		t.Fatal("session still expanded after fold")
-	}
-	a.toggleSessionFold(work)
-	if !a.sessionTree()[0].Expanded {
-		t.Fatal("session did not expand again")
-	}
-}
-
 func TestFocusPaneAndRenameClose(t *testing.T) {
 	p1 := paneWith(1, "zsh", "/tmp", true)
 	p2 := paneWith(2, "vim", "/usr", false)
@@ -155,8 +87,8 @@ func TestFocusPaneAndRenameClose(t *testing.T) {
 	}
 	second.Name = "renamed"
 	a.renaming = nil
-	if a.sessionTree()[1].Name != "renamed" {
-		t.Errorf("name %q", a.sessionTree()[1].Name)
+	if name, _ := second.label(); name != "renamed" {
+		t.Errorf("name %q", name)
 	}
 
 	a.closeTab(first)
@@ -279,20 +211,29 @@ func TestSidebarUI(t *testing.T) {
 	}
 	a.tabs[1].Name = "two"
 	a.split(false)
-	tt.Frame()
-	tree := a.sessionTree()
-	if !tree[1].Expanded || len(tree[1].Panes) != 2 {
-		t.Fatalf("expected nested panes, got %+v", tree[1])
+	panes := a.tabs[1].panes()
+	if len(panes) != 2 {
+		t.Fatalf("%d panes after Split", len(panes))
 	}
-
-	left := tree[1].Panes[0].Pane
-	a.focusPane(a.tabs[1], left)
+	// Different directories give the menu's pane labels something to tell
+	// apart.
+	panes[0].info.Dir = "/tmp/left"
+	panes[1].info.Dir = "/tmp/right"
 	tt.Frame()
-	if a.tabs[1].Focus != left {
-		t.Fatal("click path did not focus the pane")
+	// A split shows in the session's stacked tiles, not in rows of its own.
+	if _, rowOK := tt.AccessByRole(ui.RoleButton, panes[0].sidebarLabel()); rowOK {
+		t.Fatal("a split still lists its panes as rows")
 	}
-	if err := tt.Click(left.sidebarLabel()); err != nil {
+	a.focusPane(a.tabs[1], panes[0])
+	tt.Frame()
+	if err := tt.RightClick(a.tabs[1].sidebarLabel()); err != nil {
 		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Focus Pane", paneMenuLabel(panes[1])); err != nil {
+		t.Fatal(err)
+	}
+	if a.tabs[1].Focus != panes[1] {
+		t.Fatalf("Focus Pane left focus on %v", a.tabs[1].Focus)
 	}
 
 	mods := ui.Ctrl | ui.Shift
@@ -555,20 +496,22 @@ func TestCmdBDoesNotSpawnTopTabs(t *testing.T) {
 
 func TestSidebarProcessTiles(t *testing.T) {
 	a, tt := newTestApp(t)
+	a.split(false)
 	p := a.tab().Focus
 	p.info.Program, p.info.Idle, p.info.Shell = "vim", false, "zsh"
-	a.split(false)
 	a.tabs[0].Name = "work"
 	tt.Frame()
 	if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); !ok {
 		t.Fatal("sidebar missing while drawing tiles")
 	}
-	tree := a.sessionTree()
-	if !tree[0].Expanded || len(tree[0].Panes) != 2 {
-		t.Fatalf("expected stacked panes, got %+v", tree[0])
-	}
 	if paneProgram(p).TileBg != programs.Of("vim").TileBg {
 		t.Fatalf("session tile not process-aware: %+v", paneProgram(p))
+	}
+	// The tiles name every pane on hover instead of listing them as rows.
+	tip := paneStackTip(a.tabs[0])
+	lines := strings.Split(tip, "\n")
+	if len(lines) != 2 || !strings.HasPrefix(lines[0], "Vim") {
+		t.Fatalf("pane tooltip %q does not lead with the focused pane", tip)
 	}
 	if n := countTabs(tt); n != 0 {
 		t.Fatal("process tiles appeared on a duplicate tab strip")
@@ -864,10 +807,15 @@ func TestSidebarSessionPill(t *testing.T) {
 		t.Errorf("session pill height %v, want a compact single line ~32px: %+v", pill.Bounds.H, pill.Bounds)
 	}
 	if _, ok := tt.Find("Expand Panes"); ok {
-		t.Error("single-pane session reserved a chevron slot")
+		t.Error("a session reserved a chevron slot")
 	}
 	if line := sessionLine(a.tab()); line != "" && !tt.HasText(line) {
 		t.Errorf("missing inline session label %q in %q", line, tt.Texts())
+	}
+	a.split(false)
+	tt.Frame()
+	if _, ok := tt.Find("Expand Panes"); ok {
+		t.Error("a split session reserved a chevron slot")
 	}
 }
 
@@ -1373,48 +1321,6 @@ func TestSidebarSlide(t *testing.T) {
 	settleSidebar(tt)
 	if _, ok := tt.AccessByRole(ui.RoleNavigation, "Sessions"); ok {
 		t.Fatal("collapsed sidebar still in the tree")
-	}
-}
-
-func TestSidebarPaneChildChrome(t *testing.T) {
-	a, tt := newTestApp(t)
-	config.Prefs.TabBarPosition = config.TabBarLeft
-	config.Prefs.SidebarCollapsed = false
-	a.split(false)
-	tt.Frame()
-	tt.Frame()
-	tree := a.sessionTree()
-	if len(tree) == 0 || len(tree[0].Panes) != 2 {
-		t.Fatalf("expected split panes, got %+v", tree)
-	}
-	active, idle := tree[0].Panes[0].Pane, tree[0].Panes[1].Pane
-	ar, ok := tt.Find(active.sidebarLabel())
-	if !ok {
-		t.Fatalf("missing active pane row; texts %q", tt.Texts())
-	}
-	ir, ok := tt.Find(idle.sidebarLabel())
-	if !ok {
-		t.Fatal("missing inactive pane row")
-	}
-	tt.Move(800, 400)
-	tt.Frame()
-	sample := func(r ui.Rect) color.RGBA {
-		img := tt.Image()
-		return img.RGBAAt(int(r.X+8), int(r.Y+r.H/2))
-	}
-	blueBias := func(c color.RGBA) int { return int(c.B) - int(c.R) }
-	ac, ic := sample(ar), sample(ir)
-	if d := blueBias(ac) - blueBias(ic); d > 12 {
-		t.Errorf("active pane row still has a blue selected fill: active=%v idle=%v", ac, ic)
-	}
-	tt.Move(ar.X+8, ar.Y+ar.H/2)
-	tt.Frame()
-	hovered := sample(ar)
-	if hovered == ac {
-		t.Errorf("hover did not tint the pane row: %v", hovered)
-	}
-	if blueBias(hovered)-blueBias(ic) > 12 {
-		t.Errorf("hover used a blue selected fill: hover=%v idle=%v", hovered, ic)
 	}
 }
 

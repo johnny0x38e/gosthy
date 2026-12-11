@@ -201,13 +201,12 @@ type App struct {
 	appIconDark       bool
 	appIconAppearance string
 
-	// sidebarFolded hides a session's pane tree; folderFolded collapses a
-	// folder group; sidebarDrag is a resize of the sidebar in progress.
-	// sidebarSlotW is the animated width of the left/right session list.
-	sidebarFolded map[int]bool
-	folderFolded  map[string]bool
-	sidebarDrag   bool
-	sidebarSlotW  float32
+	// folderFolded collapses a folder group; sidebarDrag is a resize of the
+	// sidebar in progress. sidebarSlotW is the animated width of the
+	// left/right session list.
+	folderFolded map[string]bool
+	sidebarDrag  bool
+	sidebarSlotW float32
 
 	// posted are changes to make in the next frame, from terminals of a
 	// view without a window, as in tests.

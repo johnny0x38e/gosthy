@@ -296,7 +296,7 @@ func (a *App) reset() {
 	a.tabs, a.active, a.focusReq = nil, 0, nil
 	a.paletteOpen, a.hostOpen, a.renaming = false, false, nil
 	a.saveDue, a.quitting, a.lastSnapshot, a.title = false, false, "", ""
-	a.sidebarFolded, a.sidebarDrag = nil, false
+	a.sidebarDrag = false
 }
 
 // staleServer reports whether the running server was started by another

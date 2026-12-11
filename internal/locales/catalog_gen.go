@@ -56,26 +56,6 @@ func (msgs Messages) Unzoom() string {
 	return Catalog.Format(msgs.locale, "unzoom", nil)
 }
 
-// ExpandPanes says "Expand Panes"
-// in the language the app shows.
-func ExpandPanes() string { return In(i18n.Locale()).ExpandPanes() }
-
-// ExpandPanes says "Expand Panes"
-// in the language of msgs.
-func (msgs Messages) ExpandPanes() string {
-	return Catalog.Format(msgs.locale, "expandPanes", nil)
-}
-
-// CollapsePanes says "Collapse Panes"
-// in the language the app shows.
-func CollapsePanes() string { return In(i18n.Locale()).CollapsePanes() }
-
-// CollapsePanes says "Collapse Panes"
-// in the language of msgs.
-func (msgs Messages) CollapsePanes() string {
-	return Catalog.Format(msgs.locale, "collapsePanes", nil)
-}
-
 // SidebarResizer says "Sidebar Width"
 // in the language the app shows.
 func SidebarResizer() string { return In(i18n.Locale()).SidebarResizer() }
@@ -2134,6 +2114,16 @@ func NoMatches() string { return In(i18n.Locale()).NoMatches() }
 // in the language of msgs.
 func (msgs Messages) NoMatches() string {
 	return Catalog.Format(msgs.locale, "noMatches", nil)
+}
+
+// FocusPane says "Focus Pane"
+// in the language the app shows.
+func FocusPane() string { return In(i18n.Locale()).FocusPane() }
+
+// FocusPane says "Focus Pane"
+// in the language of msgs.
+func (msgs Messages) FocusPane() string {
+	return Catalog.Format(msgs.locale, "focusPane", nil)
 }
 
 // NewSession says "New Session"

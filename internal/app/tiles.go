@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/programs"
@@ -12,8 +14,12 @@ const (
 	tileH     = 16
 	tileStep  = 5 // how far each tile behind peeks out
 	tileGlyph = 11
-	paneTileW = 16
-	paneTileH = 14
+	// tileStepV is the vertical peek: a stack of three tiles has to fit the
+	// tab strip's 28 DIP row.
+	tileStepV = 3
+	// activityTileW and activityTileH are the tiles of the Activity cards.
+	activityTileW = 16
+	activityTileH = 14
 )
 
 // tiles draws the tiles of a tab's programs: the focused pane's in front,
@@ -40,28 +46,52 @@ func (a *App) programTiles(c *ui.Context, k *theme.Colors, t *Tab, tw, th, step,
 	if len(back) > 2 {
 		back = back[:2]
 	}
-	w := tw + step*float32(len(back)) + 2
-	ui.Box(c).Size(w, th+4).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
-		y := r.Y + 2
+	// A tab split top to bottom stacks its tiles downward, so the tiles say
+	// how the split runs without a rows or columns glyph beside them.
+	stepX, stepY := step, float32(0)
+	if t.Root != nil && t.Root.Vertical {
+		stepX, stepY = 0, tileStepV
+	}
+	box := ui.Box(c).
+		Size(tw+2+stepX*float32(len(back)), th+4+stepY*float32(len(back))).
+		Shrink(0)
+	if tip := paneStackTip(t); tip != "" {
+		box.Tooltip(tip)
+	}
+	box.Draw(func(p *ui.Painter, r ui.Rect) {
+		x0, y0 := r.X+1, r.Y+2
 		for i := len(back) - 1; i >= 0; i-- {
-			x := r.X + 1 + step*float32(i+1)
+			x, y := x0+stepX*float32(i+1), y0+stepY*float32(i+1)
 			inset := float32(i+1) * 0.8
-			drawTile(p, k, ui.Rect{X: x, Y: y + inset, W: tw, H: th - 2*inset}, paneProgram(back[i]), 0)
+			tile := ui.Rect{X: x, Y: y + inset, W: tw, H: th - 2*inset}
+			if stepY > 0 {
+				tile = ui.Rect{X: x + inset, Y: y, W: tw - 2*inset, H: th}
+			}
+			drawTile(p, k, tile, paneProgram(back[i]), 0)
 		}
 		if front != nil {
-			drawTile(p, k, ui.Rect{X: r.X + 1, Y: y, W: tw, H: th}, paneProgram(front), glyph)
+			drawTile(p, k, ui.Rect{X: x0, Y: y0, W: tw, H: th}, paneProgram(front), glyph)
 		}
 	})
 }
 
-// paneTile draws one pane's process-aware tile, for a nested sidebar row.
-func paneTile(c *ui.Context, k *theme.Colors, p *Pane) {
-	if p == nil {
-		return
+// paneStackTip names each of a tab's panes for its tiles: the focused one
+// first, then the order they were split in.
+func paneStackTip(t *Tab) string {
+	panes := t.panes()
+	if len(panes) < 2 {
+		return ""
 	}
-	ui.Box(c).Size(paneTileW+2, paneTileH+2).Shrink(0).Draw(func(painter *ui.Painter, r ui.Rect) {
-		drawTile(painter, k, ui.Rect{X: r.X + 1, Y: r.Y + 1, W: paneTileW, H: paneTileH}, paneProgram(p), tileGlyph)
-	})
+	lines := make([]string, 0, len(panes))
+	if t.Focus != nil {
+		lines = append(lines, paneMenuLabel(t.Focus))
+	}
+	for _, p := range panes {
+		if p != t.Focus {
+			lines = append(lines, paneMenuLabel(p))
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func paneProgram(p *Pane) programs.Program {

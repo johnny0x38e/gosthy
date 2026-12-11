@@ -1,8 +1,6 @@
 {
   "serverProtocolMismatch": "正在运行的服务器使用协议版本 {running, number, ::group-off}，此版本需要协议版本 {required, number, ::group-off}。",
   "unzoom": "还原窗格",
-  "expandPanes": "展开窗格",
-  "collapsePanes": "收起窗格",
   "sidebarResizer": "侧栏宽度",
   "increase": "增加{setting}",
   "decrease": "减少{setting}",
@@ -208,6 +206,7 @@
   "palettePanes": "窗格",
   "paletteCommands": "命令",
   "noMatches": "没有匹配项",
+  "focusPane": "聚焦窗格",
   "newSession": "新建会话",
   "renameSession": "重命名会话",
   "renameSessionEllipsis": "重命名会话…",
