@@ -148,9 +148,13 @@ type App struct {
 	// build shows as a toast.
 	copiedToast string
 
-	tabs   []*Tab
-	active int
-	nextID int
+	tabs              []*Tab
+	active            int
+	nextID            int
+	tabScroll         ui.ScrollState
+	tabScrollActive   *Tab
+	tabScrollPosition string
+	tabScrollGrouped  bool
 
 	// focusReq asks the view to give the keyboard focus to a pane's
 	// terminal.

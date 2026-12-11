@@ -305,8 +305,8 @@ func (a *App) layout(c *ui.Context, k *theme.Colors) {
 }
 
 func (a *App) windowsTitleBar(c *ui.Context, k *theme.Colors, height float32) {
-	row := windowTitleRow(c, height).Padding(0, c.TitleBar().Right+8, 0, 12).
-		Gap(sidebarHeaderGap).AlignItems(ui.Center)
+	rightInset := c.TitleBar().Right + 8
+	row := windowTitleRow(c, height).Padding(0, rightInset, 0, 12).AlignItems(ui.Center)
 	if a.chromePaints(c) {
 		row.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 	}
@@ -314,7 +314,14 @@ func (a *App) windowsTitleBar(c *ui.Context, k *theme.Colors, height float32) {
 		row.Justify(ui.End)
 	}
 	if config.Prefs.VerticalTabs() {
-		row.Children(func() { a.sidebarActions(c, k) })
+		inset := float32(12)
+		if config.Prefs.TabBar() == config.TabBarRight {
+			inset = rightInset
+		}
+		row.Children(func() {
+			ui.Row(c).Width(max(sidebarWidth()-inset, 3*chromeBtn+2*sidebarHeaderGap)).
+				MaxWidthPercent(100).AlignItems(ui.Center).Children(func() { a.sidebarActions(c, k) })
+		})
 	}
 }
 
@@ -423,14 +430,22 @@ func (a *App) workspace(c *ui.Context, k *theme.Colors) {
 	})
 }
 
+const (
+	horizontalTabGap  = 8
+	topTabRowGap      = 14
+	bottomTabRowGap   = 8
+	chromeActionGap   = 2
+	chromeActionCount = 3
+)
+
 func (a *App) bottomTabs(c *ui.Context, k *theme.Colors) {
-	bar := ui.Row(c).Height(chromeRowH(c)).Padding(0, 10).Gap(8).AlignItems(ui.Center).DragWindow()
+	bar := ui.Row(c).Height(chromeRowH(c)).Padding(0, 10).Gap(bottomTabRowGap).AlignItems(ui.Center).DragWindow()
 	if a.chromePaints(c) {
 		bar.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 	}
 	bar.Children(func() {
 		a.hostButton(c, k, true)
-		a.tabStrip(c, k)
+		a.horizontalTabs(c, k, tipAboveChrome)
 		ui.Spacer(c)
 		a.chromeActions(c, k, true)
 	})
@@ -441,18 +456,25 @@ func (a *App) titleBar(c *ui.Context, k *theme.Colors) {
 	bar := c.TitleBar()
 	row := windowTitleRow(c, chromeRowH(c)).
 		Padding(0, max(bar.Right, 10), 0, chromeLeft(bar)).
-		Gap(14).
+		Gap(topTabRowGap).
 		AlignItems(ui.Center)
 	if a.chromePaints(c) {
 		row.Background(ui.RGB(k.Bg.R, k.Bg.G, k.Bg.B))
 	}
 	row.Children(func() {
 		a.hostButton(c, k, false)
-		a.tabStrip(c, k)
+		a.horizontalTabs(c, k, tipBelowChrome)
 		// The title bar between the tabs and the buttons, which drags the
 		// window, and a double click on which zooms it.
-		ui.Spacer(c).MinWidth(titleFree - 14)
+		ui.Spacer(c).MinWidth(0)
 		a.chromeActions(c, k, false)
+	})
+}
+
+func (a *App) horizontalTabs(c *ui.Context, k *theme.Colors, side chromeTipSide) {
+	ui.Row(c).Gap(horizontalTabGap).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
+		a.tabStrip(c, k)
+		a.horizontalNewSession(c, k, side)
 	})
 }
 
@@ -462,16 +484,19 @@ func (a *App) chromeActions(c *ui.Context, k *theme.Colors, above bool) {
 	if above {
 		side = tipAboveChrome
 	}
-	ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
+	ui.Row(c).Gap(chromeActionGap).AlignItems(ui.Center).Shrink(0).Children(func() {
 		a.activityPopoverButton(c, k, above)
-		plus := chromeButton(c, k, "plus", locales.In(c.Locale()).NewSession())
-		actionTip(c, plus, tip(locales.In(c.Locale()).NewSession(), &cmdNewTab), side)
-		if plus.Clicked() {
-			a.newTab(a.currentDir())
-		}
 		a.paletteButton(c, k, side)
 		a.settingsButton(c, k, side)
 	})
+}
+
+func (a *App) horizontalNewSession(c *ui.Context, k *theme.Colors, side chromeTipSide) {
+	plus := chromeButton(c, k, "plus", locales.In(c.Locale()).NewSession()).Shrink(0)
+	actionTip(c, plus, tip(locales.In(c.Locale()).NewSession(), &cmdNewTab), side)
+	if plus.Clicked() {
+		a.newTab(a.currentDir())
+	}
 }
 
 // tip is the tooltip of a button that runs a command: its label and its
@@ -833,7 +858,6 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 	} else {
 		stylePaneCard(card, k, palette.Theme.Background, radius, strength, focused, c.WindowActive(), background, veil)
 	}
-	hovered := card.Hovered()
 	// The header sits on the terminal: the view fills the card, the grid
 	// starts below the buttons, and PaddingExtend fills the chrome band.
 	overlay := p.chromePad > 0
@@ -843,7 +867,7 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 	}
 	card.Children(func() {
 		if !overlay {
-			a.paneHeader(c, headerK, t, p, focused, hovered, atTop, lead, rightmost)
+			a.paneHeader(c, headerK, t, p, focused, atTop, lead, rightmost)
 		}
 		body := ui.Box(c).Grow(1).MinHeight(0)
 		body.Children(func() {
@@ -860,7 +884,7 @@ func (a *App) paneCard(c *ui.Context, k *theme.Colors, t *Tab, p *Pane, atTop, l
 			a.paneTerminal(c, t, p, palette, lift, 0)
 		})
 		if overlay {
-			a.paneHeader(c, headerK, t, p, focused, hovered, atTop, lead, rightmost)
+			a.paneHeader(c, headerK, t, p, focused, atTop, lead, rightmost)
 		}
 	})
 	p.bounds = card.Bounds()
@@ -1243,7 +1267,7 @@ func (a *App) paneHeader(
 	k *theme.Colors,
 	t *Tab,
 	p *Pane,
-	focused, hovered, atTop, lead, rightmost bool,
+	focused, atTop, lead, rightmost bool,
 ) {
 	name, detail := p.label()
 	prog := programs.Of(p.info.Program)
@@ -1324,64 +1348,66 @@ func (a *App) paneHeader(
 				a.focusReq = p
 			}
 		}
-		show := focused || hovered
-		ui.Row(c).Gap(1).AlignItems(ui.Center).Opacity(map[bool]float32{true: 1, false: 0}[show]).Children(func() {
-			if !show {
-				return
-			}
-			messages := locales.In(c.Locale())
-			primaryDown := config.Prefs.SplitIsDown()
-			primaryIcon, primary := "columns-2", messages.SplitRight()
-			secondaryIcon, secondary, secondaryDown := "rows-2", messages.SplitDown(), true
-			if primaryDown {
-				primaryIcon, primary = "rows-2", messages.SplitDown()
-				secondaryIcon, secondary, secondaryDown = "columns-2", messages.SplitRight(), false
-			}
-			if paneHeaderButton(c, k, primaryIcon, primary).Tooltip(tip(primary, &cmdSplit)).Clicked() {
-				t.setFocus(p)
-				a.split(primaryDown)
-			}
-			secondaryCmd := &cmdSplitDown
-			if !secondaryDown {
-				secondaryCmd = &cmdSplitRight
-			}
-			if paneHeaderButton(c, k, secondaryIcon, secondary).Tooltip(tip(secondary, secondaryCmd)).Clicked() {
-				t.setFocus(p)
-				a.split(secondaryDown)
-			}
-			single, lastTab := len(t.panes()) == 1, len(a.tabs) == 1
-			if !single {
-				zoom, label := "maximize-2", messages.Zoom()
-				if t.Zoom == p {
-					zoom, label = "minimize-2", messages.Unzoom()
-				}
-				if paneHeaderButton(c, k, zoom, label).Tooltip(tip(label, &cmdZoom)).Clicked() {
-					t.setFocus(p)
-					a.toggleZoom()
-				}
-			}
-			// Closing the only tab would close the window, so that action
-			// belongs to the window's own button. ⌘W still ends the session.
-			if !single || !lastTab {
-				closeLabel, closeCmd := messages.ClosePane(), &cmdClosePane
-				if single {
-					closeLabel, closeCmd = messages.CloseTab(), &cmdCloseTab
-				}
-				if paneHeaderButton(c, k, "x", closeLabel).Tooltip(tip(closeLabel, closeCmd)).Clicked() {
-					a.later(c, func() {
-						if single {
-							a.closeTab(t)
-						} else {
-							a.closePane(p)
-						}
-					})
-				}
-			}
-		})
+		if focused {
+			a.paneActions(c, k, t, p)
+		}
 		if showToggle && atTop && rightmost && position == config.TabBarRight {
 			a.sidebarToggle(c, k).Margin(0, 0, 0, paneHeaderGap)
 		}
 	})
+}
+
+func (a *App) paneActions(c *ui.Context, k *theme.Colors, t *Tab, p *Pane) {
+	messages := locales.In(c.Locale())
+	button := paneHeaderButton(c, k, "chevron-down", messages.PaneActions()).Tooltip(messages.PaneActions())
+	button.PopoverMenuButton(func(m *ui.Menu) {
+		item := func(label string, cmd *command) *ui.MenuItem {
+			binding := cmd.binding()
+			return m.Item(label).Shortcut(binding.Mods, binding.Key)
+		}
+		rightCmd, downCmd := &cmdSplitRight, &cmdSplitDown
+		if config.Prefs.SplitIsDown() {
+			downCmd = &cmdSplit
+		} else {
+			rightCmd = &cmdSplit
+		}
+		if item(messages.SplitRight(), rightCmd).Chosen() {
+			t.setFocus(p)
+			a.split(false)
+		}
+		if item(messages.SplitDown(), downCmd).Chosen() {
+			t.setFocus(p)
+			a.split(true)
+		}
+		single := len(t.panes()) == 1
+		if !single {
+			m.Separator()
+			label := messages.Zoom()
+			if t.Zoom == p {
+				label = messages.Unzoom()
+			}
+			if item(label, &cmdZoom).Chosen() {
+				t.setFocus(p)
+				a.toggleZoom()
+			}
+		}
+		if !single || len(a.tabs) > 1 {
+			m.Separator()
+			label, cmd := messages.ClosePane(), &cmdClosePane
+			if single {
+				label, cmd = messages.CloseTab(), &cmdCloseTab
+			}
+			if item(label, cmd).Chosen() {
+				a.later(c, func() {
+					if single {
+						a.closeTab(t)
+					} else {
+						a.closePane(p)
+					}
+				})
+			}
+		}
+	}, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
 }
 
 // status is what a pane is doing.

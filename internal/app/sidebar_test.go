@@ -399,7 +399,7 @@ func TestLayoutModesMutuallyExclusive(t *testing.T) {
 		}
 		if m.wantTabs {
 			session, ok := tt.Find("New Session")
-			if !ok || abs(midY(session)-midY(palette)) > 0.5 || abs(palette.X-session.X-session.W-2) > 0.5 {
+			if !ok || abs(midY(session)-midY(palette)) > 0.5 || session.X+session.W > palette.X {
 				t.Errorf("%s: New Session should precede Command Palette: session=%+v palette=%+v",
 					m.pos, session, palette)
 			}
@@ -788,7 +788,7 @@ func TestPaneHeaderWindowDrag(t *testing.T) {
 		if drag.Bounds.Y+drag.Bounds.H < term.Bounds.Y || drag.Bounds.Y > term.Bounds.Y+rowH+workspaceTopPad()+8 {
 			t.Errorf("%s: drag spacer not in the top pane header: drag=%+v term=%+v", pos, drag.Bounds, term.Bounds)
 		}
-		if _, ok := tt.Find("Split Right"); !ok {
+		if _, ok := tt.Find("Pane Actions"); !ok {
 			t.Errorf("%s: pane actions missing", pos)
 		}
 	}
@@ -1162,9 +1162,9 @@ func TestTopChromeCenterline(t *testing.T) {
 				})
 				tt.Frame()
 				settleSidebar(tt)
-				split, ok := tt.Find("Split Right")
+				split, ok := tt.Find("Pane Actions")
 				if !ok {
-					t.Fatalf("%s: missing Split Right; texts %q", name, tt.Texts())
+					t.Fatalf("%s: missing Pane Actions; texts %q", name, tt.Texts())
 				}
 				if d := abs(midY(split) - line); d > slack {
 					t.Errorf("%s: split midY=%v off traffic-light centerline %v (Δ=%v)", name, midY(split), line, d)
@@ -1212,7 +1212,7 @@ func TestChromeControlSize(t *testing.T) {
 	tt.Frame()
 	names := []string{
 		"Toggle Sidebar", "New Session", "Command Palette",
-		"Split Right", "Split Down", "Zoom", "Close Pane",
+		"Pane Actions",
 	}
 	got := make(map[string]ui.Rect, len(names))
 	for _, name := range names {
@@ -1318,11 +1318,11 @@ func TestCollapsedRightSidebarToggle(t *testing.T) {
 
 	rightPane := a.tab().Focus
 	toggle, ok := tt.Find("Toggle Sidebar")
-	closePane, closeOK := tt.Find("Close Pane")
-	if !ok || !closeOK || abs(toggle.X-closePane.X-closePane.W-14) > 0.5 ||
-		abs(midY(toggle)-midY(closePane)) > 0.5 {
-		t.Fatalf("right sidebar toggle %+v should follow the close pane button %+v with a 14-point gap",
-			toggle, closePane)
+	paneActions, actionsOK := tt.Find("Pane Actions")
+	if !ok || !actionsOK || abs(toggle.X-paneActions.X-paneActions.W-14) > 0.5 ||
+		abs(midY(toggle)-midY(paneActions)) > 0.5 {
+		t.Fatalf("right sidebar toggle %+v should follow the pane menu button %+v with a 14-point gap",
+			toggle, paneActions)
 	}
 	if want := rightPane.bounds.X + rightPane.bounds.W - 8 - 80; abs(toggle.X+toggle.W-want) > 0.5 {
 		t.Errorf("toggle right edge = %v, want %v with window controls", toggle.X+toggle.W, want)
@@ -1429,6 +1429,56 @@ func TestSidebarHeaderActionOrder(t *testing.T) {
 	}
 }
 
+func TestSidebarHeaderActionsFollowWidth(t *testing.T) {
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+	_, tt := newTestApp(t)
+	tt.SetSize(1000, 620)
+	for _, windows := range []bool{false, true} {
+		windowsChrome = windows
+		bar := ui.TitleBar{}
+		if windows {
+			bar = ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH}
+		}
+		tt.SetTitleBar(bar)
+		for _, pos := range []string{config.TabBarLeft, config.TabBarRight} {
+			config.Prefs.TabBarPosition = pos
+			var previousGap float32
+			for _, width := range []float32{config.SidebarMinW, 300, config.SidebarMaxW} {
+				config.Prefs.SidebarWidth = width
+				tt.Frame()
+				settleSidebar(tt)
+				assertSidebarActionOrder(t, tt, pos == config.TabBarRight)
+				toggle, _ := tt.Find("Toggle Sidebar")
+				eye, _ := tt.Find("Activity View")
+				plus, _ := tt.Find("New Session")
+				gap := eye.X - toggle.X - toggle.W
+				if pos == config.TabBarRight {
+					gap = toggle.X - eye.X - eye.W
+				}
+				if gap < sidebarHeaderGap-0.5 || gap+0.5 < previousGap {
+					t.Errorf("windows=%v position=%s width=%v: gap %v after %v", windows, pos, width, gap, previousGap)
+				}
+				previousGap = gap
+				if windows && toggle.X+toggle.W > 1000-bar.Right {
+					t.Errorf("windows position=%s width=%v: toggle overlaps window controls", pos, width)
+				}
+				if !windows || pos == config.TabBarLeft || width >= bar.Right+8+3*chromeBtn+2*sidebarHeaderGap {
+					want := width - sidebarPadRight()
+					got := plus.X + plus.W
+					if pos == config.TabBarRight {
+						want, got = 1000-width, plus.X
+					}
+					if abs(got-want) > 10 {
+						t.Errorf("windows=%v position=%s width=%v: new-session edge %v, want near %v",
+							windows, pos, width, got, want)
+					}
+				}
+			}
+		}
+	}
+}
+
 func assertSidebarActionOrder(t *testing.T, tt *ui.Tester, right bool) {
 	t.Helper()
 	toggle, tok := tt.Find("Toggle Sidebar")
@@ -1441,7 +1491,7 @@ func assertSidebarActionOrder(t *testing.T, tt *ui.Tester, right bool) {
 		t.Errorf("sidebar actions should share a row: toggle=%+v activity=%+v plus=%+v", toggle, eye, plus)
 	}
 	if right {
-		if abs(eye.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 || abs(toggle.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
+		if abs(eye.X-plus.X-plus.W-sidebarHeaderGap) > 0.5 || toggle.X-eye.X-eye.W < sidebarHeaderGap-0.5 {
 			t.Errorf(
 				"right sidebar order should be new session, activity, toggle: plus=%+v activity=%+v toggle=%+v",
 				plus,
@@ -1451,7 +1501,7 @@ func assertSidebarActionOrder(t *testing.T, tt *ui.Tester, right bool) {
 		}
 		return
 	}
-	if abs(eye.X-toggle.X-toggle.W-sidebarHeaderGap) > 0.5 || abs(plus.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
+	if eye.X-toggle.X-toggle.W < sidebarHeaderGap-0.5 || abs(plus.X-eye.X-eye.W-sidebarHeaderGap) > 0.5 {
 		t.Errorf(
 			"left sidebar order should be toggle, activity, new session: toggle=%+v activity=%+v plus=%+v",
 			toggle,
