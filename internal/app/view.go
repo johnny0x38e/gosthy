@@ -507,9 +507,10 @@ func chromeTipEdge(c *ui.Context) float32 {
 	return max(left, right)
 }
 
-// chromeTip places a toolbar tooltip below the button (top chrome / sidebar
-// header) or above it (bottom tab bar), clamped away from window controls.
-func chromeTip(c *ui.Context, anchor ui.Element, text string, below bool) {
+// chromeTip places a toolbar tooltip below its anchor (top chrome / sidebar
+// header), above it (bottom tab bar), or beside it, where opening above would
+// put it under the window controls.
+func chromeTip(c *ui.Context, anchor ui.Element, text string, side chromeTipSide) {
 	if text == "" {
 		return
 	}
@@ -528,10 +529,16 @@ func chromeTip(c *ui.Context, anchor ui.Element, text string, below bool) {
 		tip.Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.2))
 		tip.Children(func() { ui.Text(c, text) })
 		gap := th.Space(1.5)
-		if below {
+		switch side {
+		case tipBelowChrome:
 			tip.AttachTo(anchor, ui.AnchorBottom, ui.AnchorTop).Margin(gap, 0, 0, 0)
-		} else {
+		case tipAboveChrome, tipNatural:
 			tip.AttachTo(anchor, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, gap, 0)
+		case tipBesideChrome:
+			// Beside the anchor and centered on it: the window controls sit
+			// above the sidebar's first rows, where a tip would go.
+			tip.AttachTo(anchor, ui.AnchorEnd, ui.AnchorStart).MarginStart(gap)
+			return
 		}
 		tip.AttachEdgeMargin(chromeTipEdge(c))
 	})
@@ -543,17 +550,15 @@ const (
 	tipNatural chromeTipSide = iota
 	tipBelowChrome
 	tipAboveChrome
+	tipBesideChrome
 )
 
 func actionTip(c *ui.Context, anchor ui.Element, text string, side chromeTipSide) {
-	switch side {
-	case tipBelowChrome:
-		chromeTip(c, anchor, text, true)
-	case tipAboveChrome:
-		chromeTip(c, anchor, text, false)
-	case tipNatural:
+	if side == tipNatural {
 		anchor.Tooltip(text)
+		return
 	}
+	chromeTip(c, anchor, text, side)
 }
 
 func (a *App) paletteButton(c *ui.Context, k *theme.Colors, side chromeTipSide) {
