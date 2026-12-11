@@ -5,6 +5,7 @@ package app
 import (
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 )
 
@@ -12,7 +13,11 @@ import (
 // light, dark, and tinted styles. macOS 26 and later read those variants from
 // the bundle's asset catalog; older releases show one .icns in every
 // appearance, so the app has to supply its own icon there.
-func systemIconVariants() bool {
+func systemIconVariants() bool { return iconVariants() }
+
+// iconVariants is read once: the OS version does not change while Gosthy
+// runs, and the answer is asked for on every build.
+var iconVariants = sync.OnceValue(func() bool {
 	version, err := syscall.Sysctl("kern.osproductversion")
 	if err != nil {
 		return false
@@ -20,4 +25,4 @@ func systemIconVariants() bool {
 	major, _, _ := strings.Cut(version, ".")
 	n, err := strconv.Atoi(major)
 	return err == nil && n >= 26
-}
+})

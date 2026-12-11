@@ -5,31 +5,42 @@ import (
 	"testing"
 )
 
-// TestAppIconPNGTracksAppearance gives the Dock and taskbar the icon of the
-// appearance the windows draw in, and leaves macOS's own asset catalog in
-// place while the appearance follows the system.
+// TestAppIconPNGTracksAppearance picks the icon of the appearance the windows
+// draw in, since the system's own light and dark variants are not reachable
+// once an icon is set.
 func TestAppIconPNGTracksAppearance(t *testing.T) {
 	dark, light := appIconPNGs()
 	if len(dark) == 0 || len(light) == 0 {
 		t.Fatal("the embedded app icons did not load")
 	}
+	if got := appIconPNG(true); !bytes.Equal(got, dark) {
+		t.Errorf("dark icon: got %d bytes", len(got))
+	}
+	if got := appIconPNG(false); !bytes.Equal(got, light) {
+		t.Errorf("light icon: got %d bytes", len(got))
+	}
+}
+
+// TestAppIconNeeded leaves the platform's own icon alone where it follows the
+// system, until the app has set one: SetIcon(nil) blanks the Dock icon rather
+// than restoring the bundle's.
+func TestAppIconNeeded(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
 		appearance     string
-		dark           bool
+		set            bool
 		systemVariants bool
-		want           []byte
+		want           bool
 	}{
-		{"system on macOS 26", "", true, true, nil},
-		{"forced dark on macOS 26", "dark", true, true, dark},
-		{"forced light on macOS 26", "light", false, true, light},
-		{"system on an older macOS", "", true, false, dark},
-		{"system on Windows in dark mode", "", true, false, dark},
-		{"system on Linux in light mode", "", false, false, light},
+		{"following the system on macOS 26, never set", "", false, true, false},
+		{"following the system after one was set", "", true, true, true},
+		{"forced dark on macOS 26", "dark", false, true, true},
+		{"forced light on macOS 26", "light", false, true, true},
+		{"following the system on an older macOS", "", false, false, true},
+		{"following the system on Windows", "", false, false, true},
 	} {
-		got := appIconPNG(tc.appearance, tc.dark, tc.systemVariants)
-		if !bytes.Equal(got, tc.want) {
-			t.Errorf("%s: got %d bytes, want %d", tc.name, len(got), len(tc.want))
+		if got := appIconNeeded(tc.appearance, tc.set, tc.systemVariants); got != tc.want {
+			t.Errorf("%s: needed %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

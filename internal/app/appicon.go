@@ -18,18 +18,24 @@ func (a *App) applyAppIcon(dark bool) {
 	if a.appIconSet && a.appIconDark == dark && a.appIconAppearance == appearance {
 		return
 	}
+	if !appIconNeeded(appearance, a.appIconSet, systemIconVariants()) {
+		return
+	}
 	a.appIconSet, a.appIconDark, a.appIconAppearance = true, dark, appearance
-	ignore(mygo.App.Dock.SetIcon(appIconPNG(appearance, dark, systemIconVariants())))
+	ignore(mygo.App.Dock.SetIcon(appIconPNG(dark)))
 }
 
-// appIconPNG is the image the Dock and the taskbar get, or nil to leave the
-// platform's own icon in place. systemVariants reports that the platform draws
-// its own light, dark, and tinted variants, which only macOS 26 and later do:
-// there, following the system keeps the asset catalog instead of a flat PNG.
-func appIconPNG(appearance string, dark, systemVariants bool) []byte {
-	if systemVariants && appearance == "" {
-		return nil
-	}
+// appIconNeeded reports whether the Dock and taskbar icon must be set. A
+// platform that draws its own light, dark, and tinted variants keeps its asset
+// catalog while the appearance follows the system, but only until the app sets
+// an icon: SetIcon(nil) clears the Dock icon instead of restoring the bundle's,
+// so a later switch back to the system appearance has to keep setting one.
+func appIconNeeded(appearance string, set, systemVariants bool) bool {
+	return set || !systemVariants || appearance != ""
+}
+
+// appIconPNG is the image the Dock and the taskbar get: the appearance's own.
+func appIconPNG(dark bool) []byte {
 	darkPNG, lightPNG := appIconPNGs()
 	if dark {
 		return darkPNG
