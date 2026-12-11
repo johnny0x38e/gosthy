@@ -27,9 +27,10 @@ func writePNG(root string) error {
 	return png.Encode(f, img)
 }
 
-// aboutIconSide is the side of the About page icons in pixels: the page draws
-// them at 80 DIP, and a 2x display needs 160, with room for future sizes.
-const aboutIconSide = 256
+// appIconSide is the side of the embedded app icons in pixels. The Dock can
+// draw one at 128 points on a 2x display, and the About page scales the same
+// picture down to 80.
+const appIconSide = 512
 
 // writeAppIconPNGs scales both PNG fallbacks into the assets the app embeds.
 func writeAppIconPNGs(root string) error {
@@ -62,7 +63,7 @@ func writeScaledPNG(source, target string) error {
 		return err
 	}
 	b := picture.Bounds()
-	scale := float64(aboutIconSide) / float64(max(b.Dx(), b.Dy()))
+	scale := float64(appIconSide) / float64(max(b.Dx(), b.Dy()))
 	w, h := int(math.Round(float64(b.Dx())*scale)), int(math.Round(float64(b.Dy())*scale))
 	scaled := image.NewRGBA(image.Rect(0, 0, w, h))
 	xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), picture, b, xdraw.Src, nil)

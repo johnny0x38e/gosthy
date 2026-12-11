@@ -21,6 +21,7 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - Install Grok Build's own events. `PermissionDenied` replaces the `PermissionRequest` event Grok never fires, and installing again drops events an older Gosthy wrote.
 - Ignore the hook events of Codex's internal memory session, which has no transcript and would otherwise rename the session.
 - Treat only notifications that ask for the user as attention. Claude Code and Grok Build also report the end of a turn as `idle_prompt`, which turned a finished session back into attention.
+- Give the Dock and the taskbar the app icon of the appearance the windows draw in, so a forced light or dark appearance no longer sits beside the system's icon. macOS 26 and later keep their asset-catalog icon, tinted styles included, while Appearance follows the system; Windows and Linux always take the icon of the effective appearance. The packaged icons in Explorer, the Start menu, and the Linux launcher stay as built.
 
 ### 简体中文
 
@@ -33,6 +34,7 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - Grok Build 改用它自己的事件：`PermissionDenied` 取代它从不触发的 `PermissionRequest`；重新安装会清掉旧版本写入的事件。
 - 忽略 Codex 内部记忆整理会话的 hook 事件。该会话没有 transcript，否则会改写会话名。
 - 只有真正等待用户的通知才标记为需要关注。Claude Code 和 Grok Build 也会用 `idle_prompt` 重复回合结束，之前会把已完成的会话重新标成需要关注。
+- Dock 和任务栏改用界面当前外观对应的应用图标，强制浅色或深色时不再与系统图标不一致。macOS 26 及以上在跟随系统时保留系统图标目录的变体（含着色样式），Windows 与 Linux 始终使用生效外观对应的图标。资源管理器、开始菜单和 Linux 启动器里的安装包图标仍是构建时的那个。
 
 ## [v0.2.7] - 2026-12-11
 

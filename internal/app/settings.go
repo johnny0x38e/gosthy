@@ -554,6 +554,7 @@ func settingsStyle() settingsMetrics {
 
 func (a *App) settingsView(c *ui.Context) {
 	k := a.windowColors(c)
+	a.applyAppIcon(c.Theme().Dark)
 	m := settingsStyle()
 	styleWindowBackground(c, a.settingsWin, k.Bg, k.CardBorder, config.Prefs.Glass(), nil, nil)
 	if windowsChrome && a.settingsWin != nil && a.shortcutRecording == nil {

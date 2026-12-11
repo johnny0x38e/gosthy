@@ -94,6 +94,7 @@ func (a *App) view(c *ui.Context) {
 	a.viewRect = ui.Rect{W: w, H: h}
 	a.runPosted()
 	k := a.windowColors(c)
+	a.applyAppIcon(c.Theme().Dark)
 	a.focusedWin = c.WindowActive() && (a.win == nil || a.win.IsFocused())
 	a.paneHoles = a.paneHoles[:0]
 	if a.lock.locked {

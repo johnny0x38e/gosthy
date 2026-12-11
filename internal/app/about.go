@@ -16,18 +16,32 @@ import (
 // repositoryURL is where Gosthy lives, and the address About opens.
 const repositoryURL = "https://github.com/johnny0x38e/gosthy"
 
+// appIconPNGs are the embedded app icon PNGs as they are: the Dock and the
+// taskbar take the bytes, and the About page decodes the same ones.
+var appIconPNGs = sync.OnceValues(func() (dark, light []byte) {
+	return readAppIcon("app-icon/dark.png"), readAppIcon("app-icon/light.png")
+})
+
+func readAppIcon(name string) []byte {
+	data, err := assets.FS.ReadFile(name)
+	if err != nil {
+		log.Printf("reading the app icon %s: %v", name, err)
+		return nil
+	}
+	return data
+}
+
 // aboutAppIcons decodes the icons the About page shows, once: the dark one
 // for a dark appearance, the light one otherwise.
 var aboutAppIcons = sync.OnceValues(func() (dark, light *ui.Bitmap) {
-	return decodeAppIcon("app-icon/dark.png"), decodeAppIcon("app-icon/light.png")
+	darkPNG, lightPNG := appIconPNGs()
+	return decodeAppIcon("app-icon/dark.png", darkPNG), decodeAppIcon("app-icon/light.png", lightPNG)
 })
 
 // decodeAppIcon returns the embedded icon, or nil when it does not decode:
 // a missing picture is better than an empty About page.
-func decodeAppIcon(name string) *ui.Bitmap {
-	data, err := assets.FS.ReadFile(name)
-	if err != nil {
-		log.Printf("reading the app icon %s: %v", name, err)
+func decodeAppIcon(name string, data []byte) *ui.Bitmap {
+	if data == nil {
 		return nil
 	}
 	picture, err := ui.DecodeBitmap(data)
