@@ -405,7 +405,7 @@ func (a *App) attach(p *Pane, cols, rows int) {
 			Scrollback:    scrollback,
 		})
 		if err == nil {
-			term.Feed([]byte(fmt.Sprintf("\x1b[%d q", cursorShape)))
+			term.Feed(fmt.Appendf(nil, "\x1b[%d q", cursorShape))
 			term.Feed([]byte("\x1b[31mCould not start a session: " + a.err + "\x1b[0m\r\n"))
 			p.term = term
 		}
