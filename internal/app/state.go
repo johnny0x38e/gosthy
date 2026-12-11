@@ -195,6 +195,11 @@ type App struct {
 	// paneHoles are this build's glass panes, which the window's tone
 	// leaves out when the frame paints.
 	paneHoles []paneHole
+	// appIconSet tells that the Dock and taskbar icon was applied once;
+	// appIconDark and appIconAppearance are what it was applied for.
+	appIconSet        bool
+	appIconDark       bool
+	appIconAppearance string
 
 	// sidebarFolded hides a session's pane tree; folderFolded collapses a
 	// folder group; sidebarDrag is a resize of the sidebar in progress.
