@@ -10,6 +10,22 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.2.6] - 2026-12-11
+
+### English
+
+- Replace a pane header's split, zoom, and close buttons with one Pane Actions menu, shown on the focused pane. The menu lists Split Right, Split Down, Zoom or Unzoom, and Close Pane or Close Tab with their shortcuts, and hovering a pane no longer reveals the buttons.
+- Keep overflowing top and bottom tab bars usable: tabs shrink to a minimum width, then the strip scrolls sideways with the mouse wheel or a horizontal trackpad gesture, without a scrollbar. Changing or opening a tab scrolls that tab, or its collapsed folder chip, into view, and New Session now follows the strip while the rest of the bar stays put.
+- Keep the sidebar toggle at the window edge and Activity View with New Session toward the panes, widening the gap between them as the sidebar grows. On Windows the buttons stay clear of the caption buttons.
+- Draw a 1 DIP divider on the left edge of the Settings page, in the same color as the sidebar divider, instead of a border that appeared only while the window was focused.
+
+### 简体中文
+
+- 窗格标题栏的拆分、缩放和关闭按钮收进一个「窗格操作」菜单，只在聚焦的窗格上显示。菜单包含向右拆分、向下拆分、缩放或取消缩放、关闭窗格或关闭标签页，并标出各自的快捷键；鼠标悬停不再显示这些按钮。
+- 顶部和底部标签栏放不下时仍可操作：标签先缩到最小宽度，再由轨道随鼠标滚轮或触控板横向滑动，不显示滚动条。切换或新建标签时，对应标签或它所属折叠分组的胶囊会滚进视野；「新建会话」按钮紧跟轨道，标签滚动时栏内其他按钮不动。
+- 侧栏的折叠按钮贴近窗口边缘，活动视图与新建会话贴近窗格一侧，两者的间距随侧栏加宽而增大。Windows 上这些按钮不再与标题栏按钮重叠。
+- 设置页左边缘画一条 1 DIP 分隔线，颜色与侧栏分割线相同，取代只在窗口聚焦时出现的边框。
+
 ## [v0.2.5] - 2026-12-10
 
 ### English
