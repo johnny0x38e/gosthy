@@ -10,6 +10,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.2.8] - 2026-12-11
+
 ### English
 
 - Install the Pi Agent hook as `gosthy-hook.js`. Pi loads extensions named `*.ts` or `*.js` only, so the `.mjs` copy earlier versions wrote never ran. Enabling the hook replaces that file, and disabling removes both.
