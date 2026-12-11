@@ -710,11 +710,11 @@ func (a *App) activityCard(
 	card.Children(func() {
 		// Top row: program tile, title, relative time, and status indicator.
 		ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(paneTileW+2, paneTileH+2).Shrink(0).Draw(func(painter *ui.Painter, r ui.Rect) {
+			ui.Box(c).Size(activityTileW+2, activityTileH+2).Shrink(0).Draw(func(painter *ui.Painter, r ui.Rect) {
 				drawTile(
 					painter,
 					k,
-					ui.Rect{X: r.X + 1, Y: r.Y + 1, W: paneTileW, H: paneTileH},
+					ui.Rect{X: r.X + 1, Y: r.Y + 1, W: activityTileW, H: activityTileH},
 					item.Program,
 					tileGlyph,
 				)
@@ -733,7 +733,7 @@ func (a *App) activityCard(
 
 		// Second row: program/directory detail and optional progress percentage.
 		if item.Subtitle != "" || item.Status == statusProgress {
-			ui.Row(c).Padding(0, 0, 0, paneTileW+9).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Padding(0, 0, 0, activityTileW+9).Gap(6).AlignItems(ui.Center).Children(func() {
 				if item.Subtitle != "" {
 					ui.Text(c, item.Subtitle).FontSize(11.5).TextColor(k.TextMuted).
 						SingleLine().Ellipsis("…").Grow(1).MinWidth(0)

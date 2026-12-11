@@ -27,80 +27,6 @@ const (
 	sidebarHeaderGap = 4
 )
 
-// paneBranch is a pane as it appears in the sidebar tree, with its depth
-// in the split and whether its parent stacks panes vertically.
-type paneBranch struct {
-	Pane     *Pane
-	Depth    int
-	Vertical bool
-}
-
-// sessionBranch is a local session (a tab) as the sidebar lists it.
-type sessionBranch struct {
-	Tab      *Tab
-	Name     string
-	Program  string
-	Dir      string
-	Active   bool
-	Expanded bool
-	Panes    []paneBranch
-}
-
-// paneTree walks a split tree and returns its panes in order, left to
-// right and top to bottom, with nesting for nested splits.
-func paneTree(n *Node) []paneBranch {
-	var out []paneBranch
-	var walk func(n *Node, depth int, vertical bool)
-	walk = func(n *Node, depth int, vertical bool) {
-		if n == nil {
-			return
-		}
-		if n.Pane != nil {
-			out = append(out, paneBranch{Pane: n.Pane, Depth: depth, Vertical: vertical})
-			return
-		}
-		walk(n.A, depth+1, n.Vertical)
-		walk(n.B, depth+1, n.Vertical)
-	}
-	walk(n, 0, false)
-	return out
-}
-
-// sessionTree maps the window's tabs to the sidebar's session and pane
-// rows: the running program, the working directory, and nested splits.
-func (a *App) sessionTree() []sessionBranch {
-	out := make([]sessionBranch, 0, len(a.tabs))
-	for i, t := range a.tabs {
-		name, _ := t.label()
-		b := sessionBranch{Tab: t, Name: name, Active: i == a.active, Expanded: a.sessionExpanded(t)}
-		if t.Focus != nil {
-			b.Program, b.Dir = t.Focus.running()
-		}
-		if b.Expanded {
-			b.Panes = paneTree(t.Root)
-		}
-		out = append(out, b)
-	}
-	return out
-}
-
-func (a *App) sessionExpanded(t *Tab) bool {
-	if t == nil || len(t.panes()) <= 1 {
-		return false
-	}
-	return !a.sidebarFolded[t.ID]
-}
-
-func (a *App) toggleSessionFold(t *Tab) {
-	if t == nil || len(t.panes()) <= 1 {
-		return
-	}
-	if a.sidebarFolded == nil {
-		a.sidebarFolded = map[int]bool{}
-	}
-	a.sidebarFolded[t.ID] = !a.sidebarFolded[t.ID]
-}
-
 func (a *App) toggleSidebar() {
 	if !config.Prefs.VerticalTabs() {
 		return
@@ -432,7 +358,6 @@ func sessionLine(t *Tab) string {
 
 func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 	active := i == a.active
-	expanded := a.sessionExpanded(t)
 	name, _ := t.label()
 	box := ui.Column(c.Key(t.ID)).Margin(0, 0, 2, 0).
 		Role(ui.RoleListItem).Label(t.sidebarLabel())
@@ -454,15 +379,6 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 		}
 		row.ContextMenu(func(m *ui.Menu) { a.sessionMenu(m, t) })
 		row.Children(func() {
-			if len(t.panes()) > 1 {
-				ch, label := "chevron-right", locales.In(c.Locale()).ExpandPanes()
-				if expanded {
-					ch, label = "chevron-down", locales.In(c.Locale()).CollapsePanes()
-				}
-				if iconButton(c, k, ch, label, 18, 12).Clicked() {
-					a.toggleSessionFold(t)
-				}
-			}
 			a.tiles(c, k, t)
 			if a.renaming == t && a.sidebarVisible() {
 				a.renameField(c, k, t, name)
@@ -501,55 +417,17 @@ func (a *App) sidebarSession(c *ui.Context, k *theme.Colors, i int, t *Tab) {
 				}
 			}
 		})
-		if !expanded {
-			return
-		}
-		for _, b := range paneTree(t.Root) {
-			a.sidebarPane(c, k, t, i, b)
-		}
 	})
 }
 
-func (a *App) sidebarPane(c *ui.Context, k *theme.Colors, t *Tab, ti int, b paneBranch) {
-	p := b.Pane
-	if p == nil {
-		return
-	}
-	focused := ti == a.active && t.Focus == p
+// paneMenuLabel names a pane in the session menu, as the sidebar's rows for
+// panes once did: its program and where it runs.
+func paneMenuLabel(p *Pane) string {
 	name, dir := p.running()
-	pad := float32(22 + max(b.Depth, 1)*10)
-	row := ui.Row(c.Key(p.ID)).Height(sidebarRowH).Padding(0, 6, 0, pad).Gap(6).
-		AlignItems(ui.Center).Radius(sidebarRowH / 2).
-		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(p.sidebarLabel())
-	if row.Hovered() {
-		row.Background(k.Hover)
+	if dir == "" {
+		return name
 	}
-	if row.Clicked() {
-		a.focusPane(t, p)
-	}
-	fg, weight := k.TextMuted, 500
-	if focused {
-		fg, weight = k.Text, 600
-	}
-	row.Children(func() {
-		split := "columns-2"
-		if b.Vertical {
-			split = "rows-2"
-		}
-		ui.Icon(c, programs.Icon(split)).Size(11, 11).TextColor(k.IconMuted)
-		paneTile(c, k, p)
-		ui.Text(c, name).FontSize(12).FontWeight(weight).
-			TextColor(fg).SingleLine().Ellipsis("…").Shrink(0)
-		if dir != "" {
-			ui.Text(c, dir).FontSize(11.5).TextColor(k.TextFaint.Alpha(0.75)).
-				SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
-		}
-		if focused {
-			ui.Box(c).Size(6, 6).Radius(3).Background(k.Busy).Shrink(0)
-		} else {
-			a.activityBadge(c, k, p)
-		}
-	})
+	return name + " " + dir
 }
 
 func (a *App) sessionMenu(m *ui.Menu, t *Tab) {
@@ -563,6 +441,16 @@ func (a *App) sessionMenu(m *ui.Menu, t *Tab) {
 		a.changed()
 	}
 	m.Separator()
+	if panes := t.panes(); len(panes) > 1 {
+		m.Submenu(locales.In(a.locale).FocusPane(), func(sub *ui.Menu) {
+			for _, p := range panes {
+				if sub.Item(paneMenuLabel(p)).Checked(t.Focus == p).Chosen() {
+					a.focusPane(t, p)
+				}
+			}
+		})
+		m.Separator()
+	}
 	mods, key := ui.Cmd, ui.KeyT
 	if runtime.GOOS != "darwin" {
 		mods, key = cmdNewTab.Other.Mods, cmdNewTab.Other.Key
