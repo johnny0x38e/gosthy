@@ -10,6 +10,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.2.7] - 2026-12-11
+
 ### English
 
 - Use the Linux-style 48 DIP title row on Windows, with matching tabs and settings layout. Window controls stay clear of pane and sidebar actions, including in narrow splits and sidebars.
