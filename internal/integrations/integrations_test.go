@@ -110,6 +110,44 @@ func TestClaudeInstallUninstallPreservesUserConfig(t *testing.T) {
 	})
 }
 
+// TestMigrationRunsWithoutAnInstall removes copies earlier versions wrote,
+// even when the current hook was never installed.
+func TestMigrationRunsWithoutAnInstall(t *testing.T) {
+	m := testManager(t)
+	legacyPi := filepath.Join(m.HomeDir, ".pi", "agent", "extensions", hookMarker+".mjs")
+	if err := os.MkdirAll(filepath.Dir(legacyPi), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacyPi, []byte("// "+hookMarker+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Uninstall(AgentPi); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(legacyPi); !os.IsNotExist(err) {
+		t.Fatalf("legacy Pi hook stayed: %v", err)
+	}
+
+	hooks := m.configPath(AgentCodex)
+	if err := os.MkdirAll(filepath.Dir(hooks), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	notify := `notify = ["` + m.HookWrapperPath() + `", "codex", "notify"] # ` + hookMarker + "\n"
+	if err := os.WriteFile(legacyCodexConfigPath(hooks), []byte(notify), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Uninstall(AgentCodex); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(legacyCodexConfigPath(hooks))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "notify") {
+		t.Fatalf("legacy Codex notify stayed: %s", data)
+	}
+}
+
 // TestAntigravityHookUsesCLIHooksFile installs into the file Antigravity CLI
 // reads. Its settings.json hooks are never loaded, and that file maps hook
 // names to events, so hooks of other tools must survive.
