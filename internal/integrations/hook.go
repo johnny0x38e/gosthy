@@ -94,20 +94,41 @@ func ParseHookEvent(agent, eventName string, payload []byte) (session.AgentEvent
 		return ev, true
 	}
 
+	if ev.Agent == AgentCodex && eventName != "notify" {
+		// Codex runs internal sessions such as memory consolidation inside
+		// the same process. They carry no transcript, and following one would
+		// rename the session and change its state behind the user's back.
+		if path, ok := body["transcript_path"]; ok && path == nil {
+			return session.AgentEvent{}, false
+		}
+	}
+
 	switch ev.Agent {
-	case AgentClaude, AgentAntigravity, AgentGrok, AgentCodex:
+	case AgentClaude, AgentGrok, AgentCodex:
 		switch eventName {
 		case "UserPromptSubmit":
 			ev.State = session.AgentStateWorking
 			ev.Title = ExtractAutoTitle(stringField(body, "prompt", "user_prompt", "message"))
-		case "PreToolUse", "BeforeTool":
+		case "PreToolUse":
 			ev.State = session.AgentStateWorking
 			ev.Detail = stringField(body, "tool_name", "toolName", "name")
-		case "Notification", "PermissionRequest":
+		case "Notification":
+			// Turn-end notices such as idle_prompt restate a finished turn and
+			// would turn it into attention.
+			if !attentionNotification(body) {
+				return session.AgentEvent{}, false
+			}
 			ev.State = session.AgentStateAttention
-			ev.Detail = truncateRunes(stringField(body, "message", "title", "tool_name"), 48)
-		case "Stop", "AfterAgent":
+			ev.Detail = truncateRunes(stringField(body, "message", "title", "tool_name", "toolName"), 48)
+		case "PermissionRequest", "PermissionDenied":
+			ev.State = session.AgentStateAttention
+			ev.Detail = truncateRunes(stringField(body, "message", "title", "tool_name", "toolName"), 48)
+		case "Stop", "StopCancelled", "Interrupt":
 			ev.State = session.AgentStateDone
+		case "StopFailure":
+			// The turn ended on an error, so the user has to look at it.
+			ev.State = session.AgentStateAttention
+			ev.Detail = truncateRunes(stringField(body, "error_details", "error", "message"), 48)
 		case "SessionEnd":
 			ev.State = session.AgentStateIdle
 		default:
@@ -115,8 +136,39 @@ func ParseHookEvent(agent, eventName string, payload []byte) (session.AgentEvent
 		}
 		return ev, true
 
+	case AgentAntigravity:
+		switch eventName {
+		case "SessionStart":
+			ev.State = session.AgentStateIdle
+		case "PreInvocation":
+			ev.State = session.AgentStateWorking
+			ev.Title = ExtractAutoTitle(stringField(body, "lastUserInput", "prompt"))
+		case "PreToolUse":
+			ev.State = session.AgentStateWorking
+			ev.Detail = truncateRunes(nestedStringField(body, "toolCall", "name"), 48)
+		case "Stop":
+			if failure := stringField(body, "error"); failure != "" {
+				ev.State = session.AgentStateAttention
+				ev.Detail = truncateRunes(failure, 48)
+			} else {
+				ev.State = session.AgentStateDone
+			}
+		default:
+			return session.AgentEvent{}, false
+		}
+		return ev, true
+
 	case AgentPi:
 		switch eventName {
+		case "input":
+			// A slash command such as /clear runs no agent turn, so it leaves
+			// the session state and its name alone.
+			title := ExtractAutoTitle(stringField(body, "prompt", "text", "message"))
+			if title == "" {
+				return session.AgentEvent{}, false
+			}
+			ev.State = session.AgentStateWorking
+			ev.Title = title
 		case "agent_start":
 			ev.State = session.AgentStateWorking
 			ev.Title = ExtractAutoTitle(stringField(body, "prompt", "message", "text"))
@@ -227,6 +279,28 @@ func stringField(m map[string]any, keys ...string) string {
 		}
 	}
 	return ""
+}
+
+// attentionNotification reports whether a notification means the agent waits
+// for the user. Claude Code and Grok both announce the end of a turn with
+// idle_prompt, which the Stop event already reports.
+func attentionNotification(body map[string]any) bool {
+	switch strings.ToLower(stringField(body, "notification_type", "notificationType")) {
+	case "permission_prompt", "permission_request", "agent_needs_input",
+		"elicitation_dialog", "elicitation_url_dialog":
+		return true
+	}
+	return false
+}
+
+// nestedStringField reads a string from an object field, for payloads that
+// describe a call as toolCall.name.
+func nestedStringField(m map[string]any, key string, fields ...string) string {
+	inner, ok := m[key].(map[string]any)
+	if !ok {
+		return ""
+	}
+	return stringField(inner, fields...)
 }
 
 // ExtractAutoTitle turns a raw user prompt or task summary into a concise

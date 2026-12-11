@@ -29,7 +29,7 @@ const (
 )
 
 var (
-	//go:embed pi-hook.mjs
+	//go:embed pi-hook.js
 	piHookTemplate string
 
 	//go:embed opencode-hook.js
@@ -171,9 +171,9 @@ func (m *Manager) Status(agentID string) HookStatus {
 	case AgentClaude:
 		st.Installed, st.NeedsUpdate = m.jsonHookStatus(st.ConfigPath, claudeEvents, agentID)
 	case AgentAntigravity:
-		st.Installed, st.NeedsUpdate = m.jsonHookStatus(st.ConfigPath, antigravityEvents, agentID)
+		st.Installed, st.NeedsUpdate = m.antigravityStatus(st.ConfigPath)
 	case AgentGrok:
-		st.Installed, st.NeedsUpdate = m.jsonHookStatus(st.ConfigPath, claudeEvents, agentID)
+		st.Installed, st.NeedsUpdate = m.jsonHookStatus(st.ConfigPath, grokEvents, agentID)
 	case AgentCodex:
 		st.Installed, st.NeedsUpdate = m.codexStatus(st.ConfigPath)
 	case AgentPi:
@@ -197,9 +197,9 @@ func (m *Manager) Install(agentID string) error {
 	case AgentClaude:
 		return m.installJSONHooks(path, claudeEvents, agentID)
 	case AgentAntigravity:
-		return m.installJSONHooks(path, antigravityEvents, agentID)
+		return m.installAntigravity(path)
 	case AgentGrok:
-		return m.installJSONHooks(path, claudeEvents, agentID)
+		return m.installJSONHooks(path, grokEvents, agentID)
 	case AgentCodex:
 		return m.installCodex(path)
 	case AgentPi:
@@ -219,15 +219,15 @@ func (m *Manager) Uninstall(agentID string) error {
 	path := m.configPath(agentID)
 	switch agentID {
 	case AgentClaude:
-		return m.uninstallJSONHooks(path, claudeEvents, agentID)
+		return m.uninstallJSONHooks(path, agentID)
 	case AgentAntigravity:
-		return m.uninstallJSONHooks(path, antigravityEvents, agentID)
+		return m.uninstallAntigravity(path)
 	case AgentGrok:
 		return m.uninstallFile(path)
 	case AgentCodex:
 		return m.uninstallCodex(path)
 	case AgentPi:
-		return m.uninstallFile(path)
+		return m.uninstallPi(path)
 	case AgentOpenCode:
 		return m.uninstallFile(path)
 	}
@@ -249,12 +249,17 @@ func (m *Manager) configPath(agentID string) string {
 		return ""
 	}
 	switch agentID {
-	case AgentClaude, AgentAntigravity:
+	case AgentClaude:
 		return filepath.Join(home, "settings.json")
+	case AgentAntigravity:
+		// The CLI loads hooks from .gemini/config/hooks.json and ignores the
+		// ones in its own settings.json.
+		return filepath.Join(m.HomeDir, ".gemini", "config", "hooks.json")
 	case AgentCodex:
 		return filepath.Join(home, "hooks.json")
 	case AgentPi:
-		return filepath.Join(home, "agent", "extensions", hookMarker+".mjs")
+		// Pi discovers only *.ts and *.js under an extensions directory.
+		return filepath.Join(home, "agent", "extensions", hookMarker+".js")
 	case AgentOpenCode:
 		return filepath.Join(home, "plugins", hookMarker+".js")
 	case AgentGrok:
@@ -299,7 +304,7 @@ func (m *Manager) detectAgent(spec AgentSpec) bool {
 	return err == nil
 }
 
-// --- JSON hooks (Claude Code & Antigravity CLI) ---
+// --- JSON hooks (Claude Code, Codex & Grok Build) ---
 
 var claudeEvents = []string{
 	"UserPromptSubmit",
@@ -307,15 +312,32 @@ var claudeEvents = []string{
 	"Notification",
 	"PermissionRequest",
 	"Stop",
+	"StopFailure",
+	"Interrupt",
 	"SessionEnd",
 }
 
-var antigravityEvents = []string{
+// grokEvents are Grok Build's own hooks: it has no PermissionRequest, and a
+// turn that ends without completing fires StopCancelled or StopFailure
+// instead of Stop.
+var grokEvents = []string{
 	"UserPromptSubmit",
-	"BeforeTool",
+	"PreToolUse",
 	"Notification",
-	"AfterAgent",
+	"PermissionDenied",
+	"Stop",
+	"StopCancelled",
+	"StopFailure",
 	"SessionEnd",
+}
+
+// antigravityEvents are the CLI's own hook names; it has no per-prompt or
+// permission event, so PreInvocation carries the prompt that names a session.
+var antigravityEvents = []string{
+	"SessionStart",
+	"PreInvocation",
+	"PreToolUse",
+	"Stop",
 }
 
 func (m *Manager) jsonHookStatus(path string, events []string, agentID string) (installed, needsUpdate bool) {
@@ -380,13 +402,14 @@ func (m *Manager) installJSONHooks(path string, events []string, agentID string)
 	if hooksMap == nil {
 		hooksMap = map[string]any{}
 	}
+	// Events this version no longer installs would stay behind otherwise.
+	removeAgentJSONHooks(hooksMap, agentID)
 	for _, ev := range events {
 		rawList, ok := hooksMap[ev].([]any)
 		if !ok && hooksMap[ev] != nil {
 			return fmt.Errorf("reading %s: hooks.%s must be an array", path, ev)
 		}
-		kept, _ := withoutAgentJSONHooks(rawList, agentID, ev)
-		kept = append(kept, map[string]any{
+		kept := append(rawList, map[string]any{
 			"hooks": []any{
 				map[string]any{
 					"type":    "command",
@@ -400,7 +423,7 @@ func (m *Manager) installJSONHooks(path string, events []string, agentID string)
 	return writeJSONObject(path, root)
 }
 
-func (m *Manager) uninstallJSONHooks(path string, events []string, agentID string) error {
+func (m *Manager) uninstallJSONHooks(path string, agentID string) error {
 	root, err := readJSONObject(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -412,13 +435,28 @@ func (m *Manager) uninstallJSONHooks(path string, events []string, agentID strin
 	if !ok {
 		return nil
 	}
+	if !removeAgentJSONHooks(hooksMap, agentID) {
+		return nil
+	}
+	if len(hooksMap) == 0 {
+		delete(root, "hooks")
+	} else {
+		root["hooks"] = hooksMap
+	}
+	return writeJSONObject(path, root)
+}
+
+// removeAgentJSONHooks drops Gosthy's handlers for one agent from every event,
+// including events this version no longer installs, and reports whether the
+// file held any.
+func removeAgentJSONHooks(hooksMap map[string]any, agentID string) bool {
 	changed := false
-	for _, ev := range events {
-		rawList, ok := hooksMap[ev].([]any)
+	for ev, raw := range hooksMap {
+		list, ok := raw.([]any)
 		if !ok {
 			continue
 		}
-		kept, removed := withoutAgentJSONHooks(rawList, agentID, ev)
+		kept, removed := withoutAgentJSONHooks(list, agentID, ev)
 		if !removed {
 			continue
 		}
@@ -429,15 +467,7 @@ func (m *Manager) uninstallJSONHooks(path string, events []string, agentID strin
 			hooksMap[ev] = kept
 		}
 	}
-	if !changed {
-		return nil
-	}
-	if len(hooksMap) == 0 {
-		delete(root, "hooks")
-	} else {
-		root["hooks"] = hooksMap
-	}
-	return writeJSONObject(path, root)
+	return changed
 }
 
 func extractHookCommands(entry map[string]any) []string {
@@ -498,7 +528,130 @@ func isHookWrapper(path string) bool {
 	return name == hookMarker || name == hookMarker+".cmd"
 }
 
-// --- Pi Agent (~/.pi/agent/extensions/gosthy-hook.mjs) ---
+// --- Antigravity CLI (~/.gemini/config/hooks.json) ---
+
+// antigravityHookName is the named hook Gosthy owns. The CLI's hooks.json maps
+// hook names to events, so other tools' hooks share the file.
+const antigravityHookName = hookMarker
+
+func (m *Manager) antigravityStatus(path string) (installed, needsUpdate bool) {
+	root, err := readJSONObject(path)
+	if err != nil {
+		return false, false
+	}
+	entry, ok := root[antigravityHookName].(map[string]any)
+	if !ok {
+		return false, false
+	}
+	for _, ev := range antigravityEvents {
+		if !antigravityEventCurrent(entry[ev], m.hookCommand(AgentAntigravity, ev)) {
+			return true, true
+		}
+	}
+	return true, false
+}
+
+// antigravityEventCurrent reports whether an event already runs want. The
+// tool events wrap their handlers in a matcher group; the others list
+// handlers directly.
+func antigravityEventCurrent(raw any, want string) bool {
+	list, ok := raw.([]any)
+	if !ok {
+		return false
+	}
+	for _, item := range list {
+		entry, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		for _, cmd := range extractHookCommands(entry) {
+			if cmd == want {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (m *Manager) installAntigravity(path string) error {
+	root, err := readJSONObject(path)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("reading %s: %w", path, err)
+		}
+		root = map[string]any{}
+	}
+	entry := map[string]any{}
+	for _, ev := range antigravityEvents {
+		handler := map[string]any{"type": "command", "command": m.hookCommand(AgentAntigravity, ev)}
+		if ev == "PreToolUse" || ev == "PostToolUse" {
+			// Tool events match on the tool name, so they take a matcher.
+			entry[ev] = []any{map[string]any{"matcher": "*", "hooks": []any{handler}}}
+			continue
+		}
+		entry[ev] = []any{handler}
+	}
+	root[antigravityHookName] = entry
+	if err := writeJSONObject(path, root); err != nil {
+		return err
+	}
+	m.removeAntigravityLegacyHooks()
+	return nil
+}
+
+func (m *Manager) uninstallAntigravity(path string) error {
+	root, err := readJSONObject(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("reading %s: %w", path, err)
+	}
+	m.removeAntigravityLegacyHooks()
+	if _, ok := root[antigravityHookName]; !ok {
+		return nil
+	}
+	delete(root, antigravityHookName)
+	if len(root) == 0 {
+		return m.uninstallFile(path)
+	}
+	return writeJSONObject(path, root)
+}
+
+// antigravityLegacyPath is where older Gosthy versions wrote the hook. The CLI
+// ignores hooks in its settings.json, so those entries never ran.
+func (m *Manager) antigravityLegacyPath() string {
+	home := m.agentHome(AgentAntigravity)
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, "settings.json")
+}
+
+// removeAntigravityLegacyHooks drops Gosthy's entries from the settings.json
+// the CLI ignores, leaving the user's own hooks in place.
+func (m *Manager) removeAntigravityLegacyHooks() {
+	path := m.antigravityLegacyPath()
+	if path == "" {
+		return
+	}
+	root, err := readJSONObject(path)
+	if err != nil {
+		return
+	}
+	hooksMap, ok := root["hooks"].(map[string]any)
+	if !ok || !removeAgentJSONHooks(hooksMap, AgentAntigravity) {
+		return
+	}
+	if len(hooksMap) == 0 {
+		delete(root, "hooks")
+	} else {
+		root["hooks"] = hooksMap
+	}
+	ignore(writeJSONObject(path, root))
+}
+
+// --- Pi Agent (~/.pi/agent/extensions/gosthy-hook.js) ---
 
 func (m *Manager) piStatus(path string) (installed, needsUpdate bool) {
 	data, err := os.ReadFile(path)
@@ -516,7 +669,22 @@ func (m *Manager) installPi(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return atomicWriteFile(path, []byte(m.renderHookScript(piHookTemplate)), 0o600)
+	if err := atomicWriteFile(path, []byte(m.renderHookScript(piHookTemplate)), 0o600); err != nil {
+		return err
+	}
+	// Older versions wrote the hook as .mjs, which Pi skips.
+	ignore(m.uninstallFile(m.piLegacyHookPath()))
+	return nil
+}
+
+// piLegacyHookPath is the location older Gosthy versions wrote the Pi hook
+// to. Pi loads only *.ts and *.js from that directory, so the copy never ran.
+func (m *Manager) piLegacyHookPath() string {
+	home := m.agentHome(AgentPi)
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, "agent", "extensions", hookMarker+".mjs")
 }
 
 func (m *Manager) uninstallFile(path string) error {
@@ -524,6 +692,15 @@ func (m *Manager) uninstallFile(path string) error {
 		return err
 	}
 	return nil
+}
+
+// uninstallPi removes the hook Pi loads and the .mjs copy older versions
+// wrote beside it.
+func (m *Manager) uninstallPi(path string) error {
+	if err := m.uninstallFile(path); err != nil {
+		return err
+	}
+	return m.uninstallFile(m.piLegacyHookPath())
 }
 
 // --- OpenCode v2 (~/.config/opencode/plugins/gosthy-hook.js) ---

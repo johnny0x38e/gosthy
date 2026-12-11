@@ -19,6 +19,12 @@ function report(event, payload) {
 }
 
 export default function gosthyHook(pi) {
+  // The prompt names the session; agent_start carries no text of its own.
+  pi.on("input", (event) => {
+    if (event?.source === "extension") return;
+    const prompt = event?.text;
+    if (typeof prompt === "string" && prompt.trim()) report("input", { prompt });
+  });
   pi.on("agent_start", (event) => report("agent_start", event));
   pi.on("tool_call", (event) =>
     report("tool_call", { tool_name: event?.toolName || event?.name || "" }),

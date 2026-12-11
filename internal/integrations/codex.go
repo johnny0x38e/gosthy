@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-var codexEvents = []string{"UserPromptSubmit", "PreToolUse", "PermissionRequest", "Stop", "SessionEnd"}
+var codexEvents = []string{"UserPromptSubmit", "PreToolUse", "PermissionRequest", "Stop", "Interrupt", "SessionEnd"}
 
 func (m *Manager) codexStatus(hooksPath string) (installed, needsUpdate bool) {
 	installed, needsUpdate = m.jsonHookStatus(hooksPath, codexEvents, AgentCodex)
@@ -31,7 +31,7 @@ func (m *Manager) uninstallCodex(hooksPath string) error {
 	if err := removeLegacyCodexNotify(hooksPath); err != nil {
 		return err
 	}
-	return m.uninstallJSONHooks(hooksPath, codexEvents, AgentCodex)
+	return m.uninstallJSONHooks(hooksPath, AgentCodex)
 }
 
 func removeLegacyCodexNotify(hooksPath string) error {

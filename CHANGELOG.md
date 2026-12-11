@@ -12,13 +12,27 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ### English
 
+- Install the Pi Agent hook as `gosthy-hook.js`. Pi loads extensions named `*.ts` or `*.js` only, so the `.mjs` copy earlier versions wrote never ran. Enabling the hook replaces that file, and disabling removes both.
+- Name Pi Agent sessions after the first prompt. The hook reports Pi's `input` event, which carries the text `agent_start` does not.
 - Show the sidebar width's restore control only when the width differs from the default 272 px. The row compared the width it shows with the value stored for a sidebar that was never resized.
 - Save a dragged sidebar width on whole pixels, matching the number Settings shows.
+- Write the Antigravity CLI hook to `~/.gemini/config/hooks.json`, where the CLI loads hooks, in its named-hook format and with its `SessionStart`, `PreInvocation`, `PreToolUse`, and `Stop` events. The hook in `settings.json` was never read, and its event names did not exist.
+- End the working state when a turn stops without completing: Claude Code and Codex `Interrupt`, and Grok Build `StopCancelled` and `StopFailure`. `StopFailure` raises attention with the error instead.
+- Install Grok Build's own events. `PermissionDenied` replaces the `PermissionRequest` event Grok never fires, and installing again drops events an older Gosthy wrote.
+- Ignore the hook events of Codex's internal memory session, which has no transcript and would otherwise rename the session.
+- Treat only notifications that ask for the user as attention. Claude Code and Grok Build also report the end of a turn as `idle_prompt`, which turned a finished session back into attention.
 
 ### 简体中文
 
+- Pi Agent 的 hook 改为 `gosthy-hook.js`。Pi 只加载 `*.ts` 和 `*.js` 的扩展，旧版本写入的 `.mjs` 从未执行。开启 hook 会替换旧文件，关闭时两个文件都会删除。
+- Pi Agent 的会话用首条提示词命名。hook 现在上报 Pi 的 `input` 事件，`agent_start` 不带提示词文本。
 - 侧栏宽度的还原按钮只在宽度不是默认 272 px 时出现。此前设置行拿显示中的宽度与「从未拖动过」的存储值比较，两者永远不同。
 - 拖动侧栏后按整像素保存宽度，与设置中显示的数字一致。
+- Antigravity CLI 的 hook 改为写入 `~/.gemini/config/hooks.json`，使用该 CLI 的命名 hook 格式和 `SessionStart`、`PreInvocation`、`PreToolUse`、`Stop` 事件。之前写在 `settings.json` 里的 hook 从未被读取，事件名也不存在。
+- 回合没有正常结束就停止时不再停在工作中：Claude Code 与 Codex 的 `Interrupt`，Grok Build 的 `StopCancelled` 和 `StopFailure`。`StopFailure` 改为提示需要处理，并显示错误。
+- Grok Build 改用它自己的事件：`PermissionDenied` 取代它从不触发的 `PermissionRequest`；重新安装会清掉旧版本写入的事件。
+- 忽略 Codex 内部记忆整理会话的 hook 事件。该会话没有 transcript，否则会改写会话名。
+- 只有真正等待用户的通知才标记为需要关注。Claude Code 和 Grok Build 也会用 `idle_prompt` 重复回合结束，之前会把已完成的会话重新标成需要关注。
 
 ## [v0.2.7] - 2026-12-11
 
