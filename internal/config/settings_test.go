@@ -559,6 +559,29 @@ func TestDefaultsMatchFirstRun(t *testing.T) {
 
 // TestDefaultsSurviveLoad checks that saving defaults and loading them again
 // keeps Settings equal to Defaults, which the restore controls rely on.
+// TestLoadRoundsSidebarWidth keeps the width on the whole pixels settings
+// shows, so a drag saved with fractions still matches the default it shows.
+func TestLoadRoundsSidebarWidth(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	for _, tc := range []struct {
+		data string
+		want float32
+	}{
+		{`{"sidebarWidth":272.4}`, 272},
+		{`{"sidebarWidth":271.6}`, 272},
+		{`{"sidebarWidth":300}`, 300},
+		{`{"sidebarWidth":0}`, 0},
+		{`{}`, 0},
+	} {
+		if err := os.WriteFile(Path(), []byte(tc.data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := loadSettings().SidebarWidth; got != tc.want {
+			t.Errorf("loaded %s: width %v, want %v", tc.data, got, tc.want)
+		}
+	}
+}
+
 func TestDefaultsSurviveLoad(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", t.TempDir())
 	old := Prefs

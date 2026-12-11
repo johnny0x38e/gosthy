@@ -1,6 +1,7 @@
 package app
 
 import (
+	"math"
 	"runtime"
 	"slices"
 	"time"
@@ -311,6 +312,8 @@ func (a *App) sidebarSplit(c *ui.Context, k *theme.Colors, w float32) {
 		}
 	} else if a.sidebarDrag {
 		a.sidebarDrag = false
+		// Settings shows the width in whole pixels, so the drag ends on one.
+		a.setSidebarWidth(float32(math.Round(float64(sidebarWidth()))))
 		a.savePreferences()
 	}
 	if div.DoubleClicked() {

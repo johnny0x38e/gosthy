@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"image/color"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -1009,6 +1010,32 @@ func TestSidebarResizeDrag(t *testing.T) {
 				t.Errorf("saved width %v, want %v", saved.SidebarWidth, config.SidebarMinW)
 			}
 		})
+	}
+}
+
+// TestSidebarResizeEndsOnWholePixels drags in fractions of a pixel, as a
+// scaled display does: a release saves the whole pixel settings shows.
+func TestSidebarResizeEndsOnWholePixels(t *testing.T) {
+	_, tt := newTestApp(t)
+	tt.Frame()
+	split, ok := tt.AccessByRole(ui.RoleSplitter, "Sidebar Width")
+	if !ok {
+		t.Fatal("no sidebar splitter")
+	}
+	x, y := split.Bounds.X+split.Bounds.W/2, split.Bounds.Y+split.Bounds.H/2
+	tt.Press(x, y)
+	const steps, step = 18, 0.25
+	for i := range steps {
+		tt.Move(x+step*float32(i+1), y)
+		tt.Advance(sidebarSlide / 4)
+	}
+	tt.Release(x+step*steps, y)
+	width := config.Prefs.SidebarWidth
+	if width != float32(math.Round(float64(width))) {
+		t.Fatalf("saved width %v is not a whole pixel", width)
+	}
+	if width <= config.SidebarDefaultW {
+		t.Fatalf("saved width %v did not grow from %v", width, config.SidebarDefaultW)
 	}
 }
 

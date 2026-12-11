@@ -10,6 +10,16 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+### English
+
+- Show the sidebar width's restore control only when the width differs from the default 272 px. The row compared the width it shows with the value stored for a sidebar that was never resized.
+- Save a dragged sidebar width on whole pixels, matching the number Settings shows.
+
+### 简体中文
+
+- 侧栏宽度的还原按钮只在宽度不是默认 272 px 时出现。此前设置行拿显示中的宽度与「从未拖动过」的存储值比较，两者永远不同。
+- 拖动侧栏后按整像素保存宽度，与设置中显示的数字一致。
+
 ## [v0.2.7] - 2026-12-11
 
 ### English

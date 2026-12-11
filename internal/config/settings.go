@@ -4,6 +4,7 @@ package config
 import (
 	"encoding/json"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -261,6 +262,10 @@ func loadSettings() Settings {
 // is always one a load accepts.
 func (s *Settings) normalize() {
 	s.applyTypographyDefaults()
+	if s.SidebarWidth != 0 {
+		// Settings shows the width in whole pixels; a drag saves fractions.
+		s.SidebarWidth = float32(math.Round(float64(s.SidebarWidth)))
+	}
 	if s.SidebarWidth != 0 && (s.SidebarWidth < SidebarMinW || s.SidebarWidth > SidebarMaxW) {
 		s.SidebarWidth = SidebarDefaultW
 	}

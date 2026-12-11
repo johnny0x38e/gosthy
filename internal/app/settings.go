@@ -909,8 +909,10 @@ func (a *App) interfaceSettings(c *ui.Context, k *theme.Colors, m settingsMetric
 			})
 		if sidebarLast {
 			width := sidebarWidth()
+			// The stored 0 means "never resized" rather than a width, so the
+			// row compares the width it shows with the width a first run draws.
 			settingsRowReset(c, k, m, "sidebar-width", messages.SidebarWidth(), true,
-				prefReset(a, width, def.SidebarWidth, &config.Prefs.SidebarWidth),
+				prefReset(a, width, config.SidebarDefaultW, &config.Prefs.SidebarWidth),
 				func() {
 					settingsNumber(c, k, m, messages.SidebarWidthName(), fmt.Sprintf("%.0f px", width),
 						width > config.SidebarMinW, width < config.SidebarMaxW, func(delta float32) {

@@ -1406,6 +1406,38 @@ func TestSettingsRestoreSwitches(t *testing.T) {
 	}
 }
 
+// TestSettingsRestoreSidebarWidth compares the width the row shows with the
+// width a first run draws. The stored 0 means the sidebar was never resized,
+// so a width of its own never matches a stored default.
+func TestSettingsRestoreSidebarWidth(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	previous := config.Prefs
+	t.Cleanup(func() { config.Prefs = previous })
+	config.Prefs = config.Defaults()
+
+	a := &App{settingsPage: settingsInterfacePage}
+	view := ui.NewTester(a.settingsView, 720, 1200)
+	const label = "Restore Sidebar width to its default"
+	if _, ok := view.Find(label); ok {
+		t.Fatalf("an unmodified sidebar offered a restore control: %v", view.Texts())
+	}
+	config.Prefs.SidebarWidth = 300
+	view.Frame()
+	if _, ok := view.Find(label); !ok {
+		t.Fatalf("resized sidebar has no restore control: %v", view.Texts())
+	}
+	if err := view.Click(label); err != nil {
+		t.Fatal(err)
+	}
+	if config.Prefs.SidebarWidth != config.SidebarDefaultW {
+		t.Fatalf("restored width %v, want %v", config.Prefs.SidebarWidth, config.SidebarDefaultW)
+	}
+	view.Frame()
+	if _, ok := view.Find(label); ok {
+		t.Fatal("restore control stayed after the width returned to its default")
+	}
+}
+
 // TestSettingsRestoreTerminalFont restores a preference that the setters
 // apply to the open terminals, not just to settings.json.
 func TestSettingsRestoreTerminalFont(t *testing.T) {
