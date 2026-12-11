@@ -48,12 +48,15 @@ func tabSepH() float32      { return htabMetrics().sep }
 func tabLabelSize() float32 { return htabMetrics().label }
 func folderChipH() float32  { return htabMetrics().chip }
 
-// tabStrip draws the tabs, in a track as wide as they are, which shrinks
-// with them when the title bar has no room for them all. The track is part
-// of the title bar: its edges and the gaps between tabs drag the window.
+// tabStrip keeps the selected tab visible when the selection changes.
 func (a *App) tabStrip(c *ui.Context, k *theme.Colors) {
+	selected := a.tab()
+	position := config.Prefs.TabBar()
+	grouped := config.Prefs.GroupTabsByFolder
+	reveal := selected != a.tabScrollActive || position != a.tabScrollPosition || grouped != a.tabScrollGrouped
+	a.tabScrollActive, a.tabScrollPosition, a.tabScrollGrouped = selected, position, grouped
 	if config.Prefs.GroupTabsByFolder {
-		a.groupedTabStrip(c, k)
+		a.groupedTabStrip(c, k, reveal)
 		return
 	}
 	widths := make([]float32, len(a.tabs))
@@ -62,21 +65,57 @@ func (a *App) tabStrip(c *ui.Context, k *theme.Colors) {
 		widths[i] = tabWidth(c, t)
 		total += widths[i]
 	}
-	track := ui.Row(c).Basis(total).Shrink(1).MinWidth(0).Height(tabTrackH()).Padding(2).Radius(tabTrackH()/2).
-		Background(k.Track).Border(0.5, k.TrackBorder).AlignItems(ui.Center).ClipX().
-		DragWindow().Role(ui.RoleTabList).Label(locales.In(c.Locale()).Tabs())
+	track := a.horizontalTabTrack(c, k, total)
 	tabs := slices.Clone(a.tabs)
+	minimum := float32(len(tabs)*tabMinW + max(len(tabs)-1, 0))
+	rowWidth := tabRowWidth(c, minimum, total-4)
 	track.Children(func() {
-		for i, t := range tabs {
-			if i > 0 {
-				sep := ui.Box(c).Size(1, tabSepH()).Shrink(0)
-				if i != a.active && i-1 != a.active {
-					sep.Background(k.TabSep)
+		ui.Row(c).Width(rowWidth).Shrink(0).AlignItems(ui.Center).Children(func() {
+			for i, t := range tabs {
+				if i > 0 {
+					sep := ui.Box(c).Size(1, tabSepH()).Shrink(0)
+					if i != a.active && i-1 != a.active {
+						sep.Background(k.TabSep)
+					}
 				}
+				a.tabItem(c, k, i, t, widths[i], reveal && t == selected)
 			}
-			a.tabItem(c, k, i, t, widths[i])
-		}
+		})
 	})
+}
+
+func tabRowWidth(c *ui.Context, minimum, natural float32) float32 {
+	width, _ := c.Size()
+	bar := c.TitleBar()
+	padding, gap := float32(20), float32(bottomTabRowGap)
+	if config.Prefs.TabBar() == config.TabBarTop {
+		padding = chromeLeft(bar) + max(bar.Right, 10)
+		gap = topTabRowGap
+	}
+	// The remaining space holds the host, the new-tab button, three actions,
+	// and their gaps. The track itself has two 2-DIP insets and a 1-DIP border.
+	available := width - padding - (2+chromeActionCount)*chromeBtn - (chromeActionCount-1)*chromeActionGap -
+		3*gap - horizontalTabGap - 5
+	return max(minimum, min(natural, available))
+}
+
+func (a *App) horizontalTabTrack(c *ui.Context, k *theme.Colors, width float32) ui.Element {
+	return ui.ScrollHorizontal(c.Key("horizontal-tabs")).Basis(width).Shrink(1).MinWidth(0).
+		Height(tabTrackH()).Padding(2).Radius(tabTrackH()/2).
+		Background(k.Track).Border(0.5, k.TrackBorder).AlignItems(ui.Center).
+		TrackScroll(&a.tabScroll).Scrollbars(false).DragWindow().
+		Role(ui.RoleTabList).Label(locales.In(c.Locale()).Tabs()).
+		HandleInput(func(ev ui.InputEvent) bool {
+			if ev.Kind != ui.InputScroll || ev.Precise || ev.DX != 0 || ev.DY == 0 || ev.Mods != 0 {
+				return false
+			}
+			next := min(max(a.tabScroll.X+ev.DY, 0), a.tabScroll.MaxX)
+			if next == a.tabScroll.X {
+				return false
+			}
+			a.tabScroll.X = next
+			return true
+		})
 }
 
 // tabWidth returns the width a tab takes when the title bar has room: its
@@ -141,17 +180,16 @@ func tabSelection(c *ui.Context, e ui.Element, k *theme.Colors, radius float32) 
 	glassSurfaceEdge(e, radius, strength)
 }
 
-// titleFree is how much of the title bar the tabs leave free, after
-// them, to drag the window by.
-const titleFree = 56
-
 // tabItem draws a tab: the tiles of its panes' programs and its label.
-func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float32) {
+func (a *App) tabItem(c *ui.Context, k *theme.Colors, i int, t *Tab, width float32, reveal bool) {
 	active := i == a.active
-	e := ui.Row(c.Key(t.ID)).Height(tabH()).Basis(width).Shrink(1).MinWidth(64).
+	e := ui.Row(c.Key(t.ID)).Height(tabH()).Basis(width).Shrink(1).MinWidth(tabMinW).
 		Padding(0, 10, 0, 6).Gap(9).AlignItems(ui.Center).Radius(tabH() / 2).Role(ui.RoleTab).AccessSelected(active)
 	name, detail := t.label()
 	e.Label(name + " " + detail)
+	if reveal {
+		e.ScrollIntoView()
+	}
 	if active {
 		tabSelection(c, e, k, tabH()/2)
 	} else if e.Hovered() {

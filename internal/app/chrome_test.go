@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/johnny0x38e/gosthy/internal/config"
+	"github.com/johnny0x38e/gosthy/internal/locales"
 	"github.com/johnny0x38e/gosthy/internal/theme"
 )
 
@@ -23,8 +24,7 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	bar := ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH}
 	tt.SetSize(width, 400)
 	tt.SetTitleBar(bar)
-	// The close button belongs to a pane of a split tab: a tab's last pane
-	// leaves closing to its window.
+	// Check the menu position on a pane in a split tab.
 	a.split(false)
 	tt.Frame()
 
@@ -37,14 +37,15 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 			// Pane bounds are sampled from the preceding layout.
 			tt.Frame()
 			title, titleOK := tt.AccessByRole(ui.RoleBanner, "Title Bar")
-			closePane, closeOK := tt.Find("Close Pane")
+			paneActions, actionsOK := tt.Find("Pane Actions")
 			pane := a.tab().Focus.bounds
 			wantH := bar.Bottom
 			if !titleOK || title.Bounds.Y != 0 || title.Bounds.H != wantH || abs(pane.Y-wantH) > 0.5 {
 				t.Errorf("%s/%s: caption %+v should end at the top of pane %+v", position, style, title.Bounds, pane)
 			}
-			if !closeOK || closePane.Y < wantH || abs(closePane.X+closePane.W-(pane.X+pane.W-8)) > 0.5 {
-				t.Errorf("%s/%s: Close Pane %+v should sit at the right of pane %+v", position, style, closePane, pane)
+			if !actionsOK || paneActions.Y < wantH || abs(paneActions.X+paneActions.W-(pane.X+pane.W-8)) > 0.5 {
+				t.Errorf("%s/%s: Pane Actions %+v should sit at the right of pane %+v",
+					position, style, paneActions, pane)
 			}
 			if position == config.TabBarTop {
 				button, ok := tt.Find("Settings")
@@ -336,9 +337,9 @@ func TestUnixChromeRowsMatchTitleHeight(t *testing.T) {
 
 		config.Prefs.TabBarPosition = config.TabBarBottom
 		tt.Frame()
-		split, splitOK := tt.Find("Split Right")
+		split, splitOK := tt.Find("Pane Actions")
 		if !splitOK || abs(midY(split)-center) > 0.5 {
-			t.Errorf("%s: tabs on bottom Split Right %+v should sit on y=%v", style, split, center)
+			t.Errorf("%s: tabs on bottom Pane Actions %+v should sit on y=%v", style, split, center)
 		}
 		assertTabStripInRow(t, tt, a, float32(height)-titleH, titleH)
 
@@ -535,6 +536,236 @@ func assertTabStripInRow(t *testing.T, tt *ui.Tester, a *App, rowY, rowH float32
 	tab, ok := tt.AccessByRole(ui.RoleTab, name+" "+detail)
 	if ok && abs(midY(tab.Bounds)-center) > 0.5 {
 		t.Errorf("tab %+v should be centered in row y=%v h=%v", tab.Bounds, rowY, rowH)
+	}
+}
+
+func TestHorizontalNewSessionFollowsTabs(t *testing.T) {
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+	a, tt := newTestApp(t)
+	for range 5 {
+		a.newTab(t.TempDir())
+	}
+	for _, windows := range []bool{false, true} {
+		windowsChrome = windows
+		bar := ui.TitleBar{}
+		if windows {
+			bar = ui.TitleBar{Height: windowsTitleH, Right: 138, Bottom: windowsTitleH}
+		}
+		tt.SetTitleBar(bar)
+		for _, pos := range []string{config.TabBarTop, config.TabBarBottom} {
+			config.Prefs.TabBarPosition = pos
+			for _, grouped := range []bool{false, true} {
+				config.Prefs.GroupTabsByFolder = grouped
+				for _, width := range []int{620, 1400} {
+					tt.SetSize(width, 620)
+					tt.Frame()
+					track, tok := tt.AccessByRole(ui.RoleTabList, "Tabs")
+					plus, pok := tt.Find("New Session")
+					eye, eok := tt.Find("Activity View")
+					if !tok || !pok || !eok {
+						t.Fatalf(
+							"windows=%v position=%s grouped=%v width=%v: missing controls",
+							windows,
+							pos,
+							grouped,
+							width,
+						)
+					}
+					gap := plus.X - track.Bounds.X - track.Bounds.W
+					if abs(gap-8) > 0.5 || plus.X+plus.W > eye.X {
+						t.Errorf("windows=%v position=%s grouped=%v width=%v: track=%+v plus=%+v eye=%+v",
+							windows, pos, grouped, width, track.Bounds, plus, eye)
+					}
+					if pos == config.TabBarTop && width == 620 {
+						dragGap := eye.X - plus.X - plus.W
+						if dragGap < chromeBtn || dragGap > chromeBtn+4.5 {
+							t.Errorf("windows=%v grouped=%v: crowded title bar leaves %v between controls",
+								windows, grouped, dragGap)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestHorizontalTabsScrollAndReveal(t *testing.T) {
+	a, tt := newTestApp(t)
+	tt.SetSize(620, 480)
+	for range 8 {
+		a.newTab(t.TempDir())
+	}
+	for _, pos := range []string{config.TabBarTop, config.TabBarBottom} {
+		for _, grouped := range []bool{false, true} {
+			config.Prefs.TabBarPosition = pos
+			config.Prefs.GroupTabsByFolder = grouped
+			a.selectTab(0)
+			tt.Frame()
+			tt.Frame()
+			track, ok := tt.AccessByRole(ui.RoleTabList, "Tabs")
+			if !ok || a.tabScroll.MaxX <= 0 {
+				t.Fatalf(
+					"%s grouped=%v: missing overflow: track=%+v scroll=%+v",
+					pos,
+					grouped,
+					track.Bounds,
+					a.tabScroll,
+				)
+			}
+			plus, _ := tt.Find("New Session")
+			x, y := track.Bounds.X+track.Bounds.W/2, midY(track.Bounds)
+			tt.Scroll(x, y, 120, 0)
+			tt.Frame()
+			if a.tabScroll.X <= 0 {
+				t.Errorf("%s grouped=%v: horizontal touchpad scroll did not move", pos, grouped)
+			}
+			beforeWheel := a.tabScroll.X
+			tt.Wheel(x, y, 0, 80)
+			tt.Frame()
+			if a.tabScroll.X <= beforeWheel {
+				t.Errorf("%s grouped=%v: mouse wheel did not move", pos, grouped)
+			}
+			if got, found := tt.Find("New Session"); !found || got != plus {
+				t.Errorf("%s grouped=%v: New Session moved while scrolling: %+v -> %+v", pos, grouped, plus, got)
+			}
+			a.selectTab(len(a.tabs) - 1)
+			tt.Frame()
+			tt.Frame()
+			tt.Advance(200 * time.Millisecond)
+			name, detail := a.tab().label()
+			selected, found := tt.AccessByRole(ui.RoleTab, name+" "+detail)
+			if !found || !selected.Selected || selected.Bounds.W < tabMinW-1 {
+				t.Errorf("%s grouped=%v: selected tab not visible: %+v scroll=%+v", pos, grouped, selected, a.tabScroll)
+			}
+			before := a.tabScroll.X
+			tt.Scroll(x, y, -80, 0)
+			tt.Frame()
+			if a.tabScroll.X >= before {
+				t.Errorf("%s grouped=%v: manual scrolling was reset by the selected tab", pos, grouped)
+			}
+			a.newTab(t.TempDir())
+			tt.Frame()
+			tt.Advance(200 * time.Millisecond)
+			name, detail = a.tab().label()
+			selected, found = tt.AccessByRole(ui.RoleTab, name+" "+detail)
+			if !found || !selected.Selected || selected.Bounds.W < tabMinW-1 {
+				t.Errorf("%s grouped=%v: new tab not visible: %+v", pos, grouped, selected)
+			}
+		}
+	}
+}
+
+func TestHorizontalTabsShrinkBeforeScrolling(t *testing.T) {
+	previous := windowsChrome
+	t.Cleanup(func() { windowsChrome = previous })
+	a, tt := newTestApp(t)
+	dir := t.TempDir()
+	for range 3 {
+		a.newTab(dir)
+	}
+	for i, tab := range a.tabs {
+		tab.Name = strings.Repeat("long title ", 5) + string(rune('A'+i))
+	}
+	platforms := []struct {
+		name    string
+		windows bool
+		bar     ui.TitleBar
+	}{
+		{"mac", false, ui.TitleBar{Left: 70}},
+		{"linux", false, ui.TitleBar{Right: 138}},
+		{"windows", true, ui.TitleBar{Right: 138, Height: windowsTitleH, Bottom: windowsTitleH}},
+	}
+	for _, platform := range platforms {
+		windowsChrome = platform.windows
+		tt.SetTitleBar(platform.bar)
+		for _, pos := range []string{config.TabBarTop, config.TabBarBottom} {
+			for _, grouped := range []bool{false, true} {
+				config.Prefs.TabBarPosition = pos
+				config.Prefs.GroupTabsByFolder = grouped
+				a.selectTab(0)
+				var wide, medium float32
+				extra := 0
+				if pos == config.TabBarTop {
+					extra = int(chromeLeft(platform.bar) - 12 + max(platform.bar.Right, 10) - 10)
+				}
+				for _, width := range []int{1800, 1000, 620} {
+					tt.SetSize(width+extra, 480)
+					tt.Frame()
+					tt.Advance(200 * time.Millisecond)
+					name, detail := a.tabs[0].label()
+					tab, ok := tt.AccessByRole(ui.RoleTab, name+" "+detail)
+					if !ok {
+						t.Fatalf("%s %s grouped=%v width=%v: missing tab", platform.name, pos, grouped, width)
+					}
+					switch width {
+					case 1800:
+						wide = tab.Bounds.W
+						if abs(wide-tabMaxW) > 1 || a.tabScroll.MaxX > 1 {
+							t.Errorf(
+								"%s %s grouped=%v: wide tab=%v scroll=%v",
+								platform.name,
+								pos,
+								grouped,
+								wide,
+								a.tabScroll.MaxX,
+							)
+						}
+					case 1000:
+						medium = tab.Bounds.W
+						if medium >= wide-1 || medium < tabMinW-1 || a.tabScroll.MaxX > 1 {
+							t.Errorf(
+								"%s %s grouped=%v: medium tab=%v wide=%v scroll=%v",
+								platform.name,
+								pos,
+								grouped,
+								medium,
+								wide,
+								a.tabScroll.MaxX,
+							)
+						}
+					case 620:
+						if abs(tab.Bounds.W-tabMinW) > 1 || a.tabScroll.MaxX <= 1 {
+							t.Errorf(
+								"%s %s grouped=%v: narrow tab=%v scroll=%v",
+								platform.name,
+								pos,
+								grouped,
+								tab.Bounds.W,
+								a.tabScroll.MaxX,
+							)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestHorizontalTabsRevealCollapsedGroup(t *testing.T) {
+	a, tt := newTestApp(t)
+	tt.SetSize(620, 480)
+	for range 8 {
+		a.newTab(t.TempDir())
+	}
+	last := a.tabs[len(a.tabs)-1]
+	key := folderGroupKey(last.dir())
+	a.folderFolded = map[string]bool{key: true}
+	config.Prefs.GroupTabsByFolder = true
+	for _, pos := range []string{config.TabBarTop, config.TabBarBottom} {
+		config.Prefs.TabBarPosition = pos
+		a.selectTab(0)
+		tt.Frame()
+		tt.Advance(200 * time.Millisecond)
+		a.selectTab(len(a.tabs) - 1)
+		tt.Frame()
+		tt.Advance(200 * time.Millisecond)
+		groups := a.folderGroups(locales.In("en"))
+		group := groups[len(groups)-1]
+		chip, found := tt.AccessByRole(ui.RoleButton, group.Label)
+		if !found || chip.Bounds.W < 40 || !a.folderFolded[key] {
+			t.Errorf("%s: selected collapsed group not visible: %+v folded=%v", pos, chip, a.folderFolded[key])
+		}
 	}
 }
 
@@ -1076,12 +1307,12 @@ func TestHeaderToFirstLineGapMatchesAcrossPaneStyles(t *testing.T) {
 				tt.Frame()
 				settleSidebar(tt)
 				tt.Frame()
-				split, ok := tt.Find("Split Right")
+				split, ok := tt.Find("Pane Actions")
 				if !ok {
-					t.Fatalf("%s: missing Split Right; texts %q", name, tt.Texts())
+					t.Fatalf("%s: missing Pane Actions; texts %q", name, tt.Texts())
 				}
 				// The gap is measured from the bottom of the header's
-				// Split button.
+				// menu button.
 				buttonBottom := split.Y + split.H
 				firstCell := p.bounds.Y + p.chromePad
 				gap := firstCell - buttonBottom

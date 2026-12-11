@@ -1626,6 +1626,16 @@ func (msgs Messages) Split() string {
 	return Catalog.Format(msgs.locale, "split", nil)
 }
 
+// PaneActions says "Pane Actions"
+// in the language the app shows.
+func PaneActions() string { return In(i18n.Locale()).PaneActions() }
+
+// PaneActions says "Pane Actions"
+// in the language of msgs.
+func (msgs Messages) PaneActions() string {
+	return Catalog.Format(msgs.locale, "paneActions", nil)
+}
+
 // SplitRight says "Split Right"
 // in the language the app shows.
 func SplitRight() string { return In(i18n.Locale()).SplitRight() }

@@ -134,12 +134,18 @@ func TestPanesAndTabs(t *testing.T) {
 		t.Fatal("the new pane does not have the focus")
 	}
 
-	// The header's buttons split down and zoom.
+	// The pane menu splits down and zooms.
+	if err := tt.Click("Pane Actions"); err != nil {
+		t.Fatal(err)
+	}
 	if err := tt.Click("Split Down"); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(tab.panes()); n != 3 || !tab.Root.B.Vertical {
 		t.Fatalf("%d panes after Split Down", n)
+	}
+	if err := tt.Click("Pane Actions"); err != nil {
+		t.Fatal(err)
 	}
 	if err := tt.Click("Zoom"); err != nil {
 		t.Fatal(err)
@@ -147,7 +153,15 @@ func TestPanesAndTabs(t *testing.T) {
 	if tab.Zoom == nil {
 		t.Fatal("not zoomed")
 	}
-	a.toggleZoom()
+	if err := tt.Click("Pane Actions"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("Unzoom"); err != nil {
+		t.Fatal(err)
+	}
+	if tab.Zoom != nil {
+		t.Fatal("pane stayed zoomed")
+	}
 
 	// Focus moves between panes by where they are: the frame after the one
 	// that lays them out anew knows where.
@@ -302,9 +316,7 @@ func TestCtrlTabCyclesTabs(t *testing.T) {
 	}
 }
 
-// TestCloseButtons presses and releases the close buttons that show while
-// the pointer is over a tab or a pane, with a frame between: pressing one
-// must not hide it.
+// TestCloseButtons checks closing tabs and panes through their visible controls.
 func TestCloseButtons(t *testing.T) {
 	a, tt := newTestApp(t)
 	config.Prefs.TabBarPosition = config.TabBarTop
@@ -315,7 +327,6 @@ func TestCloseButtons(t *testing.T) {
 	if !ok {
 		t.Fatal("no tab bar")
 	}
-	// The pointer over the first tab shows its close button.
 	tt.Move(track.X+40, track.Y+track.H/2)
 	tt.Frame()
 	x, ok := tt.Find("Close Tab")
@@ -330,51 +341,52 @@ func TestCloseButtons(t *testing.T) {
 		t.Fatalf("%d tabs after clicking the first one's close button", len(a.tabs))
 	}
 
-	// A pane without the focus shows its buttons under the pointer.
 	a.split(false)
 	tt.Frame()
 	tab := a.tab()
 	left := tab.panes()[0]
-	if tab.Focus == left {
-		t.Fatal("the left pane has the focus")
-	}
 	b := left.bounds
-	rowH := paneChromeH(true)
-	tt.Move(b.X+60, b.Y+rowH/2)
+	tt.Move(b.X+60, b.Y+paneChromeH(true)/2)
 	tt.Frame()
-	cx, cy := b.X+b.W-8-chromeBtn/2, b.Y+rowH/2 // the last button of the header
-	tt.Press(cx, cy)
+	action, ok := tt.Find("Pane Actions")
+	if !ok || action.X < left.bounds.X+left.bounds.W {
+		t.Fatalf("hovering an unfocused pane moved the menu: action=%+v left=%+v", action, left.bounds)
+	}
+	a.focusPane(tab, left)
 	tt.Frame()
-	tt.Release(cx, cy)
+	action, ok = tt.Find("Pane Actions")
+	if !ok || action.X < left.bounds.X || action.X+action.W > left.bounds.X+left.bounds.W {
+		t.Fatalf("focused pane has no menu: action=%+v left=%+v", action, left.bounds)
+	}
+	if err := tt.Click("Pane Actions"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("Close Pane"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	if ps := tab.panes(); len(ps) != 1 || ps[0] == left {
-		t.Fatalf("%d panes after clicking the left pane's close button", len(ps))
+		t.Fatalf("%d panes after closing the left pane", len(ps))
 	}
 
-	// A single pane has no zoom or close-pane. The last tab's window owns
-	// its close button; a single pane with another tab offers Close Tab.
-	tt.Frame()
-	if _, found := tt.Find("Zoom"); found {
-		t.Error("a single pane still shows Zoom")
+	if err := tt.Click("Pane Actions"); err != nil {
+		t.Fatal(err)
 	}
-	if _, found := tt.Find("Close Pane"); found {
-		t.Error("a single pane still shows Close Pane")
+	for _, label := range []string{"Zoom", "Close Pane", "Close Tab"} {
+		if _, found := tt.Find(label); found {
+			t.Errorf("the last single-pane tab shows %s", label)
+		}
 	}
-	if _, found := tt.Find("Close Tab"); found {
-		t.Error("the last tab shows a tab close in its pane header")
-	}
-
+	tt.Key(0, ui.KeyEscape)
 	a.newTab(os.TempDir())
-	tt.Frame()
 	a.selectTab(0)
 	tt.Frame()
-	closeTab, found := tt.Find("Close Tab")
-	if !found {
-		t.Fatalf("a single pane with another tab lost its close button; texts %q", tt.Texts())
+	if err := tt.Click("Pane Actions"); err != nil {
+		t.Fatal(err)
 	}
-	tt.Press(closeTab.X+closeTab.W/2, closeTab.Y+closeTab.H/2)
-	tt.Frame()
-	tt.Release(closeTab.X+closeTab.W/2, closeTab.Y+closeTab.H/2)
+	if err := tt.Click("Close Tab"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	if len(a.tabs) != 1 {
 		t.Fatalf("%d tabs after closing a single-pane tab", len(a.tabs))

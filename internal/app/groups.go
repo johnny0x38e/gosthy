@@ -218,64 +218,73 @@ func folderChipWidth(c *ui.Context, g folderGroup) float32 {
 
 // groupedTabStrip renders the horizontal tab strip with tabs organized under
 // compact collapsible folder chips.
-func (a *App) groupedTabStrip(c *ui.Context, k *theme.Colors) {
+func (a *App) groupedTabStrip(c *ui.Context, k *theme.Colors, reveal bool) {
 	messages := locales.In(c.Locale())
 	groups := a.folderGroups(messages)
 
 	chipWidths := make([]float32, len(groups))
 	tabWidths := make([][]float32, len(groups))
 	total := float32(5) // padding 2+2 and the 0.5 border on each side
+	minimum := float32(0)
 	for gi, g := range groups {
 		if gi > 0 {
 			total += 5 // inter-group separator + gap
+			minimum += 5
 		}
 		chipWidths[gi] = folderChipWidth(c, g)
 		total += chipWidths[gi] + folderChipMargin*2
+		minimum += chipWidths[gi] + folderChipMargin*2
 		if !g.Collapsed {
 			tabWidths[gi] = make([]float32, len(g.Tabs))
 			for ti, item := range g.Tabs {
 				w := tabWidth(c, item.Tab)
 				tabWidths[gi][ti] = w
 				total += w
+				minimum += tabMinW
 				if ti > 0 {
 					total += 1
+					minimum += 1
 				}
 			}
 		}
 	}
 
-	track := ui.Row(c).Basis(total).Shrink(1).MinWidth(0).Height(tabTrackH()).Padding(2).Radius(tabTrackH()/2).
-		Background(k.Track).Border(0.5, k.TrackBorder).AlignItems(ui.Center).ClipX().
-		DragWindow().Role(ui.RoleTabList).Label(messages.Tabs())
+	track := a.horizontalTabTrack(c, k, total)
+	rowWidth := tabRowWidth(c, minimum, total-5)
 	track.Children(func() {
-		for gi, g := range groups {
-			if gi > 0 {
-				ui.Box(c).Size(1, tabSepH()).Margin(0, 2, 0, 2).Background(k.TabSep).Shrink(0)
-			}
-			a.folderTabChip(c, k, g, chipWidths[gi])
-			if g.Collapsed {
-				continue
-			}
-			for ti, item := range g.Tabs {
-				if ti > 0 {
-					sep := ui.Box(c).Size(1, tabSepH()).Shrink(0)
-					if item.Index != a.active && g.Tabs[ti-1].Index != a.active {
-						sep.Background(k.TabSep)
-					}
+		ui.Row(c).Width(rowWidth).Shrink(0).AlignItems(ui.Center).Children(func() {
+			for gi, g := range groups {
+				if gi > 0 {
+					ui.Box(c).Size(1, tabSepH()).Margin(0, 2, 0, 2).Background(k.TabSep).Shrink(0)
 				}
-				a.tabItem(c, k, item.Index, item.Tab, tabWidths[gi][ti])
+				a.folderTabChip(c, k, g, chipWidths[gi], reveal && g.HasActive && g.Collapsed)
+				if g.Collapsed {
+					continue
+				}
+				for ti, item := range g.Tabs {
+					if ti > 0 {
+						sep := ui.Box(c).Size(1, tabSepH()).Shrink(0)
+						if item.Index != a.active && g.Tabs[ti-1].Index != a.active {
+							sep.Background(k.TabSep)
+						}
+					}
+					a.tabItem(c, k, item.Index, item.Tab, tabWidths[gi][ti], reveal && item.Index == a.active)
+				}
 			}
-		}
+		})
 	})
 }
 
-func (a *App) folderTabChip(c *ui.Context, k *theme.Colors, g folderGroup, width float32) {
+func (a *App) folderTabChip(c *ui.Context, k *theme.Colors, g folderGroup, width float32, reveal bool) {
 	chip := ui.Row(c.Key("tab-folder-"+g.Key)).
 		Height(folderChipH()).Basis(width).Shrink(0).
 		Padding(0, 7, 0, 7).Margin(0, folderChipMargin, 0, folderChipMargin).Gap(4).
 		AlignItems(ui.Center).Radius(folderChipH() / 2).
 		Cursor(ui.CursorPointer).
 		Role(ui.RoleButton).Label(g.Label).Tooltip(g.Tooltip)
+	if reveal {
+		chip.ScrollIntoView()
+	}
 
 	if g.HasActive && g.Collapsed {
 		chip.Background(k.PanelSel)
