@@ -22,7 +22,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - Ignore the hook events of Codex's internal memory session, which has no transcript and would otherwise rename the session.
 - Treat only notifications that ask for the user as attention. Claude Code and Grok Build also report the end of a turn as `idle_prompt`, which turned a finished session back into attention.
 - List each session once in the sidebar. A split shows in the session's tiles, which stack downward for a top-to-bottom split and name every pane on hover, and Focus Pane in the session menu switches panes.
-- Give the Dock and the taskbar the app icon of the appearance the windows draw in, so a forced light or dark appearance no longer sits beside the system's icon. macOS 26 and later keep their own asset-catalog icon, tinted styles included, while Appearance follows the system and Gosthy has not changed the Dock icon; after that the Dock takes the effective appearance's icon, because MyGo cannot restore the bundle's once it is replaced. Windows and Linux always take the icon of the effective appearance. The packaged icons in Explorer, the Start menu, and the Linux launcher stay as built.
+- Name the settings page Appearance, and its first group Window & material.
+- Choose the app icon from cards above Language: one that follows the appearance, or the light or dark artwork. The Dock and the taskbar take it, and so do the About page and the Server card. A macOS 26 release build keeps its own light, dark, and tinted variants while the icon follows the appearance and Gosthy has not set one; after that, and in development builds, on older macOS, on Windows, and on Linux, the chosen artwork is set at runtime. The packaged icons in Explorer, the Start menu, and the Linux launcher stay as built.
 
 ### 简体中文
 
@@ -36,7 +37,8 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 - 忽略 Codex 内部记忆整理会话的 hook 事件。该会话没有 transcript，否则会改写会话名。
 - 只有真正等待用户的通知才标记为需要关注。Claude Code 和 Grok Build 也会用 `idle_prompt` 重复回合结束，之前会把已完成的会话重新标成需要关注。
 - 侧栏每个会话只占一行。分屏体现在会话的层叠图标上：上下分屏时图标向下层叠，悬停可看到每个窗格；切换窗格改用会话右键菜单里的「聚焦窗格」。
-- Dock 和任务栏改用界面当前外观对应的应用图标，强制浅色或深色时不再与系统图标不一致。macOS 26 及以上在跟随系统、且 Gosthy 尚未改过 Dock 图标时保留系统图标目录的变体（含着色样式）；改过之后只能继续用生效外观的图标，因为 MyGo 无法恢复应用自带的图标。Windows 与 Linux 始终使用生效外观对应的图标。资源管理器、开始菜单和 Linux 启动器里的安装包图标仍是构建时的那个。
+- 设置页「界面」改名为「外观」，首个分组改叫「窗口与材质」。
+- 外观页「语言」上方新增应用图标选择：跟随外观，或固定使用亮色、暗色图标。Dock、任务栏、关于页和 Server 卡片都使用它。macOS 26 的正式构建在跟随外观、且 Gosthy 尚未设过图标时保留系统图标目录的深浅与着色变体；开发构建、macOS 26 以下、设过一次图标之后，以及 Windows 与 Linux，都按所选图标在运行时设置。资源管理器、开始菜单和 Linux 启动器里的安装包图标仍是构建时的那个。
 
 ## [v0.2.7] - 2026-12-11
 

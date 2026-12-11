@@ -382,11 +382,11 @@ func (msgs Messages) General() string {
 	return Catalog.Format(msgs.locale, "general", nil)
 }
 
-// Interface says "Interface"
+// Interface says "Appearance"
 // in the language the app shows.
 func Interface() string { return In(i18n.Locale()).Interface() }
 
-// Interface says "Interface"
+// Interface says "Appearance"
 // in the language of msgs.
 func (msgs Messages) Interface() string {
 	return Catalog.Format(msgs.locale, "interface", nil)
@@ -572,6 +572,36 @@ func Mode() string { return In(i18n.Locale()).Mode() }
 // in the language of msgs.
 func (msgs Messages) Mode() string {
 	return Catalog.Format(msgs.locale, "mode", nil)
+}
+
+// AppIcon says "App icon"
+// in the language the app shows.
+func AppIcon() string { return In(i18n.Locale()).AppIcon() }
+
+// AppIcon says "App icon"
+// in the language of msgs.
+func (msgs Messages) AppIcon() string {
+	return Catalog.Format(msgs.locale, "appIcon", nil)
+}
+
+// FollowAppearance says "Follow appearance"
+// in the language the app shows.
+func FollowAppearance() string { return In(i18n.Locale()).FollowAppearance() }
+
+// FollowAppearance says "Follow appearance"
+// in the language of msgs.
+func (msgs Messages) FollowAppearance() string {
+	return Catalog.Format(msgs.locale, "followAppearance", nil)
+}
+
+// WindowAndMaterial says "Window & material"
+// in the language the app shows.
+func WindowAndMaterial() string { return In(i18n.Locale()).WindowAndMaterial() }
+
+// WindowAndMaterial says "Window & material"
+// in the language of msgs.
+func (msgs Messages) WindowAndMaterial() string {
+	return Catalog.Format(msgs.locale, "windowAndMaterial", nil)
 }
 
 // Rendering says "Rendering"

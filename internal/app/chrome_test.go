@@ -92,11 +92,11 @@ func TestWindowsTitleBarClearsPaneControls(t *testing.T) {
 	settings := ui.NewTester(a.settingsView, 640, 480)
 	settings.SetTitleBar(bar)
 	settings.Frame()
-	sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
+	sheet, ok := settings.AccessByRole(ui.RoleMain, "Appearance")
 	if !ok || abs(sheet.Bounds.Y) > 0.5 {
 		t.Errorf("settings sheet %+v should extend to the top", sheet.Bounds)
 	}
-	heading, ok := settings.AccessByRole(ui.RoleHeading, "Interface")
+	heading, ok := settings.AccessByRole(ui.RoleHeading, "Appearance")
 	if !ok || heading.Bounds.X+heading.Bounds.W > width-bar.Right {
 		t.Errorf("settings heading %+v overlaps the window controls", heading.Bounds)
 	}
@@ -1011,7 +1011,7 @@ func TestSettingsSheetIgnoresPaneStyle(t *testing.T) {
 	for i, style := range []string{config.PaneComfortable, config.PaneCompact} {
 		config.Prefs.PaneStyle = style
 		settings.Frame()
-		sheet, ok := settings.AccessByRole(ui.RoleMain, "Interface")
+		sheet, ok := settings.AccessByRole(ui.RoleMain, "Appearance")
 		if !ok {
 			t.Fatal("settings sheet is missing")
 		}

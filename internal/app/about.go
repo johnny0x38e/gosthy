@@ -85,12 +85,7 @@ func (a *App) aboutSettings(c *ui.Context, k *theme.Colors, m settingsMetrics) {
 	settingsSection(c, k, m, "", "about", func() {
 		ui.Row(c).FillWidth().Padding(m.aboutPad, m.rowPad).Gap(m.aboutGap).
 			AlignItems(ui.Center).Children(func() {
-			dark, light := aboutAppIcons()
-			picture := dark
-			if !c.Theme().Dark {
-				picture = light
-			}
-			ui.Image(c, picture).Size(m.aboutIcon, m.aboutIcon)
+			ui.Image(c, appIconFor(c)).Size(m.aboutIcon, m.aboutIcon)
 			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "Gosthy").FontSize(m.aboutNameFont).FontWeight(600).TextColor(k.Text)

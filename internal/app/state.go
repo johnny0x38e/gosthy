@@ -196,10 +196,12 @@ type App struct {
 	// leaves out when the frame paints.
 	paneHoles []paneHole
 	// appIconSet tells that the Dock and taskbar icon was applied once;
-	// appIconDark and appIconAppearance are what it was applied for.
+	// appIconDark, appIconAppearance and appIconChoice are what it was
+	// applied for.
 	appIconSet        bool
 	appIconDark       bool
 	appIconAppearance string
+	appIconChoice     string
 
 	// folderFolded collapses a folder group; sidebarDrag is a resize of the
 	// sidebar in progress. sidebarSlotW is the animated width of the

@@ -75,6 +75,42 @@ func TestTerminalSessionPreferences(t *testing.T) {
 	}
 }
 
+// TestNormalizeAppIcon keeps a named artwork and lets anything else follow
+// the interface, including a value an older or newer Gosthy wrote.
+func TestNormalizeAppIcon(t *testing.T) {
+	t.Setenv("GOSTHY_DIR", t.TempDir())
+	old := Prefs
+	t.Cleanup(func() { Prefs = old })
+	for _, c := range []struct{ in, want string }{
+		{"", ""},
+		{"light", AppIconLight},
+		{"LIGHT", AppIconLight},
+		{" dark ", AppIconDark},
+		{"auto", ""},
+		{"system", ""},
+	} {
+		if got := NormalizeAppIcon(c.in); got != c.want {
+			t.Errorf("NormalizeAppIcon(%q)=%q, want %q", c.in, got, c.want)
+		}
+	}
+	if got := Defaults().AppIcon; got != "" {
+		t.Errorf("default app icon %q, want the interface's artwork", got)
+	}
+	Prefs = Defaults()
+	Prefs.AppIcon = AppIconDark
+	Save()
+	loaded := loadSettings()
+	if loaded.AppIcon != AppIconDark {
+		t.Errorf("saved app icon %q, want %q", loaded.AppIcon, AppIconDark)
+	}
+	if err := os.WriteFile(Path(), []byte(`{"appIcon":"purple"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadSettings().AppIcon; got != "" {
+		t.Errorf("unknown app icon loaded as %q, want follow", got)
+	}
+}
+
 func TestNormalizeTabBarAndPaneStyle(t *testing.T) {
 	cases := []struct {
 		in, want string
