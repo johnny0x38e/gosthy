@@ -129,6 +129,42 @@ func TestServer(t *testing.T) {
 	}
 }
 
+// TestJobReturnResetsLeftModes checks that a killed job's terminal modes are
+// cleared before the shell prompt returns to attached windows.
+func TestJobReturnResetsLeftModes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("ConPTY sessions do not reset job modes")
+	}
+	testServer(t, time.Minute)
+	conn, err := net.Dial("unix", SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newClient(conn)
+	t.Cleanup(func() { c.Close() })
+	info, err := c.Create(CreateOptions{Command: []string{"/bin/sh", "-i"}, Dir: "/tmp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := c.Stream(info.ID, 80, 24)
+	t.Cleanup(func() { stream.Close() })
+	if err := stream.Resize(80, 24); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if _, err := stream.Write([]byte("sh -c 'printf \"\\033[?1000h\"; read x; kill -9 $$'\n")); err != nil {
+		t.Fatal(err)
+	}
+	readStreamUntil(t, stream, []byte("\x1b[?1000h"))
+	if _, err := stream.Write([]byte("\n")); err != nil {
+		t.Fatal(err)
+	}
+	rest := readStreamUntil(t, stream, []byte("$ "))
+	if !bytes.Contains(rest, []byte(returnModes)) {
+		t.Fatalf("output after killed job lacks mode reset: %q", rest)
+	}
+}
+
 func TestDir(t *testing.T) {
 	t.Setenv("GOSTHY_DIR", "/tmp/gosthy-state")
 	if Dir() != "/tmp/gosthy-state" {

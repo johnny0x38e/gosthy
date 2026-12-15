@@ -82,8 +82,8 @@ func (a *App) startLock() {
 // noteInput records input to a window, which postpones the idle lock.
 func (a *App) noteInput(ui.InputEvent) { a.lock.lastInput = time.Now() }
 
-// lockApp locks every window, unless the system cannot confirm the user,
-// which would leave no way to unlock.
+// lockApp closes the Settings window and locks the app, unless the system
+// cannot confirm the user, which would leave no way to unlock.
 func (a *App) lockApp() {
 	if a.lock.locked {
 		return
@@ -93,6 +93,9 @@ func (a *App) lockApp() {
 		a.err = locales.In(a.locale).AppLockUnavailable()
 		a.redraw()
 		return
+	}
+	if a.settingsWin != nil {
+		a.settingsWin.Close()
 	}
 	if a.lock.idle != nil {
 		a.lock.idle.Stop()
@@ -219,11 +222,7 @@ func (a *App) lockScreen(c *ui.Context, k *theme.Colors, win *mygo.Window) {
 			ui.Text(c, messages.SessionsKeepRunning()).FontSize(13).TextColor(k.TextMuted)
 			ui.Column(c).AlignItems(ui.Center).Gap(10).Margin(8, 0, 0, 0).Children(func() {
 				if sysauth.NeedsPassword() && !unavailable {
-					in := appTextInput(c, k, &a.lock.password, 30, 8, 13).Password().Width(240).
-						Placeholder(messages.Password()).Label(messages.Password()).AutoFocus()
-					if in.Submitted() {
-						a.unlockApp(win)
-					}
+					a.lockPasswordField(c, k, win)
 				}
 				a.unlockButton(c, k, win, unavailable)
 			})
@@ -240,6 +239,29 @@ func (a *App) lockScreen(c *ui.Context, k *theme.Colors, win *mygo.Window) {
 			})
 		})
 	})
+}
+
+func (a *App) lockPasswordField(c *ui.Context, k *theme.Colors, win *mygo.Window) {
+	messages := locales.In(c.Locale())
+	row := ui.Row(c.Key("lock-password")).Width(240).Height(30).Padding(0, 9).Gap(6).
+		AlignItems(ui.Center).Radius(15).Background(k.Hover)
+	var input ui.Element
+	row.Children(func() {
+		ui.Icon(c, programs.Icon("lock")).Size(14, 14).TextColor(k.TextFaint)
+		input = ui.TextInputBase(c.Key("lock-password-input"), &a.lock.password).
+			Grow(1).MinWidth(0).Height(26).FontSize(12.5).TextColor(k.Text).
+			Placeholder(messages.Password()).PlaceholderColor(k.TextFaint).
+			Label(messages.Password()).Password().
+			BorderWidth(0).Background(ui.Transparent).FocusRing(false).AutoFocus()
+		if input.Submitted() {
+			a.unlockApp(win)
+		}
+	})
+	if input.Focused() {
+		row.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			p.Stroke(r, c.Theme().Accent, 15, 3)
+		})
+	}
 }
 
 func (a *App) unlockButton(c *ui.Context, k *theme.Colors, win *mygo.Window, unavailable bool) {

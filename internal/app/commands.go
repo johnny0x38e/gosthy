@@ -539,7 +539,7 @@ func (a *App) run(cmd *command) {
 		return
 	}
 	if cmd == &cmdLock {
-		// The Settings window locks too, with the main window closed.
+		// Locking closes the Settings window first.
 		a.lockApp()
 		return
 	}

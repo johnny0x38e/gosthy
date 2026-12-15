@@ -106,6 +106,13 @@ func (p *pty) foreground() int {
 	return pg
 }
 
+// atShell reports whether fg is the shell's own process group.
+func (p *pty) atShell(fg int) bool { return fg == p.pid() }
+
+// tracksForeground reports whether foreground returns the shell's process
+// group when no job runs.
+func (p *pty) tracksForeground() bool { return true }
+
 // wait waits for the process and returns its exit code, 128 plus the
 // signal's number for a process a signal ended.
 func (p *pty) wait() int {
