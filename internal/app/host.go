@@ -99,7 +99,10 @@ func (a *App) hostPanel(c *ui.Context, k *theme.Colors, name, glyph string) {
 			ui.Icon(c, programs.Icon(glyph)).Size(24, 24).TextColor(k.Text)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Text(c, name).FontSize(14).FontWeight(700).TextColor(k.Text).SingleLine().Ellipsis("…")
+			hostName := ui.Text(c, name).FontSize(14).FontWeight(700).TextColor(k.Text).SingleLine().Ellipsis("…")
+			if hostName.Truncated() {
+				hostName.Tooltip(name)
+			}
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Size(7, 7).Radius(4).Background(k.Busy)
 				ui.Text(c, thisMachine(messages)).FontSize(12).TextColor(k.TextFaint)
@@ -113,14 +116,17 @@ func (a *App) hostPanel(c *ui.Context, k *theme.Colors, name, glyph string) {
 		}
 		ui.Row(c).Gap(12).Children(func() {
 			ui.Text(c, label).FontSize(12.5).TextColor(k.TextFaint).Width(78)
-			ui.Text(c, value).FontSize(12.5).TextColor(k.Text).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+			text := ui.Text(c, value).FontSize(12.5).TextColor(k.Text).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+			if text.Truncated() {
+				text.Tooltip(value)
+			}
 		})
 	}
 	ui.Column(c).Gap(7).Children(func() {
 		row(messages.Model(), h.Model)
 		row(messages.Chip(), h.Chip)
 		if h.Memory > 0 {
-			row(messages.Memory(), fmt.Sprintf("%d GB", h.Memory>>30))
+			row(messages.Memory(), hostMemoryText(h.Memory))
 		}
 		row(messages.HostOS(), h.OS)
 		row(messages.User(), h.User)
@@ -140,6 +146,13 @@ func (a *App) hostPanel(c *ui.Context, k *theme.Colors, name, glyph string) {
 		row(messages.Version(), runningServerVersionLabel(a.hello.BuildVersion))
 		row(messages.Sessions(), messages.HostSessionCounts(sessions, running))
 	})
+}
+
+// hostMemoryText names the installed memory in whole GB. Linux's MemTotal
+// leaves out what the kernel reserves, so round up rather than understate it.
+func hostMemoryText(bytes uint64) string {
+	const gib = uint64(1) << 30
+	return fmt.Sprintf("%d GB", (bytes+gib-1)/gib)
 }
 
 func roundDur(d time.Duration) string {

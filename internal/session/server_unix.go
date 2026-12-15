@@ -16,6 +16,40 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// cpuModelFromProc reads the CPU name Linux writes to /proc/cpuinfo. x86
+// calls it "model name"; ARM boards use "Model", "Hardware", or "Processor".
+func cpuModelFromProc(data string) string {
+	for _, key := range []string{"model name", "Model", "Hardware", "Processor"} {
+		if value := procField(data, key); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// memTotalFromProc reads the memory the kernel sees, in bytes.
+func memTotalFromProc(data string) uint64 {
+	fields := strings.Fields(procField(data, "MemTotal"))
+	if len(fields) == 0 {
+		return 0
+	}
+	kb, err := strconv.ParseUint(fields[0], 10, 64)
+	if err != nil {
+		return 0
+	}
+	return kb << 10
+}
+
+func procField(data, name string) string {
+	for line := range strings.SplitSeq(data, "\n") {
+		key, value, ok := strings.Cut(line, ":")
+		if ok && strings.TrimSpace(key) == name {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
+}
+
 // lockFile locks f for this process, or fails at once when another holds
 // it.
 func lockFile(f *os.File) error { return unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB) }
@@ -77,6 +111,12 @@ func hostInfo() HostInfo {
 			}
 		}
 		h.Model = "Linux"
+		if b, err := os.ReadFile("/proc/cpuinfo"); err == nil {
+			h.Chip = cpuModelFromProc(string(b))
+		}
+		if b, err := os.ReadFile("/proc/meminfo"); err == nil {
+			h.Memory = memTotalFromProc(string(b))
+		}
 	}
 	if h.Name == "" {
 		h.Name, _ = os.Hostname()
