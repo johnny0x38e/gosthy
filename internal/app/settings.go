@@ -1596,17 +1596,21 @@ func styleSettingsCombobox(c *ui.Context, k *theme.Colors, m settingsMetrics, co
 }
 
 func settingsTextInput(c *ui.Context, k *theme.Colors, m settingsMetrics, value *string) ui.Element {
-	return appTextInput(c, k, value, m.controlH, m.controlRadius, m.controlFont).Width(230)
+	return appTextInput(c, k, value, m.controlH, m.controlRadius, m.controlFont, false).Width(230)
 }
 
 // appTextInput is a single-line field in Gosthy's look: text centered in
-// the box, no native ring, a 3 DIP accent stroke while focused.
+// the box, no native ring, a 3 DIP accent stroke while focused. AutoFocus
+// comes before reading Focused so the first frame already draws the stroke.
 func appTextInput(
-	c *ui.Context, k *theme.Colors, value *string, h, radius, font float32,
+	c *ui.Context, k *theme.Colors, value *string, h, radius, font float32, autoFocus bool,
 ) ui.Element {
 	input := ui.TextInputBase(c, value).Height(h).Padding(0, 9).Radius(radius).
 		Background(k.TabActive).BorderWidth(0).FontSize(font).
 		TextColor(k.Text).FocusRing(false)
+	if autoFocus {
+		input.AutoFocus()
+	}
 	if input.Focused() {
 		input.DrawOver(func(p *ui.Painter, r ui.Rect) {
 			p.Stroke(r, c.Theme().Accent, radius, 3)

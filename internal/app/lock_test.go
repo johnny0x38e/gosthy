@@ -66,6 +66,53 @@ func TestLockHidesWindowContent(t *testing.T) {
 	}
 }
 
+func TestUnlockFieldFocusedAndVisible(t *testing.T) {
+	if !sysauth.NeedsPassword() {
+		t.Skip("this platform asks for the password itself")
+	}
+	a := lockTestApp(t, nil)
+	tt := ui.NewTester(a.view, 1000, 640)
+	a.lockApp()
+	tt.Frame()
+	messages := locales.In("en")
+	field, ok := tt.AccessByRole(ui.RoleTextField, messages.Password())
+	if !ok {
+		t.Fatalf("the lock screen has no password field; texts %q", tt.Texts())
+	}
+	tt.Type("secret")
+	if a.lock.password != "secret" {
+		t.Fatalf("the password field should take the focus on its own: %q", a.lock.password)
+	}
+	img := tt.Image()
+	ring := false
+	for y := int(field.Bounds.Y) - 6; y <= int(field.Bounds.Y+field.Bounds.H)+6 && !ring; y++ {
+		for x := int(field.Bounds.X) - 35; x <= int(field.Bounds.X+field.Bounds.W)+5; x++ {
+			c := img.RGBAAt(x, y)
+			hi, lo := int(max(c.R, c.G, c.B)), int(min(c.R, c.G, c.B))
+			if hi-lo > 40 {
+				ring = true
+				break
+			}
+		}
+	}
+	if !ring {
+		t.Error("the focused field draws no accent ring in its first frame")
+	}
+	tt.SetFocused(false)
+	tt.Frame()
+	field, ok = tt.AccessByRole(ui.RoleTextField, messages.Password())
+	if !ok {
+		t.Fatalf("the lock screen lost its password field; texts %q", tt.Texts())
+	}
+	img = tt.Image()
+	midY := int(field.Bounds.Y + field.Bounds.H/2)
+	bg := img.RGBAAt(20, midY)
+	inside := img.RGBAAt(int(field.Bounds.X+field.Bounds.W/2), midY)
+	if nearColor(inside, bg, 2) {
+		t.Errorf("an unfocused field blends into the lock screen: inside %v, background %v", inside, bg)
+	}
+}
+
 func TestUnlockRestoresTheWindow(t *testing.T) {
 	a := lockTestApp(t, nil)
 	tt := ui.NewTester(a.view, 1000, 640)

@@ -250,8 +250,8 @@ func (a *App) renameField(c *ui.Context, k *theme.Colors, t *Tab, name string) {
 	if a.sidebarVisible() {
 		label = messages.RenameSession()
 	}
-	in := appTextInput(c, k, &a.renameText, 22, 7, 13).
-		Placeholder(name).Grow(1).MinWidth(0).Label(label).AutoFocus()
+	in := appTextInput(c, k, &a.renameText, 22, 7, 13, true).
+		Placeholder(name).Grow(1).MinWidth(0).Label(label)
 	done := func(keep bool) {
 		if keep {
 			t.Name = strings.TrimSpace(a.renameText)
