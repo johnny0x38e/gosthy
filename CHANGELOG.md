@@ -10,6 +10,20 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.2.9] - 2026-12-15
+
+### English
+
+- Give the lock screen's password field a visible pill style with a lock icon, and focus it on the first frame so its accent outline shows without a click. Locking now closes the Settings window first.
+- Read CPU and memory from `/proc` on Linux, and show full values in tooltips when the host name or a host-info row is truncated.
+- Clear leftover bracketed paste, mouse and focus reporting, Kitty keyboard protocol, and hidden-cursor modes when a foreground job returns the terminal to the shell, so killed or crashed programs do not leave escape sequences in shell input.
+
+### 简体中文
+
+- 锁屏密码框改为带锁图标的胶囊样式，并在第一帧获得焦点，无需点击即可看到聚焦描边。锁定时先关闭设置窗口。
+- Linux 主机信息从 `/proc` 读取 CPU 与内存；主机名或主机信息被省略号截断时，悬停显示完整内容。
+- 前台任务把终端还给 shell 时清除残留的 bracketed paste、鼠标和焦点上报、Kitty 键盘协议及隐藏光标等模式，被终止或崩溃的程序不再把转义序列留到 shell 输入里。
+
 ## [v0.2.8] - 2026-12-11
 
 ### English
