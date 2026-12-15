@@ -51,6 +51,9 @@ type session struct {
 	agentUpdated time.Time
 	done         chan struct{}
 	hangup       func()
+	// fg is the process group last seen in the foreground, for resetting
+	// modes a job left on when it returns the terminal to the shell.
+	fg int
 }
 
 // attached is a connection attached to a session, whose output a
@@ -216,6 +219,7 @@ func (s *session) read() {
 		if n > 0 {
 			data := append([]byte(nil), buf[:n]...)
 			s.mu.Lock()
+			data = s.resetJobModesLocked(data)
 			s.vt.Feed(data)
 			s.output += uint64(n)
 			s.lastOutput = time.Now()
@@ -226,6 +230,34 @@ func (s *session) read() {
 			return
 		}
 	}
+}
+
+// returnModes clears modes a full-screen program leaves on when a job is
+// killed or crashes. The shell prompt that follows re-enables bracketed
+// paste when it wants it.
+const returnModes = "\x1b[?9;1000;1002;1003;1004;1005;1006;1015;1016l" +
+	"\x1b[=0;1u\x1b[>4;0m\x1b[?25h\x1b[?2004l"
+
+// resetJobModesLocked prepends returnModes to the output that starts after a
+// foreground job returns the terminal to the shell. MyGo's terminal does this
+// for a pty it owns, but these views connect through Conn (Options.Conn), so
+// the session server handles it here. The caller holds s.mu.
+func (s *session) resetJobModesLocked(data []byte) []byte {
+	if !s.p.tracksForeground() {
+		return data
+	}
+	fg := s.p.foreground()
+	if fg <= 0 {
+		return data
+	}
+	prev := s.fg
+	s.fg = fg
+	if prev == 0 || prev == fg || !s.p.atShell(fg) {
+		return data
+	}
+	out := make([]byte, 0, len(returnModes)+len(data))
+	out = append(out, returnModes...)
+	return append(out, data...)
 }
 
 func (s *session) broadcast(data []byte) {

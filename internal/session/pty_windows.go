@@ -169,6 +169,14 @@ func (p *pty) kill() {
 	}
 }
 
+// atShell reports whether fg is the shell itself. ConPTY sessions do not
+// reset job modes.
+func (p *pty) atShell(int) bool { return false }
+
+// tracksForeground reports whether the session watches foreground changes;
+// Windows consoles do not.
+func (p *pty) tracksForeground() bool { return false }
+
 // foreground returns the program the shell runs: the child it started
 // last, past the command interpreters that run batch files; 0 when it
 // runs none.
