@@ -12,6 +12,8 @@ function report(event, payload) {
     });
     child.on("error", () => {});
     if (child.stdin) {
+      // Reporting is best-effort; the helper may exit before reading stdin.
+      child.stdin.on("error", () => {});
       child.stdin.end(JSON.stringify(payload || {}));
     }
     child.unref();
@@ -29,6 +31,7 @@ export default function gosthyHook(pi) {
   pi.on("tool_call", (event) =>
     report("tool_call", { tool_name: event?.toolName || event?.name || "" }),
   );
-  pi.on("agent_end", (event) => report("agent_end", event));
+  // The receiver only needs the event name, not the turn's full messages.
+  pi.on("agent_end", () => report("agent_end", {}));
   pi.on("session_shutdown", () => report("session_shutdown", {}));
 }
