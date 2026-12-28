@@ -10,6 +10,16 @@ matching `## [vX.Y.Z]` section as the GitHub release body.
 
 ## [Unreleased]
 
+## [v0.2.10] - 2026-12-28
+
+### English
+
+- Stop the Pi hook from crashing Pi when the Gosthy helper exits before reading its input, and send `agent_end` without the turn's full transcript.
+
+### 简体中文
+
+- 修复 Pi hook：辅助进程提前退出时不再让 Pi 崩溃，`agent_end` 也不再携带整轮对话内容。
+
 ## [v0.2.9] - 2026-12-15
 
 ### English
